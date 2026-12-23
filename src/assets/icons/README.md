@@ -68,6 +68,9 @@ HEX**，`ui/customIcons.ts` 的 `sRGBOnly()` 在打包时替你换掉了（走 P
 | `daily-1.svg` … `daily-7.svg` | 主菜单最上面那张《每日挑战》（第 19 推），按北京时间的星期几换：1 周一玫瑰红、2 周二深灰、3 周三橙、4 周四紫、5 周五蓝、6 周六奶白、7 周日绿。**日期数字不在文件里**，是程序压上去的（`ui/dailyArt.ts`）。**这七个没有代码里画的底版**，删掉一个那一天就只剩一块纸色的底 |
 | `login.svg` `close.svg` `mail.svg` `eye.svg` `eye-off.svg` | 帐号窗、邀请窗上那几颗只放图标的键（登录 / 关闭 / 联络 / 显示第一串 / 遮住第一串）。**这五个没有代码里画的底版**：删掉文件会让 `npm run build` 当场失败，而不是变回什么——见 `ui/uiIcons.ts` |
 
+**主菜单最后那一栏《更多游戏》的拼图不在这个文件夹**：在 `src/assets/more-games/jigsaw-menu.svg`（2026-12，`ui/moreGames.ts`）。
+这个文件夹整个会被打进小红书的包，而那张图小红书用不上；换法一样，同名文件覆盖（画布 144×144，根节点不写宽高）。
+
 ## 两件要知道的事
 
 **`sound-on` / `sound-off` / `lock` / `ctl-pause` / `ctl-finish`，以及上面那五个线描

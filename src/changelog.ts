@@ -17,7 +17,7 @@ import type { Lang } from './i18n';
  *
  * 0 = 还没有写过一条：这一套从 10-11 起才有，线上的旧页面不认 `release`，照旧比 `sha`（见 engine/newVersion.ts）。
  */
-export const RELEASE = 15;
+export const RELEASE = 16;
 
 export type ReleaseNote = Record<Lang, string>;
 
@@ -125,6 +125,14 @@ export const CHANGELOG: Readonly<Record<number, ReleaseNote>> = {
     zhHant: 'Pro 開關移到個人主頁',
     en: 'Pro switch now lives on your profile',
     fr: 'Le r\u00e9glage Pro est dans votre profil',
+  },
+  // 2026-12 拼图接入（交接说明《拼图游戏接入 play-slides.com》）：主菜单最后多了一栏《更多游戏》，里面是拼图（另一款游戏，
+  // 整页跳到 /jigsaw/，见 ui/moreGames.ts）。玩家看得见的新东西，所以占一号。
+  16: {
+    zhHans: '新增更多游戏：拼图',
+    zhHant: '新增更多遊戲：拼圖',
+    en: 'New in More games: Jigsaw',
+    fr: 'Nouveau dans Plus de jeux\u00a0: Puzzle',
   },
 };
 

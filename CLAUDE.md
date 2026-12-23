@@ -47,6 +47,9 @@ play-slides.com 就变了，没有预发环境，没有中间确认。所以：
 | 小红书小工具 | `xhs/` | 复用 `src/`，但**必须跑在 Chrome 61 上**，有一整套降级层 |
 | 微信小游戏 | `wxgame/` | 独立骨架，只做方块和小球，暂停中 |
 
+另有一张**不属于 Slides 的**静态页：`public/jigsaw/index.html`（play-slides.com/jigsaw/，主菜单最后那一栏《更多游戏》点进去，
+见下面《更多游戏：拼图》）。
+
 ## 命令
 
 ```bash
@@ -391,6 +394,27 @@ web / ios / android。`src/engine/pricing.ts` 的 `plans()` **只返回一份价
   同时报分，读-改-写整份文档会丢掉大部分。
 - 没有真 Redis 也没有 `ALLOW_MEMORY_STORE=1` 时，接口回「这个功能还没开」，
   而不是半通半不通地撑着。
+
+### 更多游戏：拼图（`public/jigsaw/`，2026-12）
+
+另一个会话做好、照《交接说明：拼图游戏接入 play-slides.com》交来的一款拼图（9 片 / 16 片）。它是**一张独立的静态页**：vite 把
+`public/` 原样拷进 `dist/`，不经过 `src/`、不走 main.ts、不存档、不上榜、不发统计。主菜单上那张卡（`src/ui/moreGames.ts`）只做
+一件事：整页跳到 `/jigsaw/`；回来靠那一页左上角那颗返回键（`href="/"`）。
+
+- **玩法、规则、形状、判定一律不改**（交接说明 3.4：`EDGES` `mate()` `edgeAt()` `fits()` `check()`、内嵌的 25 张形状图 `IMG`
+  ——S 形边修过，换回原始切片规则就和图对不上——、`PAL` 每套的颜色数 9 / 16）。`check-jigsaw` 第 ① 节把「界面文字」那一段
+  （两行标记夹着）拿掉、把换过的五处换回原样，剩下的脚本要和交来的那一份**逐字节相同**——改一个字符就红（反证过：`mate` 里
+  `&&` 换成 `||`，长度一样，照样红）。**要改界面文字**：改那一段里的 `TXT_ALL`；要动脚本里别的地方，先问站长，再同步改门里
+  的 `SUBS` 和 `ORIG_SCRIPT_SHA`。
+- 接入时定下来的几样（交接说明里留给这一头填的空，站长没填，理由都在 `moreGames.ts` 文件头和那一页开头的注释）：网址
+  `/jigsaw/` 而不是举例的 `/puzzle/`（puzzle 在这个仓库里是步步为营）；主菜单第 5 步才出现、摆在最后；四种语言跟网站同一把
+  `slides_lang`；明暗跟网站（`slides_theme_paint`，不跟系统）；不从 Google 拉字体（隐私政策那句「不点接受就不往 Google 发任何
+  东西」）；`light-dark()` 拿掉、`color-mix()` / `backdrop-filter` 垫了老写法。那一页只读这两把钥匙，什么都不写。
+- **只有网页端**：小红书用的是自己的 `xhs/src/menu.ts`，不 import `menu.ts` 和 `moreGames.ts`，所以那几句字放在
+  `moreGames.ts` 而不是 `i18n.ts`——放进 `i18n.ts` 就得重出一遍小红书产物，换来一句它永远用不上的字符串。
+- `scripts/dev-server.mjs` 从这一推起认目录（`/jigsaw/` → `jigsaw/index.html`），和 Vercel 一样。
+- **还没做的验收**：交接说明第八节第 7 条要在 iPhone Safari 和 Android Chrome 真机上各试一次（Android 上特别看长按一次选中、
+  再长按一次取消）。门只在 Chromium 里模拟过（`check-jigsaw` ⑦o–⑦r），真机要站长自己试。
 
 ### 文案：四种语言，两处底稿
 

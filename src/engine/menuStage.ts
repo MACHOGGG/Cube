@@ -41,6 +41,9 @@ export const STAGE_OF: Readonly<Record<string, MenuStage>> = Object.freeze({
   circleHex: 5,
   circleSeven: 5,
   triangleBig: 5,
+  // 《更多游戏》那一栏（拼图，ui/moreGames.ts）：另一款游戏，不是解锁出来的玩法，跟着最后一步一起出现、摆在最后。
+  // 不进任何「证据」：打拼图不记 tier、不升步（那一页根本不碰这几把键）。
+  jigsaw: 5,
 });
 
 /**

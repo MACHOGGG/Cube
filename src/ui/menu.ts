@@ -9,6 +9,7 @@ import { mountModeAxis } from './modeAxis';
 import { dailyAria, dailyArtHtml, watchDay } from './dailyArt';
 import { dayIndexOf } from '../engine/seedCode';
 import { typeTagline } from './typeTagline';
+import { ICON_JIGSAW, JIGSAW_URL, jigsawAria, moreGamesTag } from './moreGames';
 
 import {
   ICON_BASE_SQUARE,
@@ -388,7 +389,7 @@ export function renderMenu(container: HTMLElement, layout: HomeLayout, handlers:
     return btn;
   };
   /** 卡上那行字（读屏那一句「新玩法已出现：……」也念它）。 */
-  const nameOf = (key: string): string => (key === 'daily' ? s.dailyTitle : tag(key));
+  const nameOf = (key: string): string => (key === 'daily' ? s.dailyTitle : key === 'jigsaw' ? moreGamesTag(lang) : tag(key));
   /**
    * 给新卡挂上「浮出」：卡里面那两层（图、字）从透明、0.92 倍浮到实、1 倍，每张晚 70ms，浮完亮两下（style.css 的
    * .home-icon-btn--arrive）。动的是卡里面那两层，不是卡本身：鱼眼轴每帧往卡本身写行内 transform。
@@ -622,6 +623,29 @@ export function renderMenu(container: HTMLElement, layout: HomeLayout, handlers:
   // ---- 最后那一段：老虎机那三张 · 四副《更多布局》 -------------------------
   // 老虎机 · 无限反转 · 步步为营 · 菱形方块 · 六边圆球 · 七色圆球 · 大三角，就是它们被攒起来的次序。
   for (const btn of tail) place(btn);
+
+  // ---- 《更多游戏》：拼图（站长 2026-12 交接说明）---------------------------
+  /*
+   * 另一款游戏，整页跳到 /jigsaw/（public/jigsaw/index.html），为什么这样摆、卡上写什么、为什么只有网页端，都在
+   * ui/moreGames.ts 文件头。这儿只管摆：
+   *   · 手机鱼眼轴：最后一站。前面十二张正好六排两两成对，它单独一排，轴自己把落单的那张摆在正中（axis-col--solo）。
+   *   · 电脑 / 横屏手机：第三排（四副布局）的末尾，前面多隔一道缝（下面那句行内 margin-left），看得出是另一栏。
+   *     那一排四张、一排最多站六张（WIDE_PER_ROW），横向放得下，也就不多出一排、不动 --home-card-cap 那道「三排装进一屏」。
+   * 用 button 不用 a：轴的点击是在捕获阶段先过一道「这一下是不是在拖」（modeAxis 的 onClickCapture），别的卡都是
+   * button，这一张跟着走同一条路，不另开一种元素让那道判断多一种情况。
+   */
+  if (has('jigsaw')) {
+    const jigsawBtn = named(iconButton(ICON_JIGSAW, jigsawAria(lang), 'home-icon-btn--more', moreGamesTag(lang)), 'jigsaw');
+    jigsawBtn.addEventListener('click', () => window.location.assign(JIGSAW_URL));
+    if (onAxis) place(jigsawBtn);
+    else {
+      // 宽版：前面多隔一道缝，看得出是另一栏、不是第五副布局（这一排连它五张五道缝，还比第二排六张少一张，横向放得下）。
+      // 写在行内而不是 style.css：小红书那一版也打包 style.css（injectStyles），放那儿就是给小红书的包塞一条它永远用不上的
+      // 规则、逼着重出一遍小红书产物。--home-row-gap 从这一排继承，横屏手机那一档（14px）也跟着走。
+      jigsawBtn.style.marginLeft = 'var(--home-row-gap)';
+      (layoutRow ?? newRow()).appendChild(jigsawBtn);
+    }
+  }
 
   if (onAxis) {
     /*
