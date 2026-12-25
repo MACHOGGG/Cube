@@ -22,13 +22,20 @@
   站长 2026-12-25 要的（两张新拼图方案 + 三样新功能，新旧四套都有）：
     · 首页多两颗：「9 片新」「16 片新」。两套新拼图照站长给的两张边表（每片上 / 右 / 下 / 左四条边），拼图片不用图，
       按边现画成 SVG（pieceSVG）；直边画一道黑色粗线，是拼好之后朝上那一边的记号。颜色沿用原来那两套的色卡。
-    · 点一下 = 顺时针转 90°（拼图区里的、棋盘上的都是）；放进格子一律靠拖：拼图区拖到格子里，棋盘上的拖去别的格子，
-      拖出棋盘就回拼图区。原来那两颗「向左转 / 向右转」和「先选中、再点格子」那一套拿掉了。
+    · 拼图区里点一下 = 顺时针转 90°；放进格子一律靠拖：拼图区拖到格子里，棋盘上的拖去别的格子，拖出棋盘就回拼图区。
+      棋盘上已经放好的那一片，点一下就退回拼图区（站长同一天改的：「点一下已经放好的，撤回到下方，而不是转动」）——和交来
+      的那一份一样。原来那两颗「向左转 / 向右转」和「先选中、再点格子」那一套拿掉了。
     · 放不进去：对不上的那几条边亮呼吸红灯（亮三下，约三秒；减弱动态效果时是静止的红线），那一片先在格子里停一下
       给人看，再回去。格子被占了、拖出格子范围，照旧是那一格闪一下。
     · 撤销 / 恢复：工具栏上只有这两颗图标。撤销回到上一步（放、取回、挪、转都算一步；放不进的那一下不算）；撤销过
       才有得恢复，撤销之后又做了别的，恢复就作废——和 Pages / Word 一样，没得恢复时那一颗是灰的、点不动。
       Ctrl/⌘+Z 撤销，Ctrl/⌘+Shift+Z 或 Ctrl+Y 恢复。
+  站长 2026-12-25 又加的两套三角形（「三角 4 片」1-3 排列、「三角 9 片」1-3-5 排列）：
+    · 棋盘是一个大三角，一行一行往下：第 r 行 2r−1 格，单数格尖朝上（▲）、双数格尖朝下（▼）。边表照站长原文：▲ 三条边是
+      左、右、底，▼ 是上、右、左（都是顺时针，从站长那两张图上认出来的）。
+    · 拼图区里多几片「干扰片」（4 片那一套 3 片、9 片那一套 1 片），哪一种拼法里都用不上，拼完它们留在拼图区。
+    · 拼图区里点一下转 60°（▲ 转成 ▼、再转回来）。尖的方向和格子不一样，放不进（那一格闪一下）；边对不上，照样亮红灯。
+    · 凸凹的大小是方块那一套的一半左右（三角形比正方形小），也是照站长两张图量的。
 -->
 <html lang="zh-Hans" data-theme="light">
 <head>
@@ -79,7 +86,8 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset
 /* home */
 #home{justify-content:center;gap:clamp(24px,5vh,48px)}
 #home h1{margin:0;font-size:clamp(32px,6vw,48px);line-height:1.05;font-weight:800;letter-spacing:.02em}
-.modes{display:flex;gap:clamp(16px,4vw,32px);flex-wrap:wrap;justify-content:center}
+/* 六颗：电脑上一排四颗（方块那四套）、三角那两颗另起一排；手机上两两一排 */
+.modes{display:flex;gap:clamp(16px,4vw,32px);flex-wrap:wrap;justify-content:center;max-width:980px}
 .mode{width:clamp(140px,38vw,220px);aspect-ratio:1;border:0;border-radius:18px;background:var(--panel);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;box-shadow:0 1px 0 rgba(0,0,0,.06),0 10px 30px -18px rgba(0,0,0,.5);transition:transform .15s}
 .mode:hover{transform:translateY(-3px)}
 .mode b{font-size:clamp(22px,4vw,28px);font-weight:800}
@@ -90,6 +98,10 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset
 .mini i{border:1.5px dashed var(--line)}
 /* 不认 aspect-ratio 的浏览器（Safari 14、Chrome 87 以前）：两颗大按钮和里面的小格子按同一个宽度写死高度，认它的浏览器不进这一段 */
 @supports not (aspect-ratio:1){.mode{height:clamp(140px,38vw,220px)}.mini{height:calc(clamp(140px,38vw,220px)*.46)}}
+/* 三角那两颗的小图：一个大三角，虚线分成 4 / 9 格 */
+.mini.tri{display:block;aspect-ratio:auto;height:auto}
+.mini.tri svg{display:block;width:100%;height:auto;overflow:visible}
+.mini.tri polygon{fill:none;stroke:var(--line);stroke-width:1.5;stroke-dasharray:3 2.5;vector-effect:non-scaling-stroke}
 /* 返回 Slides 首页：只在这一屏，摆在左上角，对着游戏那一屏右上角的暂停键（同一颗圆键的样子） */
 .home-back{position:absolute;top:max(16px,env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));text-decoration:none}
 .home-back svg{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
@@ -111,6 +123,17 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset
 #board .pick.lift{filter:none;z-index:7}
 #board.done .cell{opacity:0}
 #board .cell.no{border-color:var(--acc);border-style:solid;animation:no .45s}
+/* 三角形的格子画在一张 SVG 里（每格一个 polygon，class 一样叫 cell，次序就是格子的编号） */
+#board svg.tgrid{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+/* 虚线另画一笔、每条边只画一次（两格共用的边各画一遍的话，两道虚线错开半拍叠在一起，看上去是实线）；每格那个三角形平时不描，
+   只在落点提示、闪一下、键盘焦点时描成强调色 */
+#board .tgrid .grid{fill:none;stroke:var(--line);stroke-width:2;stroke-dasharray:6 5;transition:opacity .4s}
+#board.done .tgrid .grid{opacity:0}
+#board .tgrid .cell{fill:none;stroke:none;transition:opacity .4s}
+#board .tgrid .cell.over,#board .tgrid .cell.no,#board .tgrid .cell.focus{stroke:var(--acc);stroke-width:2.5}
+#board .pick.tri{border:0}
+#board .pick.tri svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
+#board .pick.tri polygon{fill:none;stroke:var(--acc);stroke-width:2.5;stroke-dasharray:6 4}
 @keyframes no{20%,60%{translate:-5px 0}40%,80%{translate:5px 0}}
 /* 对不上的那条边：一根红线压在两格交界上，外面一圈底色描边（压在红色拼图片上也看得见），呼吸三下 */
 #board .clash{position:absolute;z-index:5;pointer-events:none;border-radius:3px;background:var(--bad);box-shadow:0 0 0 1.5px var(--panel),0 0 14px 3px var(--badGlow);animation:breathe 1s ease-in-out 3}
@@ -157,6 +180,8 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset
     <button class="mode" id="m16" data-k="16" data-n="4"><span class="mini" style="grid-template-columns:repeat(4,1fr)"></span><b data-t="m16">16 片</b></button>
     <button class="mode" id="m9n" data-k="9n" data-n="3" aria-label="9 片新" data-ta="t9n"><span class="mini" style="grid-template-columns:repeat(3,1fr)"></span><b data-t="m9n">9 片新</b><small data-t="sub"></small></button>
     <button class="mode" id="m16n" data-k="16n" data-n="4" aria-label="16 片新" data-ta="t16n"><span class="mini" style="grid-template-columns:repeat(4,1fr)"></span><b data-t="m16n">16 片新</b><small data-t="sub"></small></button>
+    <button class="mode" id="mt4" data-k="t4" data-n="2" aria-label="三角 4 片" data-ta="tt4"><span class="mini tri"></span><b data-t="mt4">三角 4 片</b><small data-t="subTri"></small></button>
+    <button class="mode" id="mt9" data-k="t9" data-n="3" aria-label="三角 9 片" data-ta="tt9"><span class="mini tri"></span><b data-t="mt9">三角 9 片</b><small data-t="subTri"></small></button>
   </div>
 </section>
 
@@ -192,25 +217,25 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset
 {
 /* ── 界面文字（四种语言） ── */
 // m9n / m16n 是首页那两颗新按钮上的名字，sub 是它底下那一行小字（中文名字里已经有「新」，空着不显示）；t9n / t16n 是
-// 游戏那一屏的标题和那两颗按钮给读屏念的全名。
+// 游戏那一屏的标题和那两颗按钮给读屏念的全名。三角那两颗同一个做法：mt4 / mt9、subTri、tt4 / tt9。
 const TXT_ALL = {
   zhHans: { doc: '拼图 · Slides', title: '拼图', home: '返回 Slides 首页', m9: '9 片', m16: '16 片', m9n: '9 片新', m16n: '16 片新', sub: '',
-    t9n: '9 片新', t16n: '16 片新', pause: '暂停', undo: '撤销', redo: '恢复', paused: '已暂停', resume: '继续', quit: '退出',
+    t9n: '9 片新', t16n: '16 片新', mt4: '三角 4 片', mt9: '三角 9 片', subTri: '', tt4: '三角 4 片', tt9: '三角 9 片', pause: '暂停', undo: '撤销', redo: '恢复', paused: '已暂停', resume: '继续', quit: '退出',
     done: '拼图完成', again: '再玩一次', back: '返回', nofit: '这里放不下', piece: '拼图片',
-    cell: (r, c) => '第' + r + '行第' + c + '格', placed: '，已放置，点击旋转' },
+    cell: (r, c) => '第' + r + '行第' + c + '格', placed: '，已放置，点击取回' },
   // 行 = 横排、列 = 竖排：和网站繁体那一份同一个说法（「拖動一整行或一整列」），不用台湾那种反过来的叫法。
   zhHant: { doc: '拼圖 · Slides', title: '拼圖', home: '返回 Slides 首頁', m9: '9 片', m16: '16 片', m9n: '9 片新', m16n: '16 片新', sub: '',
-    t9n: '9 片新', t16n: '16 片新', pause: '暫停', undo: '撤銷', redo: '恢復', paused: '已暫停', resume: '繼續', quit: '退出',
+    t9n: '9 片新', t16n: '16 片新', mt4: '三角 4 片', mt9: '三角 9 片', subTri: '', tt4: '三角 4 片', tt9: '三角 9 片', pause: '暫停', undo: '撤銷', redo: '恢復', paused: '已暫停', resume: '繼續', quit: '退出',
     done: '拼圖完成', again: '再玩一次', back: '返回', nofit: '這裡放不下', piece: '拼圖片',
-    cell: (r, c) => '第' + r + '行第' + c + '格', placed: '，已放置，點擊旋轉' },
+    cell: (r, c) => '第' + r + '行第' + c + '格', placed: '，已放置，點擊取回' },
   en: { doc: 'Jigsaw · Slides', title: 'Jigsaw', home: 'Back to Slides', m9: '9 pieces', m16: '16 pieces', m9n: '9 pieces', m16n: '16 pieces', sub: 'new',
-    t9n: '9 pieces \u00b7 new', t16n: '16 pieces \u00b7 new', pause: 'Pause', undo: 'Undo', redo: 'Redo', paused: 'Paused', resume: 'Resume', quit: 'Quit',
+    t9n: '9 pieces \u00b7 new', t16n: '16 pieces \u00b7 new', mt4: '4 pieces', mt9: '9 pieces', subTri: 'triangle', tt4: '4 pieces \u00b7 triangle', tt9: '9 pieces \u00b7 triangle', pause: 'Pause', undo: 'Undo', redo: 'Redo', paused: 'Paused', resume: 'Resume', quit: 'Quit',
     done: 'Puzzle complete', again: 'Play again', back: 'Back', nofit: 'It doesn\u2019t fit here', piece: 'Puzzle piece',
-    cell: (r, c) => 'Row ' + r + ', square ' + c, placed: ', placed \u2014 tap to rotate' },
+    cell: (r, c) => 'Row ' + r + ', square ' + c, placed: ', placed \u2014 tap to take it back' },
   fr: { doc: 'Puzzle · Slides', title: 'Puzzle', home: 'Retour \u00e0 Slides', m9: '9 pi\u00e8ces', m16: '16 pi\u00e8ces', m9n: '9 pi\u00e8ces', m16n: '16 pi\u00e8ces', sub: 'nouveau',
-    t9n: '9 pi\u00e8ces \u00b7 nouveau', t16n: '16 pi\u00e8ces \u00b7 nouveau', pause: 'Pause', undo: 'Annuler', redo: 'R\u00e9tablir', paused: 'En pause', resume: 'Reprendre', quit: 'Quitter',
+    t9n: '9 pi\u00e8ces \u00b7 nouveau', t16n: '16 pi\u00e8ces \u00b7 nouveau', mt4: '4 pi\u00e8ces', mt9: '9 pi\u00e8ces', subTri: 'triangle', tt4: '4 pi\u00e8ces \u00b7 triangle', tt9: '9 pi\u00e8ces \u00b7 triangle', pause: 'Pause', undo: 'Annuler', redo: 'R\u00e9tablir', paused: 'En pause', resume: 'Reprendre', quit: 'Quitter',
     done: 'Puzzle termin\u00e9', again: 'Rejouer', back: 'Retour', nofit: 'Cette pi\u00e8ce ne va pas ici', piece: 'Pi\u00e8ce du puzzle',
-    cell: (r, c) => 'Ligne ' + r + ', case ' + c, placed: ', pos\u00e9e \u2014 touchez pour la tourner' },
+    cell: (r, c) => 'Ligne ' + r + ', case ' + c, placed: ', pos\u00e9e \u2014 touchez pour la reprendre' },
 };
 // 开头那一小段一定写过 data-lang（读不到存档就照浏览器猜，猜不出是 en）；万一没有，退回原版的简体，后面几句 TXT.xxx 不至于报错。
 const TXT = TXT_ALL[document.documentElement.getAttribute('data-lang')] || TXT_ALL.zhHans;
@@ -237,6 +262,14 @@ EDGES['9n'] = {"A1": ["0", "-D", "~B", "+t"], "B1": ["+C", "-C", "~A", "+D"], "C
 EDGES['16n'] = {"A1": ["+t", "~A", "+C", "-D"], "B1": ["-c", "-t", "+c", "~A"], "C1": ["0", "-C", "-t", "+t"], "D1": ["~B", "+r", "+D", "+C"], "A2": ["-C", "+C", "+c", "+T"], "B2": ["-c", "+C", "~B", "-C"], "C2": ["+t", "-C", "+D", "-C"], "D2": ["-D", "-C", "+r", "+C"], "A3": ["-c", "-d", "~B", "-C"], "B3": ["~B", "+T", "-D", "+d"], "C3": ["-D", "+T", "-d", "-T"], "D3": ["-r", "+T", "-d", "-T"], "A4": ["~B", "-r", "+c", "+T"], "B4": ["+D", "-D", "+C", "+r"], "C4": ["+d", "+d", "-C", "+D"], "D4": ["+d", "-d", "+C", "-d"]};
 PAL['9n'] = PAL['9']; PAL['16n'] = PAL['16'];   // 颜色沿用原来那两套（站长那两张图上就是这两套色卡）
 
+/* ── 两套三角形（站长 2026-12-25）───────────────────────────────────────────────────────────
+   片号 = 拼好之后在哪一格（第几行-从左数第几格），X1 X2 X3 是干扰片（哪一种拼法里都用不上）。三条边：▲ 左、右、底，▼ 上、右、
+   左（顺时针）；干扰片按 ▲ 画。记号同上。各自只有一种拼法（外加整盘转 120° / 240°），干扰片放进去哪一种都拼不成——
+   check-jigsaw 连干扰片一起搜一遍。色卡：4 片那一套 7 片、9 片那一套 10 片，各从 9 色、16 色那两套里随机挑。 */
+EDGES['t4'] = {"1-1": ["+c", "0", "~A"], "2-1": ["+d", "-D", "-d"], "2-2": ["~A", "-c", "+D"], "2-3": ["+c", "-D", "-D"], "X1": ["-r", "+d", "-d"], "X2": ["~B", "+D", "-c"], "X3": ["-r", "+r", "+r"]};
+EDGES['t9'] = {"1-1": ["-t", "-c", "+c"], "2-1": ["+T", "+r", "+t"], "2-2": ["-c", "+T", "-r"], "2-3": ["-T", "-T", "-t"], "3-1": ["+c", "+r", "-r"], "3-2": ["-t", "-d", "-r"], "3-3": ["+d", "~A", "-d"], "3-4": ["+t", "~B", "~A"], "3-5": ["~B", "0", "+d"], "X1": ["-t", "-t", "-t"]};
+PAL['t4'] = PAL['9']; PAL['t9'] = PAL['16'];
+
 // S.k = 这一局用哪一套（'9' '16' '9n' '16n'）；S.n 仍是每边几格。原版这儿写的是 EDGES[SETS[S.n].key]：那时一种格数只有一套。
 function edgeAt(id,rot,side){return EDGES[S.k][id][(((side-rot)%4)+4)%4]}
 function mate(a,b){
@@ -249,8 +282,11 @@ const SETS = {
   '16':{n:4,ids:Array.from({length:16},(_,i)=>String(i+1).padStart(2,'0'))},
   '9n':{n:3,ids:['A1','B1','C1','A2','B2','C2','A3','B3','C3'],gen:true},
   '16n':{n:4,ids:['A1','B1','C1','D1','A2','B2','C2','D2','A3','B3','C3','D3','A4','B4','C4','D4'],gen:true},
+  // 三角：n = 几行（格子数仍是 n×n：1+3 = 4、1+3+5 = 9）
+  't4':{n:2,ids:['1-1','2-1','2-2','2-3','X1','X2','X3'],gen:true,tri:true},
+  't9':{n:3,ids:['1-1','2-1','2-2','2-3','3-1','3-2','3-3','3-4','3-5','X1'],gen:true,tri:true},
 };
-const TITLE = {'9':TXT.m9,'16':TXT.m16,'9n':TXT.t9n,'16n':TXT.t16n};
+const TITLE = {'9':TXT.m9,'16':TXT.m16,'9n':TXT.t9n,'16n':TXT.t16n,'t4':TXT.tt4,'t9':TXT.tt9};
 const $ = i=>document.getElementById(i);
 let S = null;        // game state
 let bsel = new Set(); // cells picked on the board (long-press / right-click) to move together
@@ -263,7 +299,7 @@ let D = null;        // 正从拼图区拖出来的那一片
 const CLASH_MS = 3000, HOLD_MS = 650;
 const calm = ()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-document.querySelectorAll('.mini').forEach(m=>{const n=m.parentElement.dataset.n;m.innerHTML='<i></i>'.repeat(n*n)});
+document.querySelectorAll('.mini').forEach(m=>{const n=m.parentElement.dataset.n;m.innerHTML=m.classList.contains('tri')?triMini(+n):'<i></i>'.repeat(n*n)});
 
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 
@@ -271,7 +307,8 @@ function deal(k){const ids=SETS[k].ids,c=shuffle(PAL[k].slice()),o={};ids.forEac
 function newGame(k){
   settle();
   const {n,ids}=SETS[k];
-  const rot={};ids.forEach(id=>rot[id]=Math.floor(Math.random()*4));
+  const turnsPer=SETS[k].tri?6:4;   // 三角一圈六下（60°），方块四下（90°）
+  const rot={};ids.forEach(id=>rot[id]=Math.floor(Math.random()*turnsPer));
   S={screen:'game',k,n,order:shuffle(ids.slice()),rot,col:deal(k),board:Array(n*n).fill(null),paused:false,won:false};
   sel=null;bsel.clear();UNDO.length=REDO.length=0;CLASH=[];tintAll(()=>show());
 }
@@ -322,6 +359,12 @@ function piecePath(e){
 // 和原来那 25 张图一样：画布是格子的两倍大，格子在正中，四周各留半格给凸出去的部分。
 function pieceSVG(key,id,col){
   const e=EDGES[key][id];
+  if(SETS[key].tri){
+    // 三角形：图是 1.4 个边长见方，重心在正中（转 60° 的倍数都绕着它转）
+    const up=nativeUp(id),V=triVerts(up),b=TRI_BOX*50;
+    const tm=e.map((code,s)=>code==='0'?`<path d="M${V[s]}L${V[(s+1)%3]}" stroke="#1d1619" stroke-width="5" stroke-linecap="round"/>`:'').join('');
+    return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="336" height="336" viewBox="${-b} ${-b} ${2*b} ${2*b}"><path d="${triPath(e,up)}" fill="${col}"/>${tm}</svg>`);
+  }
   const mark=e.map((code,s)=>code==='0'?`<path d="M${SIDE[s][0]}l${SIDE[s][1].map(v=>v*100)}" stroke="#1d1619" stroke-width="5" stroke-linecap="round"/>`:'').join('');
   return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480" viewBox="-50 -50 200 200"><path d="${piecePath(e)}" fill="${col}"/>${mark}</svg>`);
 }
@@ -336,7 +379,94 @@ function layout(){
   tsz=Math.floor(Math.max(64,Math.min(cell*1.75,(W-12-(per-1)*2)/per,(room-12-(rows-1)*2)/rows)));
 }
 
+/* ── 三角形：格子在哪、谁挨着谁、拼图片怎么画 ─────────────────────────────────────────────── */
+const SQ3=Math.sqrt(3)/2, TRI_PAD=.3, TRI_BOX=1.4;   // 棋盘四周各留 0.3 个边长给凸出去的部分（最深 0.21）；拼图片的图 1.4 个边长见方
+const isTri=()=>!!(S&&SETS[S.k].tri);
+const DEG=()=>isTri()?60:90;       // 拼图区里点一下转多少度
+// 第 i 格 ↔ 第 r 行第 k 格（都从 1 数）
+function triRK(i){const r=Math.floor(Math.sqrt(i))+1;return [r,i-(r-1)*(r-1)+1]}
+function triIdx(r,k){return r>=1&&r<=S.n&&k>=1&&k<=2*r-1?(r-1)*(r-1)+k-1:-1}
+// 三个角，按三条边的次序排：▲ 左下 → 尖 → 右下（左、右、底），▼ 左上 → 右上 → 尖（上、右、左）。以重心为原点、边长 100。
+function triVerts(up){const h=100*SQ3;return up?[[-50,h/3],[0,-2*h/3],[50,h/3]]:[[-50,-h/3],[50,-h/3],[0,2*h/3]]}
+// 第 i 格在棋盘上（像素）：尖朝上没有、重心、三个角
+function triGeo(i){
+  const [r,k]=triRK(i),L=cell,h=L*SQ3,up=k%2===1;
+  const cx=TRI_PAD*L+S.n*L/2+(k-r)*L/2,y0=TRI_PAD*L+(r-1)*h;
+  return {r,k,up,cx,cy:up?y0+2*h/3:y0+h/3,P:up?[[cx-L/2,y0+h],[cx,y0],[cx+L/2,y0+h]]:[[cx-L/2,y0],[cx+L/2,y0],[cx,y0+h]]};
+}
+// 三条边朝外的方向（数学角度）：▲ 左 150°、右 30°、底 270°；▼ 上 90°、右 330°、左 210°。顺时针转 60° = 每条边的方向减 60°。
+const TRI_N={up:[150,30,270],down:[90,330,210]};
+const nativeUp=id=>id[0]==='X'||Number(id.split('-')[1])%2===1;   // 干扰片按 ▲ 画
+const pieceUp=(id,rot)=>nativeUp(id)!==(((rot%2)+2)%2===1);        // 每转 60° 尖换一次方向
+function triEdge(id,rot,ang){const N=TRI_N[nativeUp(id)?'up':'down'];for(let j=0;j<3;j++)if((((N[j]-60*rot)%360)+360)%360===ang)return EDGES[S.k][id][j];return null}
+// 格子 (r,k) 的三条边各挨着哪一格：[朝外的方向, 那一格的 r, k]
+function triNb(r,k){return k%2?[[150,r,k-1],[30,r,k+1],[270,r+1,k+1]]:[[90,r-1,k-1],[330,r,k+1],[210,r,k-1]]}
+// 放进第 i 格（按现在的转角）和哪几边的邻居对不上——规则还是那一个 mate()
+function triSides(i,id){
+  const [r,k]=triRK(i),out=[];
+  for(const [ang,rr,kk] of triNb(r,k)){const j=triIdx(rr,kk),o=j<0?null:S.board[j];
+    if(o&&!mate(triEdge(id,S.rot[id],ang),triEdge(o,S.rot[o],(ang+180)%360)))out.push(ang)}
+  return out;
+}
+const triFits=(i,id)=>triSides(i,id).length===0;
+// 尖的方向和这一格对得上吗（方块永远对得上）
+const aims=(i,id)=>!isTri()||pieceUp(id,S.rot[id])===triGeo(i).up;
+// 两种棋盘共用的三句：放得进吗、卡在哪几边、拼完了吗。方块那一头走原样的 fits() / clashSides() / check()。
+const fitsAt=(i,id)=>isTri()?triFits(i,id):fits(i,id);
+const sidesAt=(i,id)=>isTri()?triSides(i,id):clashSides(i,id);
+const solved=()=>isTri()?S.board.every((p,i)=>p&&triFits(i,p)):check();
+// 格子 i 的正中（棋盘里的像素）：方块是格子中心，三角是重心
+function cellMid(i){if(isTri()){const g=triGeo(i);return [g.cx,g.cy]}const n=S.n;return [cell+(i%n)*cell,cell+Math.floor(i/n)*cell]}
+// 三角形的凸凹是方块那一套的一半左右（站长两张图量的）：占整条边的那几种（直边、大三角、大半圆、波浪）只缩深度，别的连宽度一起缩
+const TRI_U=.55, TRI_V=.5, WHOLE={'0':1,T:1,C:1,W:1};
+function triPath(e,up){
+  const V=triVerts(up),f=x=>+x.toFixed(2);
+  let d='M'+f(V[0][0])+' '+f(V[0][1]);
+  e.forEach((code,s)=>{
+    const A=V[s],B=V[(s+1)%3],U=[(B[0]-A[0])/100,(B[1]-A[1])/100],N=[U[1],-U[0]];
+    const shape=code==='0'?'0':code[0]==='~'?'W':code.slice(1),sg=code[0]==='-'||code==='~B'?-1:1;
+    const P=(u,v)=>{if(!WHOLE[shape]&&u>0&&u<1)u=.5+TRI_U*(u-.5);v*=sg*TRI_V;return f(A[0]+100*(u*U[0]+v*N[0]))+' '+f(A[1]+100*(u*U[1]+v*N[1]))};
+    for(const g of PROF[shape])d+=g[0]==='L'?'L'+P(g[1],g[2]):'C'+P(g[1],g[2])+' '+P(g[3],g[4])+' '+P(g[5],g[6]);
+  });
+  return d+'Z';
+}
+// 首页那两颗的小图（在 SQ3 定义之前就要用，所以自己算根号）
+function triMini(n){
+  const h=Math.sqrt(3)*5;let g='';
+  for(let r=1;r<=n;r++)for(let k=1;k<=2*r-1;k++){const cx=n*5+(k-r)*5,y0=(r-1)*h,P=k%2?[[cx-5,y0+h],[cx,y0],[cx+5,y0+h]]:[[cx-5,y0],[cx+5,y0],[cx,y0+h]];
+    g+=`<polygon points="${P.map(q=>q.map(v=>+v.toFixed(2)).join(',')).join(' ')}"/>`}
+  return `<svg viewBox="-1 -1 ${n*10+2} ${+(n*h+2).toFixed(2)}" aria-hidden="true">${g}</svg>`;
+}
+function layoutTri(){
+  const n=S.n,W=Math.min(document.documentElement.clientWidth-32,760),H=window.innerHeight;
+  // 棋盘宽 n 个边长、高 n 个三角形的高，四周各加 TRI_PAD；拼图区连干扰片一起排（7 片 / 10 片）
+  cell=Math.floor(Math.min(W/(n+2*TRI_PAD),Math.max(H*0.5,260)/(n*SQ3+2*TRI_PAD),n===2?190:150));
+  const N=SETS[S.k].ids.length,per=W<500?4:(N<=7?7:5),rows=Math.ceil(N/per);
+  const room=H-cell*(n*SQ3+2*TRI_PAD)-170;
+  tsz=Math.floor(Math.max(64,Math.min(cell*1.2,(W-12-(per-1)*2)/per,(room-12-(rows-1)*2)/rows)));
+}
+function drawTri(){
+  const n=S.n,b=$('board'),L=cell,box=TRI_BOX*L,bh=L*SQ3;
+  b.style.width=Math.round(L*(n+2*TRI_PAD))+'px';b.style.height=Math.round(L*(n*SQ3+2*TRI_PAD))+'px';
+  b.classList.toggle('done',S.won);
+  let h='',grid='',lines='';const seen=new Set();
+  for(let i=0;i<n*n;i++){
+    const g=triGeo(i),p=S.board[i],bx=g.cx-L/2;
+    const top=Math.min(g.P[0][1],g.P[1][1],g.P[2][1]);
+    const rel=g.P.map(q=>`${+(q[0]-bx).toFixed(2)},${+(q[1]-top).toFixed(2)}`).join(' ');
+    if(p) h+=`<img data-c="${i}" src="${src(p)}" alt="" style="left:${g.cx-box/2}px;top:${g.cy-box/2}px;width:${box}px;height:${box}px;transform:rotate(${S.rot[p]*60}deg)">`;
+    if(p&&bsel.has(i)) h+=`<div class="pick tri" data-c="${i}" style="left:${bx}px;top:${top}px;width:${L}px;height:${bh}px"><svg viewBox="0 0 ${L} ${bh}"><polygon points="${rel}"/></svg></div>`;
+    h+=`<button class="hit${(!p&&sel)?' can':''}" data-i="${i}" aria-label="${TXT.cell(g.r,g.k)}${p?TXT.placed:''}" style="left:${bx}px;top:${top}px;width:${L}px;height:${bh}px;clip-path:polygon(${g.up?'0 100%,50% 0,100% 100%':'0 0,100% 0,50% 100%'})"></button>`;
+    grid+=`<polygon class="cell" data-i="${i}" points="${g.P.map(q=>q.map(v=>+v.toFixed(2)).join(',')).join(' ')}"/>`;
+    for(let s=0;s<3;s++){const a=g.P[s],c=g.P[(s+1)%3],ka=a.map(v=>v.toFixed(1)).join(),kc=c.map(v=>v.toFixed(1)).join(),key=ka<kc?ka+'|'+kc:kc+'|'+ka;
+      if(!seen.has(key)){seen.add(key);lines+=`M${+a[0].toFixed(2)} ${+a[1].toFixed(2)}L${+c[0].toFixed(2)} ${+c[1].toFixed(2)}`}}
+  }
+  b.innerHTML=h+`<svg class="tgrid" width="${b.style.width}" height="${b.style.height}" aria-hidden="true"><path class="grid" d="${lines}"/>${grid}</svg>`+clashHTML();
+}
+function inTri(x,y,[a,b,c]){const s=(p,q)=>(q[0]-p[0])*(y-p[1])-(q[1]-p[1])*(x-p[0]),d1=s(a,b),d2=s(b,c),d3=s(c,a);return !((d1<0||d2<0||d3<0)&&(d1>0||d2>0||d3>0))}
+
 function drawBoard(){
+  if(isTri())return drawTri();
   const n=S.n,b=$('board'),pad=cell/2,size=cell*(n+1);
   b.style.width=b.style.height=size+'px';
   b.classList.toggle('done',S.won);
@@ -354,7 +484,7 @@ function drawBoard(){
 function drawTray(enter,slide){
   const t=$('tray'),before={};
   t.querySelectorAll('.slot').forEach(e=>before[e.dataset.id]=e.getBoundingClientRect());
-  t.innerHTML=S.order.map(id=>`<button class="slot${sel===id?' sel':''}${id===enter?' enter':''}" data-id="${id}" aria-label="${TXT.piece}" aria-pressed="${sel===id}" style="width:${tsz}px;height:${tsz}px"><img src="${src(id)}" alt="" style="transform:rotate(${S.rot[id]*90}deg)"></button>`).join('');
+  t.innerHTML=S.order.map(id=>`<button class="slot${sel===id?' sel':''}${id===enter?' enter':''}" data-id="${id}" aria-label="${TXT.piece}" aria-pressed="${sel===id}" style="width:${tsz}px;height:${tsz}px"><img src="${src(id)}" alt="" style="transform:rotate(${S.rot[id]*DEG()}deg)"></button>`).join('');
   tools();
   if(!slide||calm())return;
   // slide the remaining pieces from where they were to where they are now
@@ -371,7 +501,7 @@ function show(){
   $('wv').classList.toggle('on',g&&S.won);
   if(!g){snap();return}
   $('gt').textContent=TITLE[S.k];
-  layout();drawBoard();drawTray();snap();
+  (isTri()?layoutTri:layout)();drawBoard();drawTray();snap();
 }
 
 /* ── 撤销 / 恢复 ──────────────────────────────────────────────────────────────────────
@@ -395,7 +525,7 @@ function turn(d,id=sel){
   record();
   S.rot[id]+=d;
   const im=document.querySelector(`.slot[data-id="${id}"] img`);
-  if(im) im.style.transform=`rotate(${S.rot[id]*90}deg)`;
+  if(im) im.style.transform=`rotate(${S.rot[id]*DEG()}deg)`;
   tools();snap();
 }
 // can piece id go into cell i? every placed orthogonal neighbour must interlock exactly
@@ -431,6 +561,11 @@ function clashHTML(){
   if(!S)return '';
   const n=S.n,pad=cell/2,w=8,now=performance.now();
   return CLASH.map(b=>{
+    if(isTri()){
+      // 三角：side 是那条边朝外的方向（度）。红线压在那条边的中点上、顺着边转过去。
+      const g=triGeo(b.i),rho=cell*SQ3/3,a=b.side*Math.PI/180,mx=g.cx+rho*Math.cos(a),my=g.cy-rho*Math.sin(a);
+      return `<i class="clash" data-side="${b.side}" data-i="${b.i}" style="left:${mx-cell/2+3}px;top:${my-w/2}px;width:${cell-6}px;height:${w}px;transform:rotate(${90-b.side}deg);animation-delay:${Math.round(b.t0-now)}ms"></i>`;
+    }
     const x=pad+(b.i%n)*cell,y=pad+Math.floor(b.i/n)*cell;
     const [l,t,bw,bh]=[[x,y-w/2,cell,w],[x+cell-w/2,y,w,cell],[x,y+cell-w/2,cell,w],[x-w/2,y,w,cell]][b.side];
     // 中途重画（窗口大小变了、别处重画了棋盘）时接着原来的节拍呼吸，不从头再来
@@ -480,26 +615,12 @@ function fireworks(){
 /* ── 操作：点一下转、拖着放 ─────────────────────────────────────────────────────────────── */
 // 拼图区的一片放进空格 i（拖进去；或者键盘：Enter 选中一片，再在空格上按 Enter）
 function place(i,id){
-  if(!fits(i,id)){reject(i,clashSides(i,id));return false}
+  if(!aims(i,id)){refuse(i);return false}
+  if(!fitsAt(i,id)){reject(i,sidesAt(i,id));return false}
   record();S.board[i]=id;S.order=S.order.filter(x=>x!==id);if(sel===id)sel=null;
   after(null);return true;
 }
-// 轻点棋盘上的一片：顺时针转 90°。转过去和邻居对不上就不转，卡住的那几边亮红灯、那一片晃一下。
-function spin(i){
-  const p=S.board[i];
-  S.rot[p]++;const ok=fits(i,p),bad=ok?[]:clashSides(i,p);S.rot[p]--;
-  const im=$('board').querySelector(`img[data-c="${i}"]`);
-  if(!ok){
-    reject(i,bad);
-    if(im&&!calm())im.animate([{rotate:'0deg'},{rotate:'14deg'},{rotate:'0deg'}],{duration:320,easing:'ease-out'});
-    return;
-  }
-  record();S.rot[p]++;
-  if(im)im.style.transform=`rotate(${S.rot[p]*90}deg)`;
-  if(check()){S.won=true;show();fireworks();return}
-  tools();snap();
-}
-// 棋盘上的一片（或者多选的那一组）拖出棋盘：回到拼图区最后
+// 棋盘上的一片（或者多选的那一组）拖出棋盘、或者轻点一下：回到拼图区最后
 function toTray(M){
   record();
   const ids=M.slice().sort((a,b)=>a-b).map(i=>S.board[i]);
@@ -507,24 +628,26 @@ function toTray(M){
   S.order.push(...ids);
   bsel.clear();after(ids[ids.length-1]);
 }
-// a tap on a cell: pick/unpick while some are picked; otherwise turn the piece there, or (keyboard) put the chosen one in
+// a tap on a cell: pick/unpick while some are picked; otherwise take the piece there back to the tray, or
+// (keyboard) put the chosen one in
 function tap(i){
   const p=S.board[i];
   if(bsel.size){
     if(p){bsel.has(i)?bsel.delete(i):bsel.add(i);drawBoard();return}
     bsel.clear();if(!sel){drawBoard();return}
   }
-  if(p)spin(i);
+  if(p)toTray([i]);
   else if(sel)place(i,sel);
 }
 function after(enter){
-  if(check())S.won=true;
+  if(solved())S.won=true;
   drawBoard();drawTray(enter,true);
   if(S.won){show();fireworks()}
 }
 function pick(i){if(!S.board[i])return;bsel.has(i)?bsel.delete(i):bsel.add(i);drawBoard()}
 function cellAt(e){
   const r=$('board').getBoundingClientRect(),n=S.n;
+  if(isTri()){const x=e.clientX-r.left,y=e.clientY-r.top;for(let i=0;i<n*n;i++)if(inTri(x,y,triGeo(i).P))return i;return -1}
   const c=Math.floor((e.clientX-r.left-cell/2)/cell),w=Math.floor((e.clientY-r.top-cell/2)/cell);
   return c<0||w<0||c>=n||w>=n?-1:w*n+c;
 }
@@ -557,7 +680,31 @@ function drop(M,dx,dy){
   record();S.board=nb;bsel.clear();after(null);
 }
 
-// 棋盘上的手势：拖（单片或多选的那一组）、轻点（转）、长按 / 右键（多选）
+// 三角：拖着的那一片落在哪一格，整组就照它挪多少（几行、几格）。尖的方向必须一样——不一样就是那一格闪一下、整组退回；
+// 有一片出界或者压到别的拼图片，整组退回；边对不上，整组在落点停一下、亮红灯，再退回。
+function dropTri(M,from,to){
+  const back=()=>{movers(M).forEach(el=>{el.style.transition='translate .25s';el.style.translate='0px 0px'});setTimeout(redraw,260)};
+  if(to<0||to===from)return back();
+  const a=triGeo(from),b=triGeo(to);
+  if(a.up!==b.up){back();setTimeout(()=>refuse(to),270);return}
+  const dr=b.r-a.r,dk=b.k-a.k,nb=S.board.slice(),T=[];let ok=true;
+  M.forEach(i=>nb[i]=null);
+  M.forEach(i=>{const [r,k]=triRK(i),j=triIdx(r+dr,k+dk);if(j<0||nb[j]){ok=false;return}T.push(j)});
+  if(!ok){back();T.forEach(t=>setTimeout(()=>refuse(t),270));return}
+  M.forEach((i,k)=>nb[T[k]]=S.board[i]);
+  const old=S.board;S.board=nb;
+  const bad=T.every(t=>triFits(t,nb[t]))?null:T.map(t=>[t,triSides(t,nb[t])]);
+  S.board=old;
+  if(bad){
+    movers(M).forEach(el=>{el.style.transition='translate .12s';el.style.translate=`${b.cx-a.cx}px ${b.cy-a.cy}px`});
+    bad.forEach(([t,s])=>clash(t,s));nofit();
+    hold(back,redraw);
+    return;
+  }
+  record();S.board=nb;bsel.clear();after(null);
+}
+
+// 棋盘上的手势：拖（单片或多选的那一组）、轻点（退回拼图区）、长按 / 右键（多选）
 let G=null;   // the gesture in progress on the board
 $('board').addEventListener('pointerdown',e=>{
   if(!S||S.won||S.paused||e.button>0||D)return;
@@ -582,7 +729,7 @@ $('board').addEventListener('pointermove',e=>{
 $('board').addEventListener('pointerup',e=>{
   if(!G)return;clearTimeout(G.t);const g=G;G=null;$('tray').classList.remove('drop');
   if(g.long)return;
-  if(g.drag){if(offBoard(e))toTray(g.M);else drop(g.M,e.clientX-g.x,e.clientY-g.y)}
+  if(g.drag){if(offBoard(e))toTray(g.M);else if(isTri())dropTri(g.M,g.i,cellAt(e));else drop(g.M,e.clientX-g.x,e.clientY-g.y)}
   else if(cellAt(e)===g.i)tap(g.i);
 });
 $('board').addEventListener('pointercancel',()=>{if(!G)return;clearTimeout(G.t);G=null;$('tray').classList.remove('drop');drawBoard()});
@@ -601,7 +748,13 @@ $('board').onclick=e=>{
   $('board').querySelector(`.hit[data-i="${i}"]`)?.focus();
 };
 
-// 拼图区的手势：轻点 = 转 90°；拖出去 = 拿着它走，放进格子
+// 三角的格子键是按三角形裁过的，焦点框被裁掉了：键盘焦点落在哪一格，就把那一格的三角形描成强调色
+for(const [ev,on] of [['focusin',true],['focusout',false]])$('board').addEventListener(ev,e=>{
+  const t=e.target.closest&&e.target.closest('.hit');if(!t||!isTri())return;
+  $('board').querySelectorAll('.cell')[+t.dataset.i]?.classList.toggle('focus',on&&t.matches(':focus-visible'));
+});
+
+// 拼图区的手势：轻点 = 转（方块 90°、三角 60°）；拖出去 = 拿着它走，放进格子
 const slotOf=id=>$('tray').querySelector(`.slot[data-id="${id}"]`);
 function over(i,on){if(i>=0)$('board').querySelectorAll('.cell')[i]?.classList.toggle('over',on)}
 function flyBack(d){
@@ -629,12 +782,13 @@ $('tray').addEventListener('pointermove',e=>{
     D.drag=true;
     const g=document.createElement('img');
     g.className='ghost';g.alt='';g.src=src(D.id);
-    g.style.width=g.style.height=cell*2+'px';g.style.transform=`rotate(${S.rot[D.id]*90}deg)`;
+    D.gs=isTri()?TRI_BOX*cell:cell*2;
+    g.style.width=g.style.height=D.gs+'px';g.style.transform=`rotate(${S.rot[D.id]*DEG()}deg)`;
     document.body.appendChild(g);D.g=g;
     slotOf(D.id)?.classList.add('away');
   }
-  D.g.style.left=e.clientX-cell+'px';D.g.style.top=e.clientY-cell+'px';
-  const i=cellAt(e),to=i>=0&&!S.board[i]?i:-1;
+  D.g.style.left=e.clientX-D.gs/2+'px';D.g.style.top=e.clientY-D.gs/2+'px';
+  const i=cellAt(e),to=i>=0&&!S.board[i]&&aims(i,D.id)?i:-1;
   if(to!==D.over){over(D.over,false);D.over=to;over(to,true)}
 });
 $('tray').addEventListener('pointerup',e=>{
@@ -642,13 +796,14 @@ $('tray').addEventListener('pointerup',e=>{
   if(!d.drag){turn(1,d.id);return}
   const i=cellAt(e);
   if(i<0)return flyBack(d);
-  if(S.board[i]){refuse(i);return flyBack(d)}
-  if(fits(i,d.id)){d.g.remove();slotOf(d.id)?.classList.remove('away');place(i,d.id);return}
+  if(S.board[i]||!aims(i,d.id)){refuse(i);return flyBack(d)}
+  if(fitsAt(i,d.id)){d.g.remove();slotOf(d.id)?.classList.remove('away');place(i,d.id);return}
   // 边对不上：那一片落进格子停一下，卡住的边亮红灯，再回拼图区
   const r=$('board').getBoundingClientRect();
   d.g.classList.add('held');
-  d.g.style.left=r.left+(i%S.n)*cell+'px';d.g.style.top=r.top+Math.floor(i/S.n)*cell+'px';
-  reject(i,clashSides(i,d.id));
+  const [mx,my]=cellMid(i);
+  d.g.style.left=r.left+mx-d.gs/2+'px';d.g.style.top=r.top+my-d.gs/2+'px';
+  reject(i,sidesAt(i,d.id));
   hold(()=>flyBack(d),()=>{d.g.remove();slotOf(d.id)?.classList.remove('away')});
 });
 $('tray').addEventListener('pointercancel',()=>{if(!D)return;const d=D;D=null;over(d.over,false);d.g?.remove();slotOf(d.id)?.classList.remove('away')});
@@ -686,7 +841,7 @@ addEventListener('keydown',e=>{
     e.preventDefault();settle();const i=+f.dataset.i;toTray([i]);$('board').querySelector(`.hit[data-i="${i}"]`)?.focus();
   }
 });
-let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(S&&S.screen==='game'){layout();drawBoard();drawTray()}},80)});
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(S&&S.screen==='game'){(isTri()?layoutTri:layout)();drawBoard();drawTray()}},80)});
 
 function snap(){}
 window.claude?.hot?.snapshot?.(()=>({S,sel}));

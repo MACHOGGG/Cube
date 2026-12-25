@@ -6,7 +6,8 @@
  *   node scripts/check-jigsaw.mjs http://localhost:8823/
  *
  * 拼图是另一个会话做好、照《交接说明：拼图游戏接入 play-slides.com》交过来的一张静态页；站长 2026-12-25 又加了两套新
- * 拼图（「9 片新」「16 片新」）和三样新功能（新旧四套都有）。这道门守着这几样：
+ * 拼图（「9 片新」「16 片新」）、两套三角形（「三角 4 片」1-3 排列带 3 片干扰片、「三角 9 片」1-3-5 排列带 1 片）和三样
+ * 新功能（六套都有）。这道门守着这几样：
  *
  *   · **原来那两套的规则和形状一律不改**（交接说明 3.4）。第 ① 节把页面脚本里那几段——内嵌的 25 张形状图 IMG、色卡
  *     PAL、两张边表 EDGES、mate()、fits()、check()——逐段拿出来，和交来的那一份**逐字节**比（SHA-256 记在下面）；
@@ -14,8 +15,10 @@
  *   · **两套新拼图照站长那两张边表**：门里自己照抄一份（中文名字，和方案一个字一个字对得上），和页面里的表比；每对相邻
  *     边都吻合、各自只有一种拼法（外加整盘转三次）、直边只在标黑线的那一边。拼完之后把棋盘上的图一张张叠起来数像素：
  *     相邻两片不叠、不留缝（第 ⑥ 节）——形状是按边现画的，这一条量的是「画出来的」真的扣得上。
- *   · **三样新功能**：点一下转 90°、拖着放（⑥ ⑦）；放不进时对不上的边亮呼吸红灯（⑥ ⑦ ⑪）；撤销 / 恢复，没撤销过恢复
- *     是灰的（⑩）。
+ *   · **两套三角形**：边表和门里照抄的站长原文比，连干扰片一起整盘搜（各只有一种拼法，外加整盘转 120° / 240°，干扰片哪一种
+ *     都用不上）；拼完干扰片留在拼图区；叠图数像素；拼图区点一下转 60°、尖的方向不对放不进、边对不上亮红灯（⑫）。
+ *   · **三样新功能**：拼图区点一下转、拖着放（⑥ ⑦）；放不进时对不上的边亮呼吸红灯（⑥ ⑦ ⑪）；撤销 / 恢复，没撤销过恢复
+ *     是灰的（⑩）。棋盘上已经放好的那一片点一下退回拼图区（站长 12-25 改回来的，和交来的那一份一样，⑦ ⑩ ⑫）。
  *   · **交接说明第八节的验收清单**：入口看得到、点得进；四种模式都开得了、回得了首页；每局随机转角和配色、两局不一样；
  *     单片拖、多选整组拖、不合规整组退回；拼完出「拼图完成」和烟花；手机上没有横向滚动；控制台没有报错。第 ③–⑨ 节量。
  *     真机（iPhone Safari、Android Chrome）那一条量不了，见 CLAUDE.md。
@@ -84,7 +87,8 @@ function segments(s) {
   const back = edgeAt && edgeAt.split(ORIG_EDGEAT[2]).length === 2 ? edgeAt.replace(ORIG_EDGEAT[2], ORIG_EDGEAT[1]) : '';
   check('①c edgeAt() 只换了「用哪张表」那一处（S.k），别的一个字没动', sha(back) === ORIG_EDGEAT[0], edgeAt || '没找到');
   // 规则只有一份：新两套不许另写一个判定，fits / check / mate 的调用都走原样那几个函数（第 ⑥ 节在浏览器里真拼一遍）
-  check('①d 新两套没有另起一套判定（脚本里只有一个 function fits / check / mate）', !/function\s+(fits|check|mate)\s*\(/.test(SCRIPT.replace(seg.fits || '', '').replace(seg.check || '', '').replace(seg.mate || '', '')));
+  check('①d 三角形的判定也走那一个 mate()（triSides 里调它）', /function triSides\([^)]*\)\{[\s\S]*?mate\(triEdge/.test(SCRIPT));
+  check('①d′ 新几套没有另起一套判定（脚本里只有一个 function fits / check / mate）', !/function\s+(fits|check|mate)\s*\(/.test(SCRIPT.replace(seg.fits || '', '').replace(seg.check || '', '').replace(seg.mate || '', '')));
 }
 /** 页面里那几张表（①b 已经保证原来那两套和交来的一字不差，这儿解出来给后面用）。 */
 const grab = (name) => JSON.parse(PAGE.match(new RegExp(`const ${name} = (\\{.*?\\});`))[1]);
@@ -97,9 +101,15 @@ for (const k of ['9n', '16n']) {
 }
 PAL['9n'] = PAL['9'];
 PAL['16n'] = PAL['16'];
+PAL['t4'] = PAL['9'];
+PAL['t9'] = PAL['16'];
+for (const k of ['t4', 't9']) {
+  const m = SCRIPT.match(new RegExp(`EDGES\\['${k}'\\] = (\\{.*?\\});`));
+  EDGES[k] = m ? JSON.parse(m[1]) : {};
+}
 check('①e PAL 两套各 9 / 16 种颜色（数量必须等于片数）', PAL['9'].length === 9 && PAL['16'].length === 16 && new Set(PAL['9']).size === 9 && new Set(PAL['16']).size === 16);
 check('①f IMG 内嵌 9 + 16 = 25 张形状图，和 EDGES 的片号一一对上', ['9', '16'].every((k) => Object.keys(IMG[k]).sort().join() === Object.keys(EDGES[k]).sort().join()) && Object.keys(IMG['9']).length + Object.keys(IMG['16']).length === 25);
-check('①g 新两套沿用原来那两套的色卡（页面里写的是 PAL[\'9n\'] = PAL[\'9\']）', /PAL\['9n'\] = PAL\['9'\]; PAL\['16n'\] = PAL\['16'\];/.test(SCRIPT));
+check('①g 新几套沿用原来那两套的色卡（页面里写的是 PAL[\'9n\'] = PAL[\'9\']、三角 PAL[\'t4\'] = PAL[\'9\']）', /PAL\['9n'\] = PAL\['9'\]; PAL\['16n'\] = PAL\['16'\];/.test(SCRIPT) && /PAL\['t4'\] = PAL\['9'\]; PAL\['t9'\] = PAL\['16'\];/.test(SCRIPT));
 
 /** 规则照交接说明 5.2 自己实现一遍（不调页面里那份）——拿它验解，也给后面算「哪一格放不进」。 */
 const mate = (a, b) => (a === '0' || b === '0' ? a === b : a[0] === '~' || b[0] === '~' ? a === b : a.slice(1) === b.slice(1) && a[0] !== b[0]);
@@ -179,6 +189,72 @@ for (const [k, { n, plan: P, mark }] of Object.entries(NEW)) {
   check(`①k ${k}：只有一种拼法（连整盘转三次一共 4 种）`, count === 4, `${count} 种`);
   const straight = Object.entries(EDGES[k]).flatMap(([id, e]) => e.map((c, s) => (c === '0' ? `${id}:${s}` : null)).filter(Boolean));
   check(`①l ${k}：直边（黑色粗线）只有一条，在 ${mark} 的上边`, straight.join() === `${mark}:0`, straight.join());
+}
+
+/**
+ * 站长 2026-12-25 的两张三角形边表，照原文抄（格子编号：第几行-从左数第几格；X1… 是干扰片）。三条边：尖朝上的格子（单数格）
+ * 是左、右、底，尖朝下的（双数格）是上、右、左——顺时针，从站长那两张图上认的（1-1 的「边 2」是那道黑线 = 右边；2-2 的「边 1」
+ * 波浪 A 贴着 1-1 的「边 3」= 底）。干扰片按尖朝上画。
+ */
+const PLAN_T4 = `
+1-1 小半圆凸 直边 波浪A
+2-1 梯形头小凸 梯形头大凹 梯形头小凹
+2-2 波浪A 小半圆凹 梯形头大凸
+2-3 小半圆凸 梯形头大凹 梯形头大凹
+X1 长方形凹 梯形头小凸 梯形头小凹
+X2 波浪B 梯形头大凸 小半圆凹
+X3 长方形凹 长方形凸 长方形凸`;
+const PLAN_T9 = `
+1-1 小三角凹 小半圆凹 小半圆凸
+2-1 大三角凸 长方形凸 小三角凸
+2-2 小半圆凹 大三角凸 长方形凹
+2-3 大三角凹 大三角凹 小三角凹
+3-1 小半圆凸 长方形凸 长方形凹
+3-2 小三角凹 梯形头小凹 长方形凹
+3-3 梯形头小凸 波浪A 梯形头小凹
+3-4 小三角凸 波浪B 波浪A
+3-5 波浪B 直边 梯形头小凸
+X1 小三角凹 小三角凹 小三角凹`;
+const TRI = { t4: { n: 2, plan: plan(PLAN_T4), mark: '1-1', spare: ['X1', 'X2', 'X3'] }, t9: { n: 3, plan: plan(PLAN_T9), mark: '3-5', spare: ['X1'] } };
+/** 三角的规则照页面里那一套自己写一遍：每条边朝外的方向（度），顺时针转一下（60°）减 60；尖朝上的格子挨着左、右、下面那一格。 */
+const TRI_N = { up: [150, 30, 270], down: [90, 330, 210] };
+const triUpNative = (id) => id[0] === 'X' || Number(id.split('-')[1]) % 2 === 1;
+const triEdgeOf = (key, id, rot, ang) => { const N = TRI_N[triUpNative(id) ? 'up' : 'down']; const j = N.findIndex((a) => (((a - 60 * rot) % 360) + 360) % 360 === ang); return j < 0 ? null : EDGES[key][id][j]; };
+const triCells = (n) => { const o = []; for (let r = 1; r <= n; r++) for (let k = 1; k <= 2 * r - 1; k++) o.push([r, k]); return o; };
+const triNb = (r, k) => (k % 2 ? [[150, r, k - 1], [30, r, k + 1], [270, r + 1, k + 1]] : [[90, r - 1, k - 1], [330, r, k + 1], [210, r, k - 1]]);
+const triIdxOf = (n, r, k) => (r >= 1 && r <= n && k >= 1 && k <= 2 * r - 1 ? (r - 1) ** 2 + k - 1 : -1);
+/** 一整盘三角（[片号, 转几下] 按格子编号排）每一对相邻边都吻合、每片尖的方向都对吗。 */
+function triSolved(key, n, grid) {
+  const C = triCells(n);
+  return C.every(([r, k], i) => {
+    const [id, rot] = grid[i];
+    if ((triUpNative(id) !== (rot % 2 === 1)) !== (k % 2 === 1)) return false;
+    return triNb(r, k).every(([ang, rr, kk]) => { const j = triIdxOf(n, rr, kk); if (j < 0) return true; const [o, or] = grid[j]; return mate(triEdgeOf(key, id, rot, ang), triEdgeOf(key, o, or, (ang + 180) % 360)); });
+  });
+}
+for (const [k, { n, plan: P, mark, spare }] of Object.entries(TRI)) {
+  check(`①m ${k}：页面里的三角边表和站长那张表逐格相同（${n * n} 片 + ${spare.length} 片干扰片 × 3 边）`, JSON.stringify(EDGES[k]) === JSON.stringify(P), JSON.stringify(EDGES[k]).slice(0, 80));
+  const C = triCells(n);
+  check(`①n ${k}：照表摆好（每片在自己那一格、不转）每对相邻边都吻合`, triSolved(k, n, C.map(([r, c]) => [`${r}-${c}`, 0])));
+  // 连干扰片一起搜：一共几种拼法、有没有哪一种用到了干扰片。整盘转 120° / 240° 也是拼好，所以唯一解 = 3 种。
+  const ids = Object.keys(EDGES[k]), used = new Set(), grid = [];
+  let count = 0, spareUsed = 0;
+  (function go(i) {
+    if (i === C.length) { count++; if (grid.some(([id]) => id[0] === 'X')) spareUsed++; return; }
+    const [r, c] = C[i];
+    for (const id of ids) {
+      if (used.has(id)) continue;
+      for (let rot = 0; rot < 6; rot++) {
+        if ((triUpNative(id) !== (rot % 2 === 1)) !== (c % 2 === 1)) continue;
+        const ok = triNb(r, c).every(([ang, rr, kk]) => { const j = triIdxOf(n, rr, kk); if (j < 0 || j >= i) return true; const [o, or] = grid[j]; return mate(triEdgeOf(k, id, rot, ang), triEdgeOf(k, o, or, (ang + 180) % 360)); });
+        if (!ok) continue;
+        used.add(id); grid.push([id, rot]); go(i + 1); grid.pop(); used.delete(id);
+      }
+    }
+  })(0);
+  check(`①o ${k}：连干扰片一起搜，只有一种拼法（连整盘转两次一共 3 种），干扰片哪一种都用不上`, count === 3 && spareUsed === 0, `${count} 种，用到干扰片的 ${spareUsed} 种`);
+  const straight = Object.entries(EDGES[k]).flatMap(([id, e]) => e.map((c, s) => (c === '0' ? `${id}:${s}` : null)).filter(Boolean));
+  check(`①p ${k}：直边（黑色粗线）只有一条，在 ${mark} 的右边`, straight.join() === `${mark}:1`, straight.join());
 }
 
 // ── ② 页面本身：不往外拉东西、老浏览器垫底、和 dist 里那一份相同 ──────────────────────────
@@ -310,10 +386,10 @@ const JIG = BASE + 'jigsaw/';
 {
   // 新两颗：中文名字里就有「新」、底下那行小字空着；英法名字照旧、底下一行小字写 new / nouveau；读屏念全名。
   const WANT = {
-    zhHans: { lang: 'zh-Hans', title: '拼图', m9: '9 片', doc: '拼图 · Slides', pause: '暂停', n9: '9 片新', sub: '', a9: '9 片新', a16: '16 片新', undo: '撤销', redo: '恢复' },
-    zhHant: { lang: 'zh-Hant', title: '拼圖', m9: '9 片', doc: '拼圖 · Slides', pause: '暫停', n9: '9 片新', sub: '', a9: '9 片新', a16: '16 片新', undo: '撤銷', redo: '恢復' },
-    en: { lang: 'en', title: 'Jigsaw', m9: '9 pieces', doc: 'Jigsaw · Slides', pause: 'Pause', n9: '9 pieces', sub: 'new', a9: '9 pieces \u00b7 new', a16: '16 pieces \u00b7 new', undo: 'Undo', redo: 'Redo' },
-    fr: { lang: 'fr', title: 'Puzzle', m9: '9 pi\u00e8ces', doc: 'Puzzle · Slides', pause: 'Pause', n9: '9 pi\u00e8ces', sub: 'nouveau', a9: '9 pi\u00e8ces \u00b7 nouveau', a16: '16 pi\u00e8ces \u00b7 nouveau', undo: 'Annuler', redo: 'R\u00e9tablir' },
+    zhHans: { lang: 'zh-Hans', title: '拼图', m9: '9 片', doc: '拼图 · Slides', pause: '暂停', n9: '9 片新', sub: '', a9: '9 片新', a16: '16 片新', undo: '撤销', redo: '恢复', t4: '三角 4 片', tsub: '', at4: '三角 4 片' },
+    zhHant: { lang: 'zh-Hant', title: '拼圖', m9: '9 片', doc: '拼圖 · Slides', pause: '暫停', n9: '9 片新', sub: '', a9: '9 片新', a16: '16 片新', undo: '撤銷', redo: '恢復', t4: '三角 4 片', tsub: '', at4: '三角 4 片' },
+    en: { lang: 'en', title: 'Jigsaw', m9: '9 pieces', doc: 'Jigsaw · Slides', pause: 'Pause', n9: '9 pieces', sub: 'new', a9: '9 pieces \u00b7 new', a16: '16 pieces \u00b7 new', undo: 'Undo', redo: 'Redo', t4: '4 pieces', tsub: 'triangle', at4: '4 pieces \u00b7 triangle' },
+    fr: { lang: 'fr', title: 'Puzzle', m9: '9 pi\u00e8ces', doc: 'Puzzle · Slides', pause: 'Pause', n9: '9 pi\u00e8ces', sub: 'nouveau', a9: '9 pi\u00e8ces \u00b7 nouveau', a16: '16 pi\u00e8ces \u00b7 nouveau', undo: 'Annuler', redo: 'R\u00e9tablir', t4: '4 pi\u00e8ces', tsub: 'triangle', at4: '4 pi\u00e8ces \u00b7 triangle' },
   };
   for (const [lang, w] of Object.entries(WANT)) {
     const ctx = await context(DESK, { slides_lang: lang });
@@ -331,6 +407,9 @@ const JIG = BASE + 'jigsaw/';
       a16: document.querySelector('#m16n').getAttribute('aria-label'),
       undo: document.querySelector('#undo').getAttribute('aria-label'),
       redo: document.querySelector('#redo').getAttribute('aria-label'),
+      t4: document.querySelector('#mt4 b').textContent,
+      tsub: document.querySelector('#mt4 small').textContent,
+      at4: document.querySelector('#mt4').getAttribute('aria-label'),
     }));
     check(`④a ${lang}：跟着网站那把 slides_lang 走（标题、模式名、新两颗的名字和小字、读屏、撤销 / 恢复、<html lang>）`, JSON.stringify(got) === JSON.stringify(w), JSON.stringify(got));
     await ctx.close();
@@ -359,7 +438,7 @@ const JIG = BASE + 'jigsaw/';
   const back = await p.$eval('.home-back', (a) => ({ href: a.getAttribute('href'), aria: a.getAttribute('aria-label'), r: a.getBoundingClientRect().toJSON() }));
   check('④d 拼图首页左上角那颗返回键：回 /、读屏念「返回 Slides 首页」、整颗在屏幕里', back.href === '/' && back.aria === '返回 Slides 首页' && back.r.left >= 0 && back.r.top >= 0 && back.r.width >= 44, JSON.stringify(back));
   const tiles = await p.$$eval('.mode', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return { k: e.dataset.k, x: Math.round(r.left), y: Math.round(r.top), b: Math.round(r.bottom) }; }));
-  check('④e 手机：四颗两两一排（上一排原来的 9 片 / 16 片，下一排新的两套），整页一屏放得下', tiles.map((t) => t.k).join() === '9,16,9n,16n' && tiles[0].y === tiles[1].y && tiles[2].y === tiles[3].y && tiles[2].y > tiles[0].y && tiles[3].b <= 844, JSON.stringify(tiles));
+  check('④e 手机：六颗两两一排（原来的 9 片 / 16 片、新的两套、三角两套），整页一屏放得下', tiles.map((t) => t.k).join() === '9,16,9n,16n,t4,t9' && [0, 2, 4].every((i) => tiles[i].y === tiles[i + 1].y) && tiles[0].y < tiles[2].y && tiles[2].y < tiles[4].y && tiles[5].b <= 844, JSON.stringify(tiles));
   await Promise.all([p.waitForURL((u) => new URL(u).pathname === '/', { timeout: 10000 }).catch(() => {}), p.tap('.home-back')]);
   await p.waitForSelector('.mode-axis .home-icon-btn', { timeout: 20000 }).catch(() => {});
   check('④f 点返回键回到 Slides 主菜单', new URL(p.url()).pathname === '/' && (await p.$$('[data-card="jigsaw"]')).length === 1, p.url());
@@ -393,7 +472,8 @@ async function readGame(p) {
     return { tray, board };
   });
 }
-const turns = (deg) => ((Math.round(deg / 90) % 4) + 4) % 4;
+/** 转了几下（mod 一圈）：方块一下 90°、三角一下 60°。 */
+const turns = (deg, step = 90) => ((Math.round(deg / step) % (360 / step)) + 360 / step) % (360 / step);
 const degOf = (s) => Number((s.match(/rotate\((-?\d+)deg\)/) || [])[1]);
 /** 格子 i 的正中（屏幕坐标）。 */
 const cellXY = (p, i) => p.$eval(`#board .hit[data-i="${i}"]`, (b) => { const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; });
@@ -409,19 +489,20 @@ async function mdrag(p, a, b, steps = 6) {
   await p.mouse.up();
 }
 /** 拼图区里的 id：一下一下点，点到转了 rot 次（mod 4）为止。每点一下必须正好顺时针多 90°，否则返回 false。 */
-async function turnTo(p, id, rot) {
+async function turnTo(p, id, rot, step = 90) {
   let ok = true;
-  for (let k = (rot - turns(await trayDeg(p, id)) + 4) % 4; k > 0; k--) {
+  const per = 360 / step;
+  for (let k = (rot - turns(await trayDeg(p, id), step) + per) % per; k > 0; k--) {
     const before = await trayDeg(p, id);
     const { x, y } = await slotXY(p, id);
     await p.mouse.click(x, y);
-    ok = ok && (await trayDeg(p, id)) === before + 90;
+    ok = ok && (await trayDeg(p, id)) === before + step;
   }
   return ok;
 }
 /** 拼图区的 id 点到 rot，再拖进格子 i。返回放没放上（拼图区里没了它、格子 i 里有图）。`wait`：拖完等多久（有动画时等滑完）。 */
-async function put(p, id, rot, i, wait = 30) {
-  await turnTo(p, id, rot);
+async function put(p, id, rot, i, wait = 30, step = 90) {
+  await turnTo(p, id, rot, step);
   await mdrag(p, await slotXY(p, id), await cellXY(p, i));
   await p.waitForTimeout(wait);
   return (await p.$$(`#board img[data-c="${i}"]`)).length === 1 && !(await trayIds(p)).includes(id);
@@ -437,9 +518,11 @@ const picks = (p) => p.$$eval('#board .pick', (els) => els.length);
 /** 正亮着的红灯：['格:边', …]（边 0 上 1 右 2 下 3 左） */
 const clashes = (p) => p.$$eval('#board .clash', (els) => els.map((e) => `${e.dataset.i}:${e.dataset.side}`).sort());
 const tools = (p) => p.evaluate(() => ({ undo: !document.querySelector('#undo').disabled, redo: !document.querySelector('#redo').disabled }));
-const MODES = [['#m9', '9', 3], ['#m16', '16', 4], ['#m9n', '9n', 3], ['#m16n', '16n', 4]];
+const MODES = [['#m9', '9', 3], ['#m16', '16', 4], ['#m9n', '9n', 3], ['#m16n', '16n', 4], ['#mt4', 't4', 2], ['#mt9', 't9', 3]];
 /** 新两套：片号就是拼好时的位置。 */
 const homeOf = (id, n) => (Number(id.slice(1)) - 1) * n + 'ABCD'.indexOf(id[0]);
+/** 三角：片号「r-k」就是第几格（第 r 行有 2r−1 格，编号接着往下数）。 */
+const triHome = (id) => { const [r, k] = id.split('-').map(Number); return (r - 1) ** 2 + k - 1; };
 
 // ── ⑤ 开局：四种模式、随机转角 / 配色 / 次序、两局不一样（验收 2、3）────────────────────────
 {
@@ -456,20 +539,28 @@ const homeOf = (id, n) => (Number(id.slice(1)) - 1) * n + 'ABCD'.indexOf(id[0]);
       await p.click('#quit');
     }
     const [a, b] = games;
-    const cells = n * n;
-    check(`⑤a ${key}：${n}×${n} 个空格、拼图区 ${cells} 片`, a.tray.length === cells && a.board.length === 0 && (await p.$$eval('#board .cell', (e) => e.length)) === cells);
-    check(`⑤b ${key}：每片转 0 / 90 / 180 / 270°，而且不是全部一个角度`, a.tray.every((t) => [0, 90, 180, 270].includes(t.deg)) && new Set(a.tray.map((t) => t.deg)).size > 1, a.tray.map((t) => t.deg).join(','));
-    const pal = [...PAL[key]].sort().join();
-    check(`⑤c ${key}：这一套颜色每种恰好用一次`, [...a.tray.map((t) => t.colour)].sort().join() === pal && [...b.tray.map((t) => t.colour)].sort().join() === pal, a.tray.map((t) => t.colour).join(' '));
+    const cells = n * n, tri = TRI[key], pieces = cells + (tri ? tri.spare.length : 0);
+    check(`⑤a ${key}：${cells} 个空格、拼图区 ${pieces} 片${tri ? `（含 ${tri.spare.length} 片干扰片）` : ''}`, a.tray.length === pieces && a.board.length === 0 && (await p.$$eval('#board .cell', (e) => e.length)) === cells);
+    const degs = tri ? [0, 60, 120, 180, 240, 300] : [0, 90, 180, 270];
+    check(`⑤b ${key}：每片转 ${degs.join(' / ')}°，而且不是全部一个角度`, a.tray.every((t) => degs.includes(t.deg)) && new Set(a.tray.map((t) => t.deg)).size > 1, a.tray.map((t) => t.deg).join(','));
+    if (tri) {
+      // 三角两套比色卡的片少（7 / 10 片挑 9 / 16 色）：每片一种颜色、彼此不同、都出自那一套
+      const okc = (g) => new Set(g.tray.map((t) => t.colour)).size === pieces && g.tray.every((t) => PAL[key].includes(t.colour));
+      check(`⑤c ${key}：每片一种颜色、彼此不同、都出自那一套色卡`, okc(a) && okc(b), a.tray.map((t) => t.colour).join(' '));
+    } else {
+      const pal = [...PAL[key]].sort().join();
+      check(`⑤c ${key}：这一套颜色每种恰好用一次`, [...a.tray.map((t) => t.colour)].sort().join() === pal && [...b.tray.map((t) => t.colour)].sort().join() === pal, a.tray.map((t) => t.colour).join(' '));
+    }
     const colourMap = (g) => g.tray.map((t) => t.id + t.colour).sort().join();
     const rotMap = (g) => g.tray.map((t) => t.id + t.deg).sort().join();
     check(`⑤d ${key}：连开两局，形状和颜色的对应变了`, colourMap(a) !== colourMap(b));
     check(`⑤e ${key}：连开两局，转角和拼图区的次序也变了`, rotMap(a) !== rotMap(b) && a.tray.map((t) => t.id).join() !== b.tray.map((t) => t.id).join());
-    if (key.endsWith('n')) {
-      // 新两套的拼图片是现画的 SVG：一片一张，直边那一片多一道黑线，别的没有。
+    if (key.endsWith('n') || tri) {
+      // 新几套的拼图片是现画的 SVG：一片一张，直边那一片多一道黑线，别的没有。
       const svgs = a.tray.map((t) => ({ id: t.id, svg: decodeURIComponent(t.src.replace(/^data:image\/svg\+xml,/, '')) }));
       const marked = svgs.filter((s) => /stroke="#1d1619"/.test(s.svg)).map((s) => s.id);
-      check(`⑤f ${key}：每片都是现画的 SVG，只有 ${NEW[key].mark} 带那道黑色粗线`, svgs.every((s) => s.svg.startsWith('<svg')) && marked.join() === NEW[key].mark, marked.join());
+      const want = (tri || NEW[key]).mark;
+      check(`⑤f ${key}：每片都是现画的 SVG，只有 ${want} 带那道黑色粗线`, svgs.every((s) => s.svg.startsWith('<svg')) && marked.join() === want, marked.join());
     }
   }
   // 拼图区每一行几片（交接说明第四节：可用宽度 < 500 时 3 / 4，否则 5 / 6）。电脑上量 1100 高：layout() 算拼图片多大时
@@ -565,7 +656,7 @@ const homeOf = (id, n) => (Number(id.slice(1)) - 1) * n + 'ABCD'.indexOf(id[0]);
     await p.click('#home2');
   }
   check('⑥k 《返回》回到拼图首页', await p.$eval('#home', (e) => e.classList.contains('on')));
-  for (const [btn, key, n] of MODES.slice(2)) {
+  for (const [btn, key, n] of MODES.slice(2, 4)) {
     await p.click(btn);
     await p.waitForSelector('#game.on #tray .slot');
     check(`⑥l ${key}：标题写「${key === '9n' ? '9 片新' : '16 片新'}」`, (await p.textContent('#gt')) === (key === '9n' ? '9 片新' : '16 片新'));
@@ -575,15 +666,24 @@ const homeOf = (id, n) => (Number(id.slice(1)) - 1) * n + 'ABCD'.indexOf(id[0]);
     const w = await p.evaluate(() => document.querySelector('#wv').classList.contains('on') && document.querySelector('#wv h3').textContent);
     check(`⑥m ${key}：照站长那张表拼（每片在自己那一格、不转）：每片都放得进、弹出「拼图完成」`, ok && w === '拼图完成', String(w));
     // 把棋盘上的图按屏幕上的位置和转角一张张叠到一块画布上，数每个像素被几片盖住：
-    //   · 两片叠在一起（> 1.3 层）：只许几个像素（直边那道黑线的圆头伸出拐角一点点）；
+    //   · 两片叠在一起（> 1.3 层）：至多 4 个像素（两片接缝上的抗锯齿；直边那道黑线先拿掉，它的圆头伸出拐角）；
     //   · 没盖住（< 0.7 层）：离外圈 0.45 格以内的不算（外圈的凹口本来就是空的，最深 0.42 格），里面一个都不许有。
     const px = await p.evaluate(async () => {
       const B = document.querySelector('#board'), bw = B.offsetWidth, imgs = [...B.querySelectorAll('img[data-c]')];
+      // 量的是填色的形状：直边那道黑线是描在边上的（一半在片外，圆头还伸出拐角一点），先从图里拿掉再叠
+      const bare = async (im) => {
+        const svg = decodeURIComponent(im.src.replace(/^data:image\/svg\+xml,/, '')).replace(/<path[^>]*stroke="#1d1619"[^>]*\/>/g, '');
+        const o = new Image();
+        o.style.cssText = im.style.cssText;
+        o.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
+        await o.decode();
+        return o;
+      };
       const cv = document.createElement('canvas'); cv.width = cv.height = bw;
       const x = cv.getContext('2d', { willReadFrequently: true });
       const sum = new Float32Array(bw * bw);
-      for (const im of imgs) {
-        await im.decode().catch(() => {});
+      for (const im0 of imgs) {
+        const im = await bare(im0);
         x.clearRect(0, 0, bw, bw);
         const l = parseFloat(im.style.left), t = parseFloat(im.style.top), w = parseFloat(im.style.width);
         const deg = Number(im.style.transform.match(/rotate\((-?\d+)deg\)/)[1]);
@@ -601,13 +701,67 @@ const homeOf = (id, n) => (Number(id.slice(1)) - 1) * n + 'ABCD'.indexOf(id[0]);
       }
       return { over, gap, area, cell: Math.round(cp) };
     });
-    check(`⑥n ${key}：拼好之后相邻两片严丝合缝（叠在一起的像素 ≤ 12、里面的缝 0）`, px.over <= 12 && px.gap === 0 && px.area > 10000, JSON.stringify(px));
+    check(`⑥n ${key}：拼好之后相邻两片严丝合缝（叠在一起的像素 ≤ 4、里面的缝 0）`, px.over <= 4 && px.gap === 0 && px.area > 10000, JSON.stringify(px));
+    await p.click('#home2');
+  }
+  // 两套三角形：照站长的表拼（每片在自己那一格、不转），拼完干扰片留在拼图区；再叠图数像素。
+  for (const [btn, key, n] of MODES.slice(4)) {
+    await p.click(btn);
+    await p.waitForSelector('#game.on #tray .slot');
+    const title = key === 't4' ? '三角 4 片' : '三角 9 片';
+    check(`⑥o ${key}：标题写「${title}」`, (await p.textContent('#gt')) === title);
+    let ok = true;
+    for (const [r, k] of triCells(n)) ok = (await put(p, `${r}-${k}`, 0, triHome(`${r}-${k}`), 30, 60)) && ok;
+    await p.waitForTimeout(300);
+    const w = await p.evaluate(() => document.querySelector('#wv').classList.contains('on') && document.querySelector('#wv h3').textContent);
+    const left = (await trayIds(p)).sort().join();
+    check(`⑥p ${key}：照站长那张表拼完：每片都放得进、弹出「拼图完成」，拼图区只剩干扰片（${TRI[key].spare.join(' ')}）`, ok && w === '拼图完成' && left === TRI[key].spare.join(), `${w} · ${left}`);
+    // 叠图（黑线先拿掉）：两片叠在一起的像素 ≤ 4；离大三角外圈 0.25 个边长以内不算缝（外圈凹口最深 0.21），里面的缝 0。
+    const px = await p.evaluate(async (n) => {
+      const B = document.querySelector('#board'), bw = B.offsetWidth, bh = B.offsetHeight, imgs = [...B.querySelectorAll('img[data-c]')];
+      // 量的是填色的形状：直边那道黑线是描在边上的（一半在片外，圆头还伸出拐角一点），先从图里拿掉再叠
+      const bare = async (im) => {
+        const svg = decodeURIComponent(im.src.replace(/^data:image\/svg\+xml,/, '')).replace(/<path[^>]*stroke="#1d1619"[^>]*\/>/g, '');
+        const o = new Image();
+        o.style.cssText = im.style.cssText;
+        o.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
+        await o.decode();
+        return o;
+      };
+      const cv = document.createElement('canvas'); cv.width = bw; cv.height = bh;
+      const x = cv.getContext('2d', { willReadFrequently: true });
+      const sum = new Float32Array(bw * bh);
+      for (const im0 of imgs) {
+        const im = await bare(im0);
+        x.clearRect(0, 0, bw, bh);
+        const l = parseFloat(im.style.left), t = parseFloat(im.style.top), w = parseFloat(im.style.width);
+        const deg = Number(im.style.transform.match(/rotate\((-?\d+)deg\)/)[1]);
+        x.save(); x.translate(l + w / 2, t + w / 2); x.rotate((deg * Math.PI) / 180); x.drawImage(im, -w / 2, -w / 2, w, w); x.restore();
+        const d = x.getImageData(0, 0, bw, bh).data;
+        for (let k = 0; k < sum.length; k++) sum[k] += d[k * 4 + 3] / 255;
+      }
+      // 大三角的三个角从格子的虚线上读：最上面那一格的尖、最下面一行最左 / 最右那两格的底角
+      const pts = (i) => document.querySelectorAll('#board .cell')[i].getAttribute('points').split(' ').map((q) => q.split(',').map(Number));
+      const apex = pts(0)[1], bl = pts((n - 1) ** 2)[0], br = pts(n * n - 1)[2];
+      const L = (br[0] - bl[0]) / n, cx = (apex[0] + bl[0] + br[0]) / 3, cy = (apex[1] + bl[1] + br[1]) / 3, rin = (n * L) / (2 * Math.sqrt(3)), sc = (rin - 0.25 * L) / rin;
+      const shrink = ([a, b]) => [cx + (a - cx) * sc, cy + (b - cy) * sc];
+      const T = [bl, apex, br].map(shrink);
+      const inT = (px, py, [a, b, c]) => { const s = (p, q) => (q[0] - p[0]) * (py - p[1]) - (q[1] - p[1]) * (px - p[0]); const d1 = s(a, b), d2 = s(b, c), d3 = s(c, a); return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0)); };
+      let over = 0, gap = 0, area = 0;
+      for (let yy = 0; yy < bh; yy++) for (let xx = 0; xx < bw; xx++) {
+        const v = sum[yy * bw + xx];
+        if (v > 1.3) over++;
+        if (inT(xx + 0.5, yy + 0.5, T)) { area++; if (v < 0.7) gap++; }
+      }
+      return { over, gap, area, side: Math.round(L) };
+    }, n);
+    check(`⑥q ${key}：拼好之后相邻两片严丝合缝（叠在一起的像素 ≤ 4、里面的缝 0）`, px.over <= 4 && px.gap === 0 && px.area > 10000, JSON.stringify(px));
     await p.click('#home2');
   }
   await ctx.close();
 }
 
-// ── ⑦ 棋盘上：拖、多选整组拖、退回、拖出棋盘回拼图区、轻点转、Esc、暂停（验收 5）──────────────────
+// ── ⑦ 棋盘上：拖、多选整组拖、退回、拖出棋盘回拼图区、轻点退回、Esc、暂停（验收 5）──────────────────
 {
   const ctx = await context(DESK, { slides_lang: 'zhHans' });
   const p = watch(await ctx.newPage(), '拖拽');
@@ -643,15 +797,15 @@ const homeOf = (id, n) => (Number(id.slice(1)) - 1) * n + 'ABCD'.indexOf(id[0]);
   check('⑦i 拖到边对不上的空格（A1 的左边贴着 B1 的右边）：亮红灯的是第 6 格的左边', lit.join() === '5:3', lit.join());
   await p.waitForTimeout(900);
   check('⑦j 停一下之后整片退回原处', (await occupied(p)).join() === '3,4');
-  // 轻点棋盘上的一片 = 顺时针转 90°。B1 左边贴着 A1：转过去对不上，就不转，亮红灯、读屏念「这里放不下」。
+  // 轻点棋盘上已经放好的一片 = 退回拼图区最后（站长 12-25：「点一下已经放好的，撤回到下方，而不是转动」）。
   const d0 = await boardDeg(p, 4);
   await p.mouse.click((await cellXY(p, 4)).x, (await cellXY(p, 4)).y);
   await p.waitForTimeout(80);
-  check('⑦k 轻点棋盘上的一片、转过去和邻居对不上：不转，卡住的那条边亮红灯', (await boardDeg(p, 4)) === d0 && (await clashes(p)).includes('4:3') && (await occupied(p)).join() === '3,4', `${d0} → ${await boardDeg(p, 4)} · ${(await clashes(p)).join()}`);
-  await drag(p, 3, 0, -3, 200);
-  await p.mouse.click((await cellXY(p, 4)).x, (await cellXY(p, 4)).y);
+  const back4 = await trayIds(p);
+  check('⑦k 轻点棋盘上已经放好的一片：退回拼图区最后，转角不变（不转）', (await occupied(p)).join() === '3' && back4.at(-1) === 'B1' && turns(await trayDeg(p, 'B1')) === turns(d0), back4.join());
+  await p.mouse.click((await cellXY(p, 3)).x, (await cellXY(p, 3)).y);
   await p.waitForTimeout(80);
-  check('⑦l 旁边没有邻居了：轻点就顺时针转 90°，还在原来那一格', (await boardDeg(p, 4)) === d0 + 90 && (await occupied(p)).join() === '4');
+  check('⑦l 再点另一片：也退回去，棋盘空了', (await occupied(p)).length === 0 && (await trayIds(p)).at(-1) === 'A1');
   await p.keyboard.press('Escape');
   check('⑦m 没有多选时按 Esc：暂停', await p.$eval('#pv', (e) => e.classList.contains('on')));
   await p.keyboard.press('Escape');
@@ -751,18 +905,19 @@ const homeOf = (id, n) => (Number(id.slice(1)) - 1) * n + 'ABCD'.indexOf(id[0]);
   check('⑩d 撤销：转角回去；没得再撤销了（撤销变灰），恢复亮了', turns(await trayDeg(p, 'B2')) === turns(d0) && JSON.stringify(await tools(p)) === '{"undo":false,"redo":true}');
   await p.click('#redo');
   check('⑩e 恢复：又转回去了；恢复变灰', turns(await trayDeg(p, 'B2')) === turns(d0 + 90) && JSON.stringify(await tools(p)) === '{"undo":true,"redo":false}');
-  // 放一片、挪一片、拖回拼图区、在棋盘上转一下：每样都是一步，撤销按倒序一步一步退回去。
+  // 放一片、挪一片、轻点退回拼图区、再放回去、拖出棋盘：每样都是一步，撤销按倒序一步一步退回去。
   await put(p, 'A1', 0, 0);
   const afterPut = { occ: (await occupied(p)).join(), tray: (await trayIds(p)).join() };
   await drag(p, 0, 1, 1, 100);
+  const movedDeg = await boardDeg(p, 4);
   await p.mouse.click((await cellXY(p, 4)).x, (await cellXY(p, 4)).y);
-  const spun = await boardDeg(p, 4);
+  check('⑩f 放 → 挪到正中 → 轻点：A1 退回拼图区最后', (await occupied(p)).length === 0 && (await trayIds(p)).at(-1) === 'A1');
+  await p.click('#undo');
+  check('⑩g 撤销一步：A1 回到正中，转角没变', (await occupied(p)).join() === '4' && (await boardDeg(p, 4)) === movedDeg);
   await drag(p, 4, 0, -3, 200);
-  check('⑩f 放 → 挪到正中 → 轻点转一下 → 拖出棋盘：做完拼图区里又有 A1', (await occupied(p)).length === 0 && (await trayIds(p)).at(-1) === 'A1');
+  const outEmpty = (await occupied(p)).length === 0;
   await p.click('#undo');
-  check('⑩g 撤销一步：A1 回到正中，转角是轻点之后那个', (await occupied(p)).join() === '4' && (await boardDeg(p, 4)) === spun);
-  await p.click('#undo');
-  check('⑩h 再撤销：轻点那一下退掉', (await occupied(p)).join() === '4' && (await boardDeg(p, 4)) === spun - 90);
+  check('⑩h 拖出棋盘也是一步：退回拼图区，撤销又回到正中', outEmpty && (await occupied(p)).join() === '4');
   await p.click('#undo');
   check('⑩i 再撤销：挪的那一下退掉，回左上角', (await occupied(p)).join() === '0');
   await p.click('#undo');
@@ -820,6 +975,47 @@ const homeOf = (id, n) => (Number(id.slice(1)) - 1) * n + 'ABCD'.indexOf(id[0]);
   await p.waitForTimeout(100);
   const s = await p.evaluate(() => { const e = document.querySelector('#board .clash'); const c = e && getComputedStyle(e); return e && { i: e.dataset.i, side: e.dataset.side, anim: c.animationName, op: c.opacity, bg: c.backgroundColor }; });
   check('⑪a 减弱动态效果 + 深色：16 片新 A2 放到 A1 底下对不上，亮的是第 5 格的上边，静止不呼吸、看得清', s && s.i === '4' && s.side === '0' && s.anim === 'none' && s.op === '1' && /rgb\(255, 90, 76\)/.test(s.bg), JSON.stringify(s));
+  await ctx.close();
+}
+
+// ── ⑫ 三角形：拼图区点一下转 60°、尖的方向不对放不进、边对不上亮红灯、整组挪、轻点退回 ─────────────────────
+{
+  const ctx = await context({ viewport: { width: 1280, height: 1100 } }, { slides_lang: 'zhHans' });
+  const p = watch(await ctx.newPage(), '三角');
+  await p.goto(JIG, { waitUntil: 'load' });
+  await p.click('#mt9');
+  await p.waitForSelector('#game.on #tray .slot');
+  const cellNo = (i) => p.evaluate((i) => document.querySelectorAll('#board .cell')[i].classList.contains('no'), i);
+  const d0 = await trayDeg(p, '3-1');
+  await p.mouse.click((await slotXY(p, '3-1')).x, (await slotXY(p, '3-1')).y);
+  check('⑫a 拼图区里点一下：转 60°（尖朝上的转成尖朝下）', (await trayDeg(p, '3-1')) === d0 + 60);
+  await turnTo(p, '3-1', 1, 60);
+  await mdrag(p, await slotXY(p, '3-1'), await cellXY(p, 4));
+  await p.waitForTimeout(80);
+  check('⑫b 尖朝下的拖进尖朝上的格子（第 3 行第 1 格）：放不进，那一格闪一下，回拼图区', (await occupied(p)).length === 0 && (await cellNo(4)) && (await trayIds(p)).includes('3-1'));
+  check('⑫c 转回尖朝上就放得进', await put(p, '3-1', 0, 4, 30, 60));
+  await turnTo(p, '3-2', 2, 60);   // 转 120°：还是尖朝下，可三条边换了位置
+  await mdrag(p, await slotXY(p, '3-2'), await cellXY(p, 5));
+  await p.waitForTimeout(150);
+  const lit = await clashes(p);
+  check('⑫d 尖的方向对、边对不上：那一片停在格子里，亮红灯的是第 3 行第 2 格的左边（朝 210°）', lit.join() === '5:210' && !!(await p.$('.ghost.held')), lit.join());
+  await p.waitForTimeout(900);
+  check('⑫e 转对了就放得进', (await put(p, '3-2', 0, 5, 30, 60)) && (await occupied(p)).join() === '4,5');
+  await p.mouse.click((await cellXY(p, 4)).x, (await cellXY(p, 4)).y, { button: 'right' });
+  await p.mouse.click((await cellXY(p, 5)).x, (await cellXY(p, 5)).y, { button: 'right' });
+  check('⑫f 右键两片：两片都描上虚线', (await picks(p)) === 2);
+  await mdrag(p, await cellXY(p, 4), await cellXY(p, 1));
+  await p.waitForTimeout(100);
+  check('⑫g 拖其中一片：整组照它挪（第 3 行 → 第 2 行），挪完选择清空', (await occupied(p)).join() === '1,2' && (await picks(p)) === 0, (await occupied(p)).join());
+  await mdrag(p, await cellXY(p, 1), await cellXY(p, 7));
+  await p.waitForTimeout(450);
+  check('⑫h 棋盘上把尖朝上的那片拖到尖朝下的空格：退回、那一格闪一下', (await occupied(p)).join() === '1,2' && (await cellNo(7)));
+  await p.mouse.click((await cellXY(p, 2)).x, (await cellXY(p, 2)).y);
+  await p.waitForTimeout(80);
+  const t = await trayIds(p);
+  check('⑫i 轻点棋盘上已经放好的一片：退回拼图区最后、不转', (await occupied(p)).join() === '1' && t.at(-1) === '3-2' && turns(await trayDeg(p, '3-2'), 60) === 0, t.join());
+  await p.click('#undo');
+  check('⑫j 撤销：那一片回到格子里', (await occupied(p)).join() === '1,2');
   await ctx.close();
 }
 

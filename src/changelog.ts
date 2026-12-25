@@ -17,7 +17,7 @@ import type { Lang } from './i18n';
  *
  * 0 = 还没有写过一条：这一套从 10-11 起才有，线上的旧页面不认 `release`，照旧比 `sha`（见 engine/newVersion.ts）。
  */
-export const RELEASE = 17;
+export const RELEASE = 18;
 
 export type ReleaseNote = Record<Lang, string>;
 
@@ -141,6 +141,14 @@ export const CHANGELOG: Readonly<Record<number, ReleaseNote>> = {
     zhHant: '拼圖：兩套新圖、可撤銷',
     en: 'Jigsaw: two new sets, plus undo',
     fr: 'Puzzle\u00a0: deux nouvelles s\u00e9ries, annulation',
+  },
+  // 站长 2026-12-25 同一天第二推：拼图多了两套三角形（1-3 排列带 3 片干扰片、1-3-5 排列带 1 片）；轻点棋盘上已经放好的拼图片
+  // 改回退回拼图区（不转）。玩家看得见的新东西，占一号。
+  18: {
+    zhHans: '拼图：新增三角形两套',
+    zhHant: '拼圖：新增三角形兩套',
+    en: 'Jigsaw: two triangle puzzles',
+    fr: 'Puzzle\u00a0: deux puzzles en triangle',
   },
 };
 
