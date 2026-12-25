@@ -17,7 +17,7 @@ import type { Lang } from './i18n';
  *
  * 0 = 还没有写过一条：这一套从 10-11 起才有，线上的旧页面不认 `release`，照旧比 `sha`（见 engine/newVersion.ts）。
  */
-export const RELEASE = 16;
+export const RELEASE = 17;
 
 export type ReleaseNote = Record<Lang, string>;
 
@@ -133,6 +133,14 @@ export const CHANGELOG: Readonly<Record<number, ReleaseNote>> = {
     zhHant: '新增更多遊戲：拼圖',
     en: 'New in More games: Jigsaw',
     fr: 'Nouveau dans Plus de jeux\u00a0: Puzzle',
+  },
+  // 站长 2026-12-25：拼图多了「9 片新」「16 片新」两套；新旧四套都改成点一下转 90°、拖着放，放不进时对不上的边亮红灯，
+  // 工具栏换成撤销 / 恢复（public/jigsaw/index.html）。玩家看得见的新东西，占一号。
+  17: {
+    zhHans: '拼图：两套新图、可撤销',
+    zhHant: '拼圖：兩套新圖、可撤銷',
+    en: 'Jigsaw: two new sets, plus undo',
+    fr: 'Puzzle\u00a0: deux nouvelles s\u00e9ries, annulation',
   },
 };
 
