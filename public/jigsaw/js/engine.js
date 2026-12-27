@@ -4,11 +4,14 @@
  * 浏览器里 main.js 用它，门（scripts/check-jigdrop.mjs）在 node 里直接 import 它——所以这个文件里不许出现
  * document / window / localStorage。以后打包成 App 也原样搬过去。
  *
- * 数据约定照《第一章_三角4片_制作说明》（chapters/chapter1.json 原样拷进来，一个字没改）：
+ * 数据约定照每章的《制作说明》（chapters/chapterN.json 是站长交来的关卡数据原样拷进来，一个字没改）：
  *   · 板面 = 一组「格子多边形」：顶点按顺时针（数据里 y 轴向上），每条边记着它挨着哪一格的哪一条边（外边是 null）。
+ *     第一章全章一张板（data.board）；第二章每关长度不同，板面写在每一关里（level.board）——一关有自己的板就用自己的。
+ *   · 起点边（level.board.start_edges，第二章起）：直边只许放在这几条外边上。没有这一项的板（第一章）直边朝外就行。
  *   · 片 = 按顺时针排列的边，每条边 {shape, sign}。
  *   · rotation = r：格子的第 i 条边放的是片的第 (i + r) mod n 条边。
- *   · 形状怎么画：shape_drawing.shapes 里每种形状在「单位边」上的多边形（u 沿边 0→1，v 指向片外），画到片上缩放 scale（0.5）。
+ *   · 形状怎么画：shape_drawing.shapes 里每种形状在「单位边」上的多边形（u 沿边 0→1，v 指向片外）。12-27 那一版数据（「改改」
+ *     和第二章）给的是最终坐标、不再缩放；更早那一版写着 scale: 0.5——写了 scale 就照它缩，没写就是 1。
  *
  * 契合规则只写在 mates() 一处。规则的「种类」不按形状编号写死，而是看数据里这个形状给的是哪一种画法：
  *   · 有 tab_profile          → 凸凹配对：同一种形状、一凸一凹才契合；
@@ -105,7 +108,7 @@ export function buildShapes(drawing) {
 const isIn = (sign) => sign === '凹' || sign === 'in' || sign === '-';
 const isOut = (sign) => sign === '凸' || sign === 'out' || sign === '+';
 
-/** 契合规则：全游戏只有这一处。 */
+/** 契合规则：全游戏只有这一处（直边能放在哪条外边上另见 flatMisplaced）。 */
 export function mates(shapes, a, b) {
   if (!a || !b || String(a.shape) !== String(b.shape)) return false;
   const sh = shapes[a.shape];
@@ -161,12 +164,17 @@ export function buildBoard(raw) {
   });
   const index = Object.fromEntries(slots.map((s, i) => [s.id, i]));
   for (const s of slots) s.nb = s.nb.map((x) => (x ? { slot: index[x.slot], edge: x.edge } : null));
+  // 起点边：[{slot: 格子下标, edge}]；没有这一项是 null（直边朝外就行）。画法：一条 = 黑色实线（直边就放这儿），
+  // 两条以上 = 白色虚线（直边在哪一条要自己推）——照第二章制作说明，start_style 那句话只是写给人看的。
+  const start = Array.isArray(raw.start_edges) && raw.start_edges.length
+    ? raw.start_edges.map((e) => ({ slot: index[e.slot], edge: e.edge }))
+    : null;
   // 接缝：每对相邻的边只记一次。
   const seams = [];
   slots.forEach((s, i) => s.nb.forEach((x, e) => { if (x && (x.slot > i || (x.slot === i && x.edge > e))) seams.push({ a: [i, e], b: [x.slot, x.edge] }); }));
   const xs = slots.flatMap((s) => s.vs.map((p) => p[0])), ys = slots.flatMap((s) => s.vs.map((p) => p[1]));
   const bbox = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
-  return { slots, index, seams, bbox, outline: outerOutline(slots) };
+  return { slots, index, seams, bbox, outline: outerOutline(slots), start };
 }
 
 /** 板面最外一圈（所有外边首尾接起来），去掉共线的点。用来画白色的板面底。 */
@@ -264,25 +272,32 @@ export function snapAngle(A, candidates) {
 /* ── 一关的状态：判定、求解 ───────────────────────────────────────── */
 
 /**
- * 一章 → 引擎用的上下文。levels 里每一关：pieces（id、颜色、边、是不是干扰片）、prefilled、answer、hint_order……
+ * 一章 → 引擎用的上下文。levels 里每一关：pieces（id、颜色、边、是不是干扰片）、prefilled、answer……，再加上这一关用的
+ * board 和 canon（手牌区里片的标准形）——第一章每关都是章里那一张板，第二章每关自己一张。
  */
 export function buildChapter(data) {
-  const board = buildBoard(data.board);
   const shapes = buildShapes(data.shape_drawing || { shapes: {} });
-  const scale = (data.shape_drawing && data.shape_drawing.scale) || 0.5;
-  const canon = canonicalPolygons(board);
-  const levels = data.levels.map((L, i) => ({
-    ...L,
-    letter: String.fromCharCode(65 + i),
-    pieceIndex: Object.fromEntries(L.pieces.map((p, k) => [p.id, k])),
-  }));
-  return { number: data.chapter, name: data.name, board, shapes, scale, canon, levels };
+  const sc = data.shape_drawing && data.shape_drawing.scale;
+  const scale = typeof sc === 'number' && sc > 0 ? sc : 1;
+  const board = data.board ? buildBoard(data.board) : null;
+  const canon = board ? canonicalPolygons(board) : null;
+  const levels = data.levels.map((L, i) => {
+    const b = L.board ? buildBoard(L.board) : board;
+    return {
+      ...L,
+      letter: String.fromCharCode(65 + i),
+      pieceIndex: Object.fromEntries(L.pieces.map((p, k) => [p.id, k])),
+      board: b,
+      canon: L.board ? canonicalPolygons(b) : canon,
+    };
+  });
+  return { number: data.chapter, name: data.name, board: board || levels[0].board, shapes, scale, canon: canon || levels[0].canon, levels };
 }
 
 /** place：长度 = 格子数，每格 null 或 {piece, r}。 */
 export function seamStatus(ch, level, place) {
   const res = [];
-  for (const sm of ch.board.seams) {
+  for (const sm of level.board.seams) {
     const A = place[sm.a[0]], B = place[sm.b[0]];
     if (!A || !B) continue;
     const ea = edgeOf(ch, level, A, sm.a[0], sm.a[1]);
@@ -293,21 +308,48 @@ export function seamStatus(ch, level, place) {
 }
 export function edgeOf(ch, level, cell, slotIdx, slotEdge) {
   const p = level.pieces[level.pieceIndex[cell.piece]];
-  const n = ch.board.slots[slotIdx].n;
+  const n = level.board.slots[slotIdx].n;
   return p.edges[(slotEdge + cell.r) % n];
+}
+/**
+ * 第 i 格里那一片的直边放错了地方的那几条边（格子的边号）。板上标了起点边（第二章）：直边只许压在起点边上；没标（第一章）：
+ * 直边朝外就行，朝里那种交给 mates()——邻居一放进来就对不上。空着的邻居不管，和放片时一样。
+ */
+export function flatMisplaced(ch, level, place, i) {
+  const B = level.board, cell = place[i];
+  if (!cell || !B.start) return [];
+  const out = [];
+  for (let e = 0; e < B.slots[i].n; e++) {
+    if (B.slots[i].nb[e]) continue;
+    if (!isFlat(ch.shapes, edgeOf(ch, level, cell, i, e))) continue;
+    if (!B.start.some((s) => s.slot === i && s.edge === e)) out.push(e);
+  }
+  return out;
+}
+/**
+ * 板上标了起点边的：至少一条起点边上压着直边（第二章制作说明的过关判定：「直边在 start_edges 的某一条上」）。少了这一条，
+ * 手里多一片干扰片的关（第二章第 5、7 关）会冒出「直边片不用、拿干扰片顶上」的拼法——数据里说这两关只有一种解，算的就是这一条。
+ * 没标起点边的板（第一章）不问。
+ */
+export function startCovered(ch, level, place) {
+  const B = level.board;
+  if (!B.start) return true;
+  return B.start.some(({ slot, edge }) => place[slot] && isFlat(ch.shapes, edgeOf(ch, level, place[slot], slot, edge)));
 }
 export function isComplete(ch, level, place) {
   if (place.some((c) => !c)) return false;
+  if (place.some((_, i) => flatMisplaced(ch, level, place, i).length)) return false;
+  if (!startCovered(ch, level, place)) return false;
   return seamStatus(ch, level, place).every((s) => s.ok);
 }
 
 /** 全部解（按规则搜，不看答案）。fixed：预填的格子必须是那样。最多搜到 limit 个就停。 */
 export function solve(ch, level, { fixed = level.prefilled || [], limit = 1000 } = {}) {
-  const slots = ch.board.slots, N = slots.length;
+  const B = level.board, slots = B.slots, N = slots.length;
   const place = Array(N).fill(null), used = new Set(), sols = [];
-  for (const f of fixed) { place[ch.board.index[f.slot]] = { piece: f.piece, r: f.rotation }; used.add(f.piece); }
+  for (const f of fixed) { place[B.index[f.slot]] = { piece: f.piece, r: f.rotation }; used.add(f.piece); }
   const order = slots.map((_, i) => i).filter((i) => !place[i]);
-  const fits = (i) => slots[i].nb.every((x, e) => {
+  const fits = (i) => !flatMisplaced(ch, level, place, i).length && slots[i].nb.every((x, e) => {
     if (!x) return true;
     const o = place[x.slot];
     if (!o) return true;
@@ -315,7 +357,7 @@ export function solve(ch, level, { fixed = level.prefilled || [], limit = 1000 }
   });
   (function go(k) {
     if (sols.length >= limit) return;
-    if (k === order.length) { sols.push(place.map((c) => ({ ...c }))); return; }
+    if (k === order.length) { if (startCovered(ch, level, place)) sols.push(place.map((c) => ({ ...c }))); return; }
     const i = order[k];
     for (const p of level.pieces) {
       if (used.has(p.id) || p.edges.length !== slots[i].n) continue;
@@ -333,8 +375,8 @@ export function solve(ch, level, { fixed = level.prefilled || [], limit = 1000 }
 
 /** 数据里的标准答案 → place。 */
 export function answerPlace(ch, level) {
-  const place = Array(ch.board.slots.length).fill(null);
-  for (const a of level.answer || []) place[ch.board.index[a.slot]] = { piece: a.piece, r: a.rotation };
+  const place = Array(level.board.slots.length).fill(null);
+  for (const a of level.answer || []) place[level.board.index[a.slot]] = { piece: a.piece, r: a.rotation };
   return place;
 }
 

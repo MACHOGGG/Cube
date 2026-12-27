@@ -1,7 +1,7 @@
 {
   "chapters": [
     { "number": 1, "file": "chapter1.json" },
-    { "number": 2 },
+    { "number": 2, "file": "chapter2.json" },
     { "number": 3 },
     { "number": 4 },
     { "number": 5 },

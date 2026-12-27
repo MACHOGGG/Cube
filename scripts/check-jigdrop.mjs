@@ -1,5 +1,6 @@
 /**
- * JigDrop（暂名）网页模拟：play-slides.com/jigsaw/（public/jigsaw/）。站长 2026-12-27 定的第一阶段：第一章（三角 4 片，A–G 七关）。
+ * JigDrop（暂名）网页模拟：play-slides.com/jigsaw/（public/jigsaw/）。站长 2026-12-27 定的第一阶段：第一章（三角 4 片，A–G 七关）；
+ * 同一天晚些时候换上「改改」那一版第一章、加了第二章（三角连成一列，5–9 格，A–G 七关）。
  *
  *   npm run build
  *   node scripts/dev-server.mjs 8872 dist &
@@ -7,8 +8,9 @@
  *
  * 这一页是另一款游戏（以后打包成 App），和 Slides 无关。原来那张拼图测试页挪到了 /jigsaw-old/（check-jigsaw 守着它）。
  *
- *   ① 纯 node：引擎对第一章数据——每关按规则搜出来正好 3 种解（标准答案 + 整体转 120° / 240°，A 关有预填所以只剩 1 种）、
- *     干扰片哪一种解都用不上、数据里写的三条接缝都判成契合、按形状数据画出来的轮廓和数据自带的轮廓一致、拼好之后相邻两片
+ *   ① 纯 node：引擎对两章数据——第一章每关按规则搜出来正好 3 种解（标准答案 + 整体转 120° / 240°，A 关有预填所以只剩 1 种）；
+ *     第二章每关带上固定片只有 1 种解（直边要压在起点边上——拿掉这一条，第 5、7 关会多出「干扰片顶掉直边片」的拼法）；
+ *     干扰片哪一种解都用不上、数据里写的接缝都判成契合、按形状数据画出来的轮廓和数据自带的轮廓一致、拼好之后相邻两片
  *     不重叠也不留缝（按网格撒点数）。
  *   ② 页面文件：相对路径（以后打包成 App 要能原样搬）、不连任何外部网址、/jigsaw 不带斜杠会补上。
  *   ③ 浏览器（402 × 874，设计图那个尺寸）：首页章节条、章节页关卡条的位置和尺寸照设计图；没内容的章节点了不进去。
@@ -19,7 +21,10 @@
  *     （圆键「继续」、重开、色盲友好不加字母、保存之后回章节页），保存后再进来盘面和用时都在。过关画面的「菜单」。
  *   ⑥ 第一次玩跳「点击旋转拼图」，只跳一次。点一下顺时针转 60°（三角）。
  *   ⑩ 小烟花（不减弱动态效果）：头一回过关放、更快放、没更快不放，画布上真画了东西。
- *   ⑦ 几种手机尺寸：没有横向滚动，手牌区和板面都在屏幕里；触屏拖得动。
+ *   ⑪ 第二章：板面在左、手牌区在右（一列太高，照第一章的排法片会小得点不准）；起点边的黑线 / 白虚线、放上片之后收起；直边
+ *     没压在起点边上放不进；七关一路真拖真点玩通；固定片画内圈虚线；过关画面挪进手牌区那一栏。直边是一道淡黄色的实线、不加光。
+ *     颜色每次打开一关随机发，每片不同色。
+ *   ⑦ 几种手机尺寸：没有横向滚动，手牌区和板面都在屏幕里（第二章 9 格那一关也是）；触屏拖得动。
  *   ⑧ 开发者模式 ?dev=1：有那颗键，一键摆好能过关，操作记录记下来了。
  *   控制台没有报错。
  */
@@ -34,54 +39,80 @@ const check = (n, ok, extra = '') => {
   if (!ok) fail++;
 };
 
-// ── ① 引擎 × 第一章数据（纯 node）──────────────────────────────────────────────
+// ── ① 引擎 × 两章数据（纯 node）──────────────────────────────────────────────
 const E = await import(new URL('../public/jigsaw/js/engine.js', import.meta.url));
-const DATA = JSON.parse(readFileSync(new URL('../public/jigsaw/chapters/chapter1.json', import.meta.url), 'utf8'));
-const MAN = JSON.parse(readFileSync(new URL('../public/jigsaw/chapters/index.json', import.meta.url), 'utf8'));
-const ch = E.buildChapter(DATA);
-check('①a 清单里第 1 章指向 chapter1.json', MAN.chapters[0].number === 1 && MAN.chapters[0].file === 'chapter1.json');
-check('①b 第一章 7 关、板面 4 格（1-3 排列）', ch.levels.length === 7 && ch.board.slots.length === 4 && ch.board.seams.length === 3);
+const readJSON = (f) => JSON.parse(readFileSync(new URL('../public/jigsaw/chapters/' + f, import.meta.url), 'utf8'));
+const MAN = readJSON('index.json');
+const ch = E.buildChapter(readJSON('chapter1.json'));
+const ch2 = E.buildChapter(readJSON('chapter2.json'));
+check('①a 清单里第 1、2 章指向 chapter1.json、chapter2.json，其余还没有内容', MAN.chapters[0].file === 'chapter1.json' && MAN.chapters[1].file === 'chapter2.json' && MAN.chapters.slice(2).every((c) => !c.file));
+check('①b 第一章 7 关、板面 4 格（1-3 排列）、形状不再缩放', ch.levels.length === 7 && ch.board.slots.length === 4 && ch.board.seams.length === 3 && ch.scale === 1);
+check('①b2 第二章 7 关、每关自己一张板：5 5 7 7 7 9 9 格；起点边前五关一条、后两关两条（都在第 1 格）',
+  ch2.levels.length === 7 && ch2.levels.map((L) => L.board.slots.length).join() === '5,5,7,7,7,9,9' &&
+  ch2.levels.map((L) => L.board.start.length).join() === '1,1,1,1,1,2,2' && ch2.levels.every((L) => L.board.start.every((s) => s.slot === 0)),
+  ch2.levels.map((L) => L.board.slots.length + '/' + (L.board.start || []).length).join(' '));
 const rots = E.boardRotations(ch.board);
 check('①c 板面转 120° / 240° 和自己重合', rots.map((r) => r.angle).join() === '120,240', JSON.stringify(rots));
 const area = (p) => p.reduce((s, [x0, y0], i) => { const [x1, y1] = p[(i + 1) % p.length]; return s + x0 * y1 - x1 * y0; }, 0) / 2;
-for (const L of ch.levels) {
-  const tag = `${L.letter}（${L.title}）`;
-  const free = E.solve(ch, L, { fixed: [] });
-  const sols = E.solve(ch, L);
-  const ans = E.answerPlace(ch, L);
-  const same = (a, b) => a.every((c, i) => c.piece === b[i].piece && c.r === b[i].r);
-  // 标准答案整体转一下：第 i 格的片挪到 perm[i]；每格的边号是各自从一处顺时针数起的，转过去之后旋转值整体差一个常数 d。
-  const turned = rots.map(({ perm }) => (s) => [0, 1, 2].some((d) => ans.every((c, i) => s[perm[i]].piece === c.piece && s[perm[i]].r === (c.r + d) % 3)));
-  check(`①d ${tag}：不看预填按规则搜，正好 3 种解 = 答案 + 整体转 120° / 240°`, free.length === 3 && free.some((s) => same(s, ans)) && turned.every((f) => free.some(f)), `${free.length} 种`);
-  check(`①e ${tag}：带上预填还剩 ${L.prefilled.length ? 1 : 3} 种`, sols.length === (L.prefilled.length ? 1 : 3));
+const same = (a, b) => a.every((c, i) => c.piece === b[i].piece && c.r === b[i].r);
+/** 两章都要量的：干扰片、接缝、轮廓、叠缝。 */
+function shapeChecks(C, L, tag, free) {
+  const ans = E.answerPlace(C, L);
   const decoys = L.pieces.filter((p) => p.is_decoy).map((p) => p.id);
   check(`①f ${tag}：干扰片（${decoys.join() || '无'}）哪一种解都用不上`, free.every((s) => s.every((c) => !decoys.includes(c.piece))));
-  check(`①g ${tag}：标准答案的三条接缝都契合`, E.seamStatus(ch, L, ans).every((s) => s.ok) && E.isComplete(ch, L, ans));
-  // 画出来的轮廓 vs 数据自带的 outline_up_orientation（数据里尖朝上的三角是 (0,0) (0.5,0.866) (1,0)，y 向上）。
+  check(`①g ${tag}：标准答案的 ${L.board.seams.length} 条接缝都契合`, L.board.seams.length === (L.seams || []).length && E.seamStatus(C, L, ans).every((s) => s.ok) && E.isComplete(C, L, ans));
+  // 画出来的轮廓 vs 数据自带的 outline_up_orientation（尖朝上、边长 1；面积和朝向无关，所以拿这一章的标准形直接比）。
   let dev = 0;
   for (const p of L.pieces) {
-    const mine = E.pieceOutline(ch.shapes, ch.canon[3], p.edges, 0, ch.scale);
-    const c0 = E.centroid([[0, 0], [0.5, -0.866], [1, 0]]);
-    const th = p.outline_up_orientation.map(([x, y]) => [x - c0[0], -y - c0[1]]);
-    dev = Math.max(dev, Math.abs(Math.abs(area(mine)) - Math.abs(area(th))));
+    const mine = E.pieceOutline(C.shapes, L.canon[3], p.edges, 0, C.scale);
+    dev = Math.max(dev, Math.abs(Math.abs(area(mine)) - Math.abs(area(p.outline_up_orientation))));
   }
   check(`①h ${tag}：按形状数据画的轮廓和数据自带的整片轮廓面积一致`, dev < 2e-3, `最大差 ${dev.toExponential(1)}`);
   // 拼好之后撒点：每个点最多落在一片里（不叠）；接缝两边 0.2 之内的每个点都至少在一片里（不留缝）。
-  // 只量接缝附近：外边本来就可以是凹的（外边不检查），那些凹口在板面轮廓里留着空，是设计如此。
-  const outs = ans.map((c, i) => E.pieceOutline(ch.shapes, ch.board.slots[i].vs, L.pieces[L.pieceIndex[c.piece]].edges, c.r, ch.scale));
+  // 只量接缝附近：外边本来就可以是凹的（外边不检查），那些凹口在板面轮廓里留着空，是设计如此。「改改」那一版起有占满整条边的
+  // 凹口（圆弧、大三角，最深 0.29），挖到接缝的端点旁边——所以离任何一条外边比最深的凸起还近的点也不算（2-C、1-C 量出来的
+  // 几百个「缝」全是这种，离外边都在 0.28 以内）。接缝中段真有缝照样数得到。
+  const B = L.board;
+  const deep = Math.max(...Object.values(C.shapes).flatMap((sh) => sh.curve.map(([, v]) => Math.abs(v) * C.scale))) + 0.01;
+  const outer = B.slots.flatMap((sl) => sl.nb.map((nb, e) => (nb ? null : [sl.vs[e], sl.vs[(e + 1) % sl.n]])).filter(Boolean));
+  const outs = ans.map((c, i) => E.pieceOutline(C.shapes, B.slots[i].vs, L.pieces[L.pieceIndex[c.piece]].edges, c.r, C.scale));
   let overlap = 0, holes = 0, total = 0;
   const segD = (q, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy); };
-  const nearSeam = (q) => ch.board.seams.some(({ a: [si, ei] }) => { const vs = ch.board.slots[si].vs; return segD(q, vs[ei], vs[(ei + 1) % vs.length]) < 0.2; });
-  const bb = ch.board.bbox;
+  const nearSeam = (q) => B.seams.some(({ a: [si, ei] }) => { const vs = B.slots[si].vs; return segD(q, vs[ei], vs[(ei + 1) % vs.length]) < 0.2; }) && outer.every(([a, b]) => segD(q, a, b) > deep);
+  const bb = B.bbox;
   for (let x = bb.x - 0.3; x <= bb.x + bb.w + 0.3; x += 0.013) {
     for (let y = bb.y - 0.3; y <= bb.y + bb.h + 0.3; y += 0.013) {
       const k = outs.filter((o) => E.pointInPolygon([x, y], o)).length;
       if (k > 1) overlap++;
-      if (k === 0 && E.pointInPolygon([x, y], ch.board.outline) && nearSeam([x, y])) holes++;
+      if (k === 0 && E.pointInPolygon([x, y], B.outline) && nearSeam([x, y])) holes++;
       total++;
     }
   }
   check(`①i ${tag}：拼好之后相邻两片不叠、板面里不留缝`, overlap <= 3 && holes <= 3, `叠 ${overlap} / 缝 ${holes} / 共 ${total} 点`);
+}
+for (const L of ch.levels) {
+  const tag = `1-${L.letter}（${L.title}）`;
+  const free = E.solve(ch, L, { fixed: [] });
+  const sols = E.solve(ch, L);
+  const ans = E.answerPlace(ch, L);
+  // 标准答案整体转一下：第 i 格的片挪到 perm[i]；每格的边号是各自从一处顺时针数起的，转过去之后旋转值整体差一个常数 d。
+  const turned = rots.map(({ perm }) => (s) => [0, 1, 2].some((d) => ans.every((c, i) => s[perm[i]].piece === c.piece && s[perm[i]].r === (c.r + d) % 3)));
+  check(`①d ${tag}：不看预填按规则搜，正好 3 种解 = 答案 + 整体转 120° / 240°`, free.length === 3 && free.some((s) => same(s, ans)) && turned.every((f) => free.some(f)), `${free.length} 种`);
+  check(`①e ${tag}：带上预填还剩 ${L.prefilled.length ? 1 : 3} 种`, sols.length === (L.prefilled.length ? 1 : 3));
+  shapeChecks(ch, L, tag, free);
+}
+for (const L of ch2.levels) {
+  const tag = `2-${L.letter}（${L.title}）`;
+  const sols = E.solve(ch2, L);
+  const ans = E.answerPlace(ch2, L);
+  check(`①j ${tag}：带上固定片按规则搜只有 1 种解，就是标准答案`, sols.length === 1 && same(sols[0], ans), `${sols.length} 种`);
+  shapeChecks(ch2, L, tag, sols);
+}
+// 「起点边上要压着直边」这一条真的在起作用：拿掉它，有干扰片的两关（第 5、7 关）会多出解。
+{
+  const loose = (L) => E.solve(ch2, { ...L, board: { ...L.board, start: null } }).length;
+  const n = [4, 6].map((i) => loose(ch2.levels[i]));
+  check('①k 第二章 E、G 关：不管起点边就不止一种解（所以这一条规则不能省）', n.every((x) => x > 1), n.join(' / '));
 }
 
 // ── ② 页面文件 ──────────────────────────────────────────────────────────────────
@@ -140,14 +171,14 @@ async function dragTo(p, id, to) {
 }
 /** 等到这一关真的开出来了。route() 先 await 读章节清单才换页，所以网址变了、屏幕上有 .pc 的时候，上一关那一局的 DOM 和
  *  __jd.game 可能还在——CI 机器慢，D 关头一片就拖到了 C 关那一局上，⑤j 存进去一个空盘（2026-12-27 CI 第一跑红在这儿）。 */
-async function inLevel(p, letter) {
-  await p.waitForFunction((L) => { const g = window.__jd.game; return !!(g && g.key === '1-' + L && g.el && g.el.isConnected && !g.done && g.el.querySelector('.pc')); }, letter, { timeout: 10000 });
+async function inLevel(p, letter, n = 1) {
+  await p.waitForFunction((k) => { const g = window.__jd.game; return !!(g && g.key === k && g.el && g.el.isConnected && !g.done && g.el.querySelector('.pc')); }, `${n}-${letter}`, { timeout: 10000 });
   await p.waitForTimeout(100);
 }
 /** 手牌区里点着转，转到「原样放进第 i 格、旋转值正好是 r」的那个角度（放片时不再替玩家转，所以得先转好）。 */
 async function turnTo(p, id, i, r) {
-  const want = await G(p, (g, [i, r], E) => E.slotAngle(g.ch.board, g.ch.canon, i, r), [i, r]);
-  for (let k = 0; k < 6; k++) {
+  const want = await G(p, (g, [i, r], E) => E.slotAngle(g.B, g.canon, i, r), [i, r]);
+  for (let k = 0; k < 6; k++) { // 60° 一下，转一圈最多 6 下
     if (Math.abs(E.normAngle((await G(p, (g, id) => g.pos[id].A, id)) - want)) < 1) return true;
     await tapPiece(p, id);
   }
@@ -182,9 +213,9 @@ async function solveWith(p, sol) {
   check('③c 右上角 i 键：54 × 54，在 (318, 13)', near(await rect(p, '#infoBtn'), [318, 13, 54, 54]));
   const num = await p.$eval('.chap text', (e) => [e.getAttribute('x'), e.getAttribute('y'), e.getAttribute('font-size'), getComputedStyle(e).fontFamily]);
   check('③d 章节号：95 号 Chalkboard SE，基线照设计图（x 24 / y 92）', num[0] === '24' && num[1] === '92' && num[2] === '95' && /Chalkboard SE/.test(num[3]), num.join(' | '));
-  await p.click('.chap[data-n="2"]');
+  await p.click('.chap[data-n="3"]');
   await p.waitForTimeout(200);
-  check('③e 第 2 章还没有内容：点了不进去，提示「制作中」', (await p.evaluate(() => location.hash)) === '' && (await p.$eval('.toast', (e) => e.textContent)) === '制作中');
+  check('③e 第 3 章还没有内容：点了不进去，提示「制作中」', (await p.evaluate(() => location.hash)) === '' && (await p.$eval('.toast', (e) => e.textContent)) === '制作中');
   await p.click('#infoBtn');
   await p.waitForSelector('.info');
   const rows = await p.$$eval('.panel', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
@@ -276,7 +307,7 @@ async function solveWith(p, sol) {
   check('⑤b 放对了：照屏幕上的角度原样放进去', await putPiece(p, ansC[1].piece, 1, ansC[1].r) && (await H0()) >= 1);
   const pl1 = await placeArr(p);
   const angBefore = await G(p, (g, id) => g.pos[id].A, ansC[1].piece);
-  check('⑤b2 放进去的那一下片没有转（角度和手牌区里一样）', Math.abs(E.normAngle(angBefore - (await G(p, (g, [i, r], E) => E.slotAngle(g.ch.board, g.ch.canon, i, r), [1, ansC[1].r])))) < 1);
+  check('⑤b2 放进去的那一下片没有转（角度和手牌区里一样）', Math.abs(E.normAngle(angBefore - (await G(p, (g, [i, r], E) => E.slotAngle(g.B, g.canon, i, r), [1, ansC[1].r])))) < 1);
   let bad = null;
   for (const q of C.pieces) {
     if (q.id === ansC[1].piece) continue;
@@ -414,6 +445,15 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
     const pl = await placeArr(p);
     check('⑦b 触屏：手指按住拼图区的片拖进格子', pl[1] && pl[1].piece === 'A', JSON.stringify(pl));
   }
+  // 第二章最长那一关（9 格）：整列都在屏幕里、不压住手牌区和两颗键，片别小得点不准。
+  await p.goto(JD + '?dev=1#/p/2/G', { waitUntil: 'load' }); // 开发者模式关关都开着，直接进最后一关
+  await inLevel(p, 'G', 2);
+  const m2 = await p.evaluate(() => {
+    const g = window.__jd.game, hr = document.getElementById('hand').getBoundingClientRect();
+    const xs = g.slotPx.flatMap((s) => s.vs.map((v) => v[0])), ys = g.slotPx.flatMap((s) => s.vs.map((v) => v[1]));
+    return { side: Math.round(g.k), top: Math.min(...ys), bottom: Math.max(...ys), right: Math.max(...xs), left: Math.min(...xs), handL: hr.left, handB: hr.bottom, ctl: document.getElementById('undoBtn').getBoundingClientRect().top, ih: innerHeight, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
+  });
+  check(`⑦c ${w}×${h}：第二章 9 格那一列整列在屏幕里、在手牌区左边、在两颗键上面，片的边长 ≥ 80`, m2.sw <= m2.cw && m2.top > 60 && m2.bottom < m2.ctl && m2.left >= 0 && m2.right < m2.handL && m2.handB <= m2.ih + 0.5 && m2.side >= 80, JSON.stringify(m2));
   await ctx.close();
 }
 
@@ -427,7 +467,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   check('⑧a ?dev=1：左下角有 DEV 键', true);
   await p.click('#devBtn');
   await p.waitForSelector('.dev-panel #dSolve');
-  check('⑧b 开发者面板：跳关（第 1 章 A–G）、看推理', (await p.$$eval('.dev-panel [data-go]', (e) => e.length)) === 7 && (await p.$$eval('.dev-reason li', (e) => e.length)) === ch.levels[0].intended_reasoning.length);
+  check('⑧b 开发者面板：跳关（第 1、2 章各 A–G）、看推理', (await p.$$eval('.dev-panel [data-go]', (e) => e.length)) === 14 && (await p.$$eval('.dev-reason li', (e) => e.length)) === ch.levels[0].intended_reasoning.length);
   await p.click('#dSolve');
   check('⑧c 一键摆好：过关', !!(await p.waitForSelector('.ov.win', { timeout: 3000 }).catch(() => null)));
   const log = await p.evaluate(() => JSON.parse(localStorage.getItem('jigdrop.devlog') || '[]'));
@@ -467,6 +507,95 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   check('⑩b 再过一次、比最佳用时快：也放', r2.fw === true && r2.ink > 50 && r2.ms < r1.ms, JSON.stringify(r2));
   const r3 = await run(r2.ms + 2000);
   check('⑩c 再过一次、没更快：不放', r3.fw === false && r3.ink === 0, JSON.stringify(r3));
+  await ctx.close();
+}
+
+// ⑪ 第二章：竖长的一列、起点边、七关玩通
+{
+  const ctx = await ctxOf(PHONE, { slides_lang: 'zhHans', 'jigdrop.v1': JSON.stringify({ settings: { tipRotate: true }, done: {}, saves: {} }) });
+  const p = watch(await ctx.newPage(), '第二章');
+  await p.goto(JD, { waitUntil: 'load' });
+  await p.waitForSelector('.chap');
+  await p.click('.chap[data-n="2"]');
+  await p.waitForSelector('.lvl');
+  const st2 = await p.$$eval('.lvl', (els) => els.map((e) => e.dataset.state));
+  check('⑪a 第 2 章：点进来七条关卡，A 能玩、其余没解锁', st2.length === 7 && st2[0] === 'open' && st2.slice(1).every((x) => x === 'locked'), st2.join());
+  await p.click('.lvl[data-i="0"]');
+  await inLevel(p, 'A', 2);
+  const lay = await p.evaluate(() => {
+    const g = window.__jd.game, hr = document.getElementById('hand').getBoundingClientRect();
+    const xs = g.slotPx.flatMap((s) => s.vs.map((v) => v[0]));
+    return { col: g.col, colmode: g.el.classList.contains('colmode'), right: Math.max(...xs), handL: hr.left, handW: hr.width, k: g.k };
+  });
+  check('⑪b 板面在左、手牌区在右（又高又窄的板换排法）', lay.col && lay.colmode && lay.right < lay.handL && lay.handW > 120, JSON.stringify(lay));
+  const sl = await p.$$eval('.startln', (els) => els.map((e) => e.getAttribute('class')));
+  check('⑪c 起点边：A 关一条黑色实线', sl.length === 1 && !/maybe/.test(sl[0]) && (await p.$eval('.startln', (e) => getComputedStyle(e).stroke)) === 'rgb(30, 30, 30)', sl.join());
+  // 颜色：每片一种、互不相同
+  const fills = await p.$$eval('.pc .body', (els) => els.map((e) => e.style.fill));
+  check('⑪d 颜色：每片一种颜色、互不相同', new Set(fills).size === fills.length && fills.every(Boolean), fills.join(' '));
+  const A2 = ch2.levels[0], ansA2 = E.answerPlace(ch2, A2);
+  const flatId = ansA2[0].piece;
+  // 不是直边片的那几片：原样放进第 1 格（没邻居，不会对不上）——起点边上没压着直边，放不进
+  const notFlat = A2.pieces.find((q) => q.id !== flatId).id;
+  const h0 = await G(p, (g) => g.hist.length);
+  await turnTo(p, notFlat, 0, 0);
+  const h1 = await G(p, (g) => g.hist.length);
+  await dragTo(p, notFlat, await slotC(p, 0));
+  const r1 = await G(p, (g, id) => ({ slot: g.pos[id].slot, held: !!g.held, clash: document.querySelectorAll('.fx .clash').length, hist: g.hist.length }), notFlat);
+  check('⑪e 不是直边片放进第 1 格：放不进（起点边亮红线）、不算一步', r1.slot === null && r1.held && r1.clash === 1 && r1.hist === h1 && h1 >= h0, JSON.stringify(r1));
+  await settled(p);
+  // 直边片转到「直边压在第 1 格另一条外边（第 2 条边）上」：也放不进
+  const fp = A2.pieces[A2.pieceIndex[flatId]];
+  const wrongR = [0, 1, 2].find((r) => E.isFlat(ch2.shapes, fp.edges[(2 + r) % 3]));
+  if (wrongR != null) {
+    await turnTo(p, flatId, 0, wrongR);
+    await dragTo(p, flatId, await slotC(p, 0));
+    check('⑪f 直边片的直边压在不是起点边的外边上：放不进', (await G(p, (g, id) => g.pos[id].slot, flatId)) === null);
+    await settled(p);
+  } else check('⑪f 直边片的直边压在不是起点边的外边上：放不进', false, '找不到那个角度');
+  const flatLn = await p.$$eval(`.pc[data-id="${flatId}"] line`, (els) => els.map((e) => e.getAttribute('class') + ' ' + getComputedStyle(e).stroke));
+  check('⑪g 直边：一道淡黄色的实线、不加光（站长 12-27：白光不行，光效怪就用普通的边）', flatLn.length === 1 && flatLn[0] === 'flat rgb(255, 224, 122)' && (await p.$$('.pc filter, .pc .flat-glow')).length === 0, flatLn.join());
+  check('⑪h 直边片照答案放进第 1 格', await putPiece(p, flatId, 0, ansA2[0].r));
+  const after = await p.evaluate(() => getComputedStyle(document.querySelector('.startln')).display);
+  check('⑪i 放上之后：起点边的黑线收起来（不从黄边底下露出一道黑边）', after === 'none', after);
+  for (let i = 1; i < ansA2.length; i++) await putPiece(p, ansA2[i].piece, i, ansA2[i].r);
+  check('⑪j 2-A：拼完', !!(await p.waitForSelector('.ov.win', { timeout: 3000 }).catch(() => null)));
+  const wo = await p.evaluate(() => {
+    const g = window.__jd.game, xs = g.slotPx.flatMap((s) => s.vs.map((v) => v[0]));
+    const r = (sel) => document.querySelector(sel).getBoundingClientRect();
+    return { col: document.querySelector('.ov.win').classList.contains('col'), boardR: Math.max(...xs), badgeL: r('.ov.win .tbadge').left, menuL: r('#wMenu').left, nextL: r('#wNext').left, badgeR: r('.ov.win .tbadge').right, vw: innerWidth };
+  });
+  check('⑪k 过关画面在手牌区那一栏：不挡住拼好的那一列', wo.col && wo.badgeL > wo.boardR && wo.menuL > wo.boardR && wo.nextL > wo.boardR && wo.badgeR <= wo.vw, JSON.stringify(wo));
+  for (const i of [1, 2, 3, 4, 5, 6]) {
+    await p.click('#wNext');
+    const Lv = ch2.levels[i];
+    await p.waitForFunction((L) => location.hash === '#/p/2/' + L, Lv.letter);
+    await inLevel(p, Lv.letter, 2);
+    await p.waitForTimeout(100);
+    if (i === 3) {
+      const fx = Lv.prefilled[0];
+      check('⑪l 2-D：固定片在第 4 格、片里画一圈虚线', (await p.$$(`.pc.fixed[data-id="${fx.piece}"] .inner`)).length === 1 && (await placeArr(p))[3].piece === fx.piece);
+    }
+    if (i === 5) {
+      const sl6 = await p.$$eval('.startln', (els) => els.map((e) => getComputedStyle(e).stroke + ' ' + e.getAttribute('class')));
+      check('⑪m 2-F：起点格两条外边都画成白色虚线', sl6.length === 2 && sl6.every((x) => /maybe/.test(x) && x.startsWith('rgb(255, 255, 255)')), sl6.join(' / '));
+    }
+    check(`⑪n 2-${Lv.letter}（${Lv.board.slots.length} 格）：拼完`, await solveWith(p, E.answerPlace(ch2, Lv)) && !!(await p.waitForSelector('.ov.win', { timeout: 3000 }).catch(() => null)));
+    if (i === 6) {
+      const decoy = await G(p, (g) => g.lv.pieces.filter((x) => x.is_decoy).map((x) => g.pos[x.id].slot));
+      check('⑪o 2-G：干扰片拼完留在手牌区', decoy.length === 1 && decoy[0] === null);
+    }
+  }
+  // 颜色每次打开一关重新发：同一关进五次，至少有一次和头一次不一样（十种颜色发五片，五次都一样的机会可以不计）
+  const deals = [];
+  for (let t = 0; t < 5; t++) {
+    await p.goto(JD + '#/c/2', { waitUntil: 'load' });
+    await p.waitForSelector('.lvl');
+    await p.click('.lvl[data-i="0"]');
+    await inLevel(p, 'A', 2);
+    deals.push((await p.$$eval('.pc .body', (els) => els.map((e) => e.style.fill))).join());
+  }
+  check('⑪p 颜色每次打开一关随机重新发', new Set(deals).size > 1, `${new Set(deals).size} 种`);
   await ctx.close();
 }
 

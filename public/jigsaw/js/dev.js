@@ -80,7 +80,7 @@ async function open() {
       if (game.devGhost) { game.devGhost = false; game.ghost = null; }
       else {
         game.devGhost = true;
-        game.ghost = (game.lv.answer || []).map((a) => ({ piece: a.piece, slot: game.ch.board.index[a.slot], r: a.rotation }));
+        game.ghost = (game.lv.answer || []).map((a) => ({ piece: a.piece, slot: game.B.index[a.slot], r: a.rotation }));
       }
       game.drawFx();
       open();
@@ -90,8 +90,8 @@ async function open() {
       const before = game.snapshot();
       for (const id of Object.keys(game.pos)) game.pos[id] = { slot: null, A: 0 };
       for (const a of game.lv.answer || []) {
-        const i = game.ch.board.index[a.slot];
-        game.pos[a.piece] = { slot: i, A: E.slotAngle(game.ch.board, game.ch.canon, i, a.rotation) };
+        const i = game.B.index[a.slot];
+        game.pos[a.piece] = { slot: i, A: E.slotAngle(game.B, game.canon, i, a.rotation) };
       }
       game.devGhost = false; game.ghost = null;
       close();

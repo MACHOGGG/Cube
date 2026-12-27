@@ -8,8 +8,8 @@
  * 尺寸一律写「设计图上的像素」，乘 --u（= 屏幕宽 / 402，电脑上封顶 1）。章节条、关卡条里的数字和字母用 SVG 文字画，
  * 基线和设计图逐像素对得上（设计图本身就是 SVG，tspan 的 y 就是基线）。
  *
- * 数据驱动：章节清单在 chapters/index.json，每章一份 JSON（格式照《第一章_三角4片_制作说明》）。加一章 = 加一份
- * JSON + 清单里写上文件名，不改这里。
+ * 数据驱动：章节清单在 chapters/index.json，每章一份 JSON（格式照每章的制作说明）。加一章 = 加一份 JSON + 清单里写上
+ * 文件名，不改这里。板面又高又窄的（第二章那一列）自动换成「板面在左、手牌区在右」的排法（layout()）。
  *
  * 设计图上写在括号里的、执行说明里标【待填写】的，先按理解做了，都在这个文件里以「（待定）」注明，方便以后找。
  */
@@ -54,24 +54,20 @@ function safeInsets() {
 
 /* ── 颜色 ───────────────────────────────────────────────────────────────── */
 
-// 数据里的片颜色只有这五种（四种 + 干扰片的灰）。「更多配色」和色盲模式按它们一一换。颜色不是规则，只用来区分片。
-const BASE = ['#2F7A25', '#AE703D', '#773589', '#2D4293', '#9A9A9A'];
-// 更多配色有哪几套（待定）：先放两套。
+// 片的颜色（12-27「改改」那一版制作说明）：沿用原来那张拼图页（/jigsaw-old/）那一套，数据里每片的 color 只是默认值，每次打开
+// 一关从这一套里随机重新发（Game.dealColors）。这十种就是两章数据里出现过的那十种（= 原来那一页九色那一套，再加十六色里的橄榄
+// 绿；第二章第 7 关十片，九种不够发）。颜色不是规则，只用来区分片。
+const BASE = ['#1431A3', '#20880F', '#A93C3B', '#343030', '#C16318', '#5173ED', '#7D1199', '#9A9A9A', '#89640F', '#536A1B'];
+// 更多配色有哪几套（待定）：先放两套，和上面一格一格对应（发到第几种，换了配色还是第几种）。
 const PALETTES = [
-  null,
-  ['#43B05C', '#F2994A', '#B57EDC', '#3E8EDE', '#B4B4B4'],
-  ['#7F9C82', '#BC9A80', '#9D8AA8', '#7A8CAB', '#ABABAB'],
+  BASE,
+  ['#3E8EDE', '#43B05C', '#E5534B', '#4A4A4A', '#F2994A', '#7FB3FF', '#B57EDC', '#B4B4B4', '#D4A72C', '#8DB33A'],
+  ['#7A8CAB', '#7F9C82', '#B98584', '#6B6767', '#BC9A80', '#97A9D6', '#9D8AA8', '#ABABAB', '#B39E6E', '#97A37A'],
 ];
-// 色盲友好（待定）：换成 Okabe–Ito 配色（对各种色觉都分得开）。片上不写字母（站长 12-27：「色盲友好模式中板块不需要加字母」），
-// 红线另加虚线（style.css 的 .cb .clash），不靠颜色也认得出。
-const CB_COLORS = ['#009E73', '#E69F00', '#CC79A7', '#0072B2', '#9A9A9A'];
-function colorOf(p) {
-  const i = BASE.indexOf(String(p.color).toUpperCase());
-  if (st.cb && i >= 0) return CB_COLORS[i];
-  const pal = PALETTES[st.palette];
-  if (pal && i >= 0) return pal[i];
-  return p.color;
-}
+// 色盲友好（待定）：Okabe–Ito 八色（对各种色觉都分得开）再补两种；十片的关总有两片只能靠明暗分。片上不写字母（站长 12-27：
+// 「色盲友好模式中板块不需要加字母」），红线另加虚线（style.css 的 .cb .clash），不靠颜色也认得出。
+const CB_COLORS = ['#0072B2', '#009E73', '#D55E00', '#000000', '#E69F00', '#56B4E9', '#CC79A7', '#9A9A9A', '#F0E442', '#5D3A9B'];
+const colorAt = (i) => (st.cb ? CB_COLORS : PALETTES[st.palette] || BASE)[i % BASE.length];
 
 /* ── 图标（设计图上「（xx icon）」的地方，先配上） ──────────────────────── */
 
@@ -236,7 +232,7 @@ function renderInfo() {
   const zh = st.lang.startsWith('zh');
   const sw = (on) => `<span class="sw${on ? ' on' : ''}" aria-hidden="true"><i></i></span>`;
   const pal = PALETTES[st.palette] || BASE;
-  const dots = pal.slice(0, 4).map((c) => `<i style="background:${c}"></i>`).join('');
+  const dots = [0, 4, 6, 1].map((i) => pal[i]).map((c) => `<i style="background:${c}"></i>`).join('');
   // 位置照设计图（简介 213.5–414.5，下面四条 79 / 79 / 72 / 72 高）；条与条之间设计图上是 9.5 / 9 / 11 / 11，统一成 10。
   const rows = [
     { id: 'cb', top: 424.5, h: 79, label: T.cb, right: sw(st.cb), pressed: !!st.cb },
@@ -328,11 +324,14 @@ async function renderPlay(n, letter) {
 class Game {
   constructor(ch, lv, li) {
     this.ch = ch; this.lv = lv; this.li = li; this.key = keyOf(ch.number, lv.letter);
-    this.N = ch.board.slots.length;
+    // 这一关的板面和片的标准形：第一章每关同一张板，第二章每关自己一张（engine.buildChapter）。
+    this.B = lv.board; this.canon = lv.canon;
+    this.N = this.B.slots.length;
     this.fixed = new Set((lv.prefilled || []).map((f) => f.piece));
-    this.fixedSlots = new Set((lv.prefilled || []).map((f) => ch.board.index[f.slot]));
+    this.fixedSlots = new Set((lv.prefilled || []).map((f) => this.B.index[f.slot]));
     this.handIds = lv.pieces.filter((p) => !this.fixed.has(p.id)).map((p) => p.id);
     this.sols = E.solve(ch, lv);
+    this.dealColors();
     this.hist = []; this.fut = [];
     this.paused = false; this.done = false;
     this.elapsed = 0; this.since = 0;
@@ -359,16 +358,23 @@ class Game {
     const pos = {};
     for (const p of this.lv.pieces) pos[p.id] = { slot: null, A: 0 };
     for (const f of this.lv.prefilled || []) {
-      const i = this.ch.board.index[f.slot];
-      pos[f.piece] = { slot: i, A: E.slotAngle(this.ch.board, this.ch.canon, i, f.rotation) };
+      const i = this.B.index[f.slot];
+      pos[f.piece] = { slot: i, A: E.slotAngle(this.B, this.canon, i, f.rotation) };
     }
     return pos;
   }
   piece(id) { return this.lv.pieces[this.lv.pieceIndex[id]]; }
+  /** 每次打开一关（和重开）随机发一次颜色：洗一遍那一套颜色，按片的次序发下去。 */
+  dealColors() {
+    const ix = BASE.map((_, i) => i);
+    for (let i = ix.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ix[i], ix[j]] = [ix[j], ix[i]]; }
+    this.deal = Object.fromEntries(this.lv.pieces.map((p, k) => [p.id, ix[k % ix.length]]));
+  }
+  colorOf(p) { return colorAt(this.deal[p.id]); }
   place() {
     const pl = Array(this.N).fill(null);
     for (const [id, q] of Object.entries(this.pos)) {
-      if (q.slot != null) pl[q.slot] = { piece: id, r: E.rFromAngle(this.ch.board, this.ch.canon, q.slot, q.A) };
+      if (q.slot != null) pl[q.slot] = { piece: id, r: E.rFromAngle(this.B, this.canon, q.slot, q.A) };
     }
     return pl;
   }
@@ -408,16 +414,28 @@ class Game {
     this.pels = {};
     for (const p of this.lv.pieces) {
       const n = p.edges.length;
-      const out = E.pieceOutline(this.ch.shapes, this.ch.canon[n], p.edges, 0, this.ch.scale);
+      const out = E.pieceOutline(this.ch.shapes, this.canon[n], p.edges, 0, this.ch.scale);
       const R = Math.max(...out.map(([x, y]) => Math.hypot(x, y))) + 0.04;
       const d = 'M' + out.map(([x, y]) => `${x.toFixed(4)},${y.toFixed(4)}`).join('L') + 'Z';
-      const cv = this.ch.canon[n];
-      // 直边画一道深色粗线（和答案图一样）：一眼看出哪一边必须朝外。线头平的，不伸出拐角压到隔壁那一片。
-      const flats = p.edges.map((e, i) => (E.isFlat(this.ch.shapes, e) ? `<line x1="${cv[i][0]}" y1="${cv[i][1]}" x2="${cv[(i + 1) % n][0]}" y2="${cv[(i + 1) % n][1]}" class="flat"/>` : '')).join('');
+      const cv = this.canon[n];
+      const uid = `jd${this.ch.number}${this.lv.letter}${p.id}`;
+      // 直边：一道淡黄色的实线（站长 12-27：原来是黑线，要改成「会发光」的；白光试过——在米黄底上糊成一道白边，站长看了说不行，
+      // 「哪怕是有点黄色的边，光芒看起来奇怪就是普通的边」；黄线外面再加一圈暖光也试了，光太淡、只像边发虚，所以就是这一道边）。
+      // 整条缩进片里（挪半条线宽），片在白色的手牌区里也看得清；线头平的，不伸出拐角压到隔壁那一片。
+      const flats = p.edges.map((e, i) => {
+        if (!E.isFlat(this.ch.shapes, e)) return '';
+        const P = cv[i], Q = cv[(i + 1) % n], len = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
+        const nx = -(Q[1] - P[1]) / len * 0.025, ny = (Q[0] - P[0]) / len * 0.025; // 往片里挪半条线宽（顺时针多边形的内法向）
+        const f = (v) => v.toFixed(4);
+        return `<line class="flat" x1="${f(P[0] + nx)}" y1="${f(P[1] + ny)}" x2="${f(Q[0] + nx)}" y2="${f(Q[1] + ny)}"/>`;
+      }).join('');
+      // 固定片：片里面画一圈白色虚线（两章制作说明：「片的内部画一圈虚线」）——同一个轮廓缩小一圈，剪在片里面。
+      const inner = this.fixed.has(p.id) ? `<clipPath id="${uid}c"><path d="${d}"/></clipPath>` : '';
+      const innerLine = inner ? `<path class="inner" d="${d}" transform="scale(0.84)" clip-path="url(#${uid}c)"/>` : '';
       const wrap = document.createElement('div');
       wrap.className = 'pc' + (this.fixed.has(p.id) ? ' fixed' : '');
       wrap.dataset.id = p.id;
-      wrap.innerHTML = `<svg viewBox="${-R} ${-R} ${2 * R} ${2 * R}"><path class="body" d="${d}"/>${flats}</svg>`;
+      wrap.innerHTML = `<svg viewBox="${-R} ${-R} ${2 * R} ${2 * R}">${inner ? `<defs>${inner}</defs>` : ''}<path class="body" d="${d}"/>${innerLine}${flats}</svg>`;
       this.layer.appendChild(wrap);
       const body = wrap.querySelector('.body');
       body.addEventListener('pointerdown', (e) => this.down(e, p.id));
@@ -428,20 +446,28 @@ class Game {
 
   /** 片的颜色（换配色 / 开关色盲模式之后再调一次）。 */
   paint() {
-    for (const p of this.lv.pieces) this.pels[p.id].body.style.fill = colorOf(p);
+    for (const p of this.lv.pieces) this.pels[p.id].body.style.fill = this.colorOf(p);
     this.el.classList.toggle('cb', !!st.cb);
   }
 
   /**
    * 竖向排版。设计图（874 高）：顶上 113、板面 349、空 37、两颗键 56、空 18、手牌区 260、底下 41。屏幕矮的时候（手机浏览器
    * 有地址栏），按各段能让出来的量等比例压，两颗键不压。电脑上高度富余就照设计图、整列居中。
+   *
+   * 板面又高又窄（第二章那一列，最长 9 格、高是宽的 5 倍多）：照上面那样排，板面只有 349 高，片的边长剩 65 左右（屏幕矮的时候
+   * 三十几），点都点不准。所以换一种排法（待定，第二章制作说明里「板面区域的可用高度」那一格没填）：两颗键还在原处、手牌区那一段
+   * 和板面那一段合成一大段，左边竖着放板面、右边是手牌区——一章里每一关片一样大，9 格那一关也不用滚。
    */
   layout() {
     const sa = safeInsets();
     const H = window.innerHeight;
     const Hu = (H - sa.top - sa.bottom) / U;
-    const base = { top: 113, board: 349, g1: 37, ctl: 56, g2: 18, hand: 260, bot: 41 };
-    const min = { top: 74, board: 205, g1: 14, ctl: 56, g2: 10, hand: 150, bot: 12 };
+    const bb = this.B.bbox;
+    const col = bb.h / bb.w > 2;
+    this.col = col;
+    this.el.classList.toggle('colmode', col);
+    const base = col ? { top: 113, main: 646, g2: 18, ctl: 56, bot: 41 } : { top: 113, board: 349, g1: 37, ctl: 56, g2: 18, hand: 260, bot: 41 };
+    const min = col ? { top: 74, main: 380, g2: 10, ctl: 56, bot: 12 } : { top: 74, board: 205, g1: 14, ctl: 56, g2: 10, hand: 150, bot: 12 };
     const seg = { ...base };
     const deficit = 874 - Hu;
     if (deficit > 0) {
@@ -454,23 +480,36 @@ class Game {
     this.el.style.height = gameH + 'px';
     const top0 = sa.top + Math.max(0, (gameH - sa.top - sa.bottom - total * U) / 2);
     let y = top0 + seg.top * U;
-    this.boardArea = { x: 17.5 * U, y, w: 367 * U, h: seg.board * U };
-    y += (seg.board + seg.g1) * U;
-    this.ctl.style.top = y + 'px';
-    y += (seg.ctl + seg.g2) * U;
-    this.handArea = { x: 17.5 * U, y, w: 367 * U, h: seg.hand * U };
+    let k;
+    if (!col) {
+      this.boardArea = { x: 17.5 * U, y, w: 367 * U, h: seg.board * U };
+      y += (seg.board + seg.g1) * U;
+      this.ctl.style.top = y + 'px';
+      y += (seg.ctl + seg.g2) * U;
+      this.handArea = { x: 17.5 * U, y, w: 367 * U, h: seg.hand * U };
+      // 板面：照设计图那张三角板（边长 377，比 367 宽的框各探出 5，底边离框底 4、尖离框顶 18.5）。
+      const A = this.boardArea;
+      k = Math.min((A.w + 10 * U) / bb.w, (A.h - 22 * U) / bb.h);
+      this.ox = A.x + (A.w - bb.w * k) / 2 - bb.x * k;
+      this.oy = A.y + (A.h - bb.h * k) * 0.82 - bb.y * k;
+    } else {
+      // 左边板面：宽度最多占一半略多（片的凸起两边各能探出 0.3 条边长，算在里面）；右边剩下的给手牌区，中间空 12。
+      const Hm = seg.main * U, W = 367 * U, gap = 12 * U, pad = 0.62;
+      k = Math.min((Hm - 22 * U) / bb.h, (W * 0.52) / (bb.w + pad));
+      const bw = (bb.w + pad) * k;
+      this.boardArea = { x: 17.5 * U, y, w: bw, h: Hm };
+      this.handArea = { x: 17.5 * U + bw + gap, y, w: W - bw - gap, h: Hm };
+      this.ox = 17.5 * U + (bw - bb.w * k) / 2 - bb.x * k;
+      this.oy = y + (Hm - bb.h * k) / 2 - bb.y * k;
+      y += (seg.main + seg.g2) * U;
+      this.ctl.style.top = y + 'px';
+    }
     Object.assign(this.handEl.style, { left: this.handArea.x + 'px', top: this.handArea.y + 'px', width: this.handArea.w + 'px', height: this.handArea.h + 'px' });
     this.el.querySelectorAll('.cbtn').forEach((b) => { b.style.top = top0 + 13 * U + 'px'; });
     this.vy = Math.min(1, total / 874);
     this.top0 = top0;
-
-    // 板面：照设计图那张三角板（边长 377，比 367 宽的框各探出 5，底边离框底 4、尖离框顶 18.5）。
-    const bb = this.ch.board.bbox, A = this.boardArea;
-    const k = Math.min((A.w + 10 * U) / bb.w, (A.h - 22 * U) / bb.h);
     this.k = k;
-    this.ox = A.x + (A.w - bb.w * k) / 2 - bb.x * k;
-    this.oy = A.y + (A.h - bb.h * k) * 0.82 - bb.y * k;
-    this.slotPx = this.ch.board.slots.map((s) => ({ vs: s.vs.map((p) => this.toPx(p)), c: this.toPx(s.c) }));
+    this.slotPx = this.B.slots.map((s) => ({ vs: s.vs.map((p) => this.toPx(p)), c: this.toPx(s.c) }));
     this.drawBoard();
 
     // 手牌区：几行几列能让片最大就排几行几列；每片的家固定（按数据里的顺序），拿走了也给它留着位置。
@@ -488,8 +527,8 @@ class Game {
       const inRow = Math.min(best.cols, M - r * best.cols);
       const cw = HA.w / best.cols, rh = HA.h / best.rows;
       const x0 = HA.x + (HA.w - inRow * cw) / 2;
-      // 三角形的重心在 2/3 高处，挪一点让整片看上去在格子正中。
-      this.home[id] = [x0 + (c + 0.5) * cw, HA.y + (r + 0.5) * rh + this.hs * 0.06];
+      // 三角形的重心在 2/3 高处，挪一点让整片看上去在格子正中（尖朝左右的那一章不用挪）。
+      this.home[id] = [x0 + (c + 0.5) * cw, HA.y + (r + 0.5) * rh + (col ? 0 : this.hs * 0.06)];
     });
     for (const p of this.lv.pieces) {
       const e = this.pels[p.id];
@@ -504,7 +543,7 @@ class Game {
 
   drawBoard() {
     // 白色板面（圆角 7，设计图上那张三角）+ 每一格的虚线轮廓。
-    const out = this.ch.board.outline.map((p) => this.toPx(p));
+    const out = this.B.outline.map((p) => this.toPx(p));
     const rr = 7 * U;
     let d = '';
     out.forEach((V, i) => {
@@ -519,7 +558,14 @@ class Game {
       d += `${i ? 'L' : 'M'}${P1[0]},${P1[1]}A${r},${r} 0 0 1 ${P2[0]},${P2[1]}`;
     });
     const cells = this.slotPx.map((s) => `<path class="cell" d="M${s.vs.map((p) => p.join(',')).join('L')}Z"/>`).join('');
-    this.boardSvg.innerHTML = `<path class="boardbg" d="${d}Z"/>${cells}`;
+    // 起点边（第二章）：只有一条 = 黑色实线（直边放这儿）；两条 = 白色虚线（直边在哪一条要自己推）。照第二章制作说明。
+    // 那一格放上片之后收起来（render），不然黑线从直边那道黄边底下露出一道黑边。
+    const many = this.B.start && this.B.start.length > 1;
+    const starts = (this.B.start || []).map(({ slot, edge }) => {
+      const vs = this.slotPx[slot].vs, P = vs[edge], Q = vs[(edge + 1) % vs.length];
+      return `<line class="startln${many ? ' maybe' : ''}" data-slot="${slot}" x1="${P[0]}" y1="${P[1]}" x2="${Q[0]}" y2="${Q[1]}"/>`;
+    }).join('');
+    this.boardSvg.innerHTML = `<path class="boardbg" d="${d}Z"/>${cells}${starts}`;
   }
 
   /** 每片现在该在哪、多大。 */
@@ -542,6 +588,8 @@ class Game {
       this.pels[p.id].wrap.classList.toggle('onboard', this.pos[p.id].slot != null);
     }
     if (!animate) { void this.el.offsetWidth; this.el.classList.remove('still'); }
+    const filled = new Set(Object.values(this.pos).map((q) => q.slot).filter((x) => x != null));
+    this.boardSvg.querySelectorAll('.startln').forEach((l) => l.classList.toggle('covered', filled.has(+l.dataset.slot)));
     app.querySelector('#undoBtn').classList.toggle('off', !this.hist.length);
     app.querySelector('#redoBtn').classList.toggle('off', !this.fut.length);
     this.drawFx();
@@ -557,7 +605,7 @@ class Game {
       for (const g of this.ghost) {
         const p = this.piece(g.piece), s = this.slotPx[g.slot];
         const out = E.pieceOutline(this.ch.shapes, s.vs, p.edges, g.r, this.ch.scale);
-        ghost += `<path class="ghost" style="fill:${colorOf(p)}" d="M${out.map((q) => q.map((v) => v.toFixed(1)).join(',')).join('L')}Z"/>`;
+        ghost += `<path class="ghost" style="fill:${this.colorOf(p)}" d="M${out.map((q) => q.map((v) => v.toFixed(1)).join(',')).join('L')}Z"/>`;
       }
     }
     let hover = '';
@@ -583,6 +631,23 @@ class Game {
       }
     }
     return paths;
+  }
+  /**
+   * 起点边（第二章）：直边压在不是起点边的外边上，或者起点边所在的格子都填上了、却没有一条起点边压着直边（第 5、7 关能拿
+   * 干扰片顶掉直边片）——都放不进。不拦的话会出现「板面填满了、接缝也都对，却不算过关」，和「填满就是拼对了」对不上。
+   * 起点边本来就标在板上（黑色实线 / 白色虚线），所以这里不算替玩家推理。（待定）
+   */
+  startBad(place, t) {
+    if (!this.B.start) return false;
+    if (E.flatMisplaced(this.ch, this.lv, place, t).length) return true;
+    return this.B.start.every((s) => place[s.slot]) && !E.startCovered(this.ch, this.lv, place);
+  }
+  /** 放不进的原因是起点边时：起点边那几条亮红线（告诉人直边该往哪儿放）。 */
+  startPaths() {
+    return this.B.start.map(({ slot, edge }) => {
+      const vs = this.slotPx[slot].vs, P = vs[edge], Q = vs[(edge + 1) % vs.length];
+      return `<path class="clash" d="M${P.map((v) => v.toFixed(1)).join(',')}L${Q.map((v) => v.toFixed(1)).join(',')}"/>`;
+    });
   }
   /** 亮一下（ms 之后自己收掉）。 */
   flashFx(html, ms) {
@@ -653,7 +718,7 @@ class Game {
     const n = this.piece(id).edges.length;
     let best = -1, bd = Infinity;
     this.slotPx.forEach((s, i) => {
-      if (this.ch.board.slots[i].n !== n) return;
+      if (this.B.slots[i].n !== n) return;
       if (E.pointInPolygon(c, s.vs)) { best = i; bd = -1; return; }
       const dd = Math.hypot(c[0] - s.c[0], c[1] - s.c[1]);
       if (bd >= 0 && dd < bd && dd < this.k * 0.42) { bd = dd; best = i; }
@@ -698,13 +763,14 @@ class Game {
     const occ = this.fixedSlots.has(t) || Object.keys(this.pos).some((k) => k !== id && this.pos[k].slot === t);
     if (occ) { this.reject(id, t, 'occupied'); return; }
     const A = this.pos[id].A;
-    const r = E.rAt(this.ch.board, this.ch.canon, t, A);
+    const r = E.rAt(this.B, this.canon, t, A);
     if (r < 0) { this.reject(id, t, 'orient'); return; }
     const place = this.place();
     if (from != null) place[from] = null;
     place[t] = { piece: id, r };
     const paths = this.clashPaths(place, t);
     if (paths.length) { this.reject(id, t, 'clash', paths); return; }
+    if (this.startBad(place, t)) { this.reject(id, t, 'start', this.startPaths()); return; }
     const before = this.snapshot();
     this.pos[id] = { slot: t, A };
     buzz(12);
@@ -759,9 +825,11 @@ class Game {
     el.setAttribute('role', 'status');
     el.innerHTML = `${icon('restart', 22)}<span>${esc(L().tipRotate)}</span>`;
     // 摆在板面底边和两颗键之间那道空当里（设计图上 458–499），不压住键、也不挡手牌区里要点的片。
+    // 板面在左、手牌区在右那种排法：摆在手牌区顶上，横着对准手牌区。
     const ctlTop = parseFloat(this.ctl.style.top);
     const boardBottom = Math.max(...this.slotPx.flatMap((q) => q.vs.map((v) => v[1])));
-    el.style.top = (boardBottom + ctlTop) / 2 + 'px';
+    if (this.col) { el.style.top = this.handArea.y + 30 * U + 'px'; el.style.left = this.handArea.x + this.handArea.w / 2 + 'px'; }
+    else el.style.top = (boardBottom + ctlTop) / 2 + 'px';
     this.el.appendChild(el);
     this.tipEl = el;
     el.onclick = () => this.hideTip();
@@ -914,6 +982,8 @@ class Game {
     this.pos = this.initialPos();
     this.elapsed = 0; this.since = 0;
     this.flash = [];
+    this.dealColors(); // 重开 = 新的一局，颜色重新发（和原来那张拼图页每一局重新发一样）
+    this.paint();
     this.startLog();
     this.render();
     this.resume();
@@ -931,6 +1001,12 @@ class Game {
         ${canNext ? `<button class="rbtn" id="wNext" aria-label="${esc(T.next)}">${icon('next', 34)}<span>${esc(T.next)}</span></button>` : ''}
       </div>`, 'win');
     // 「菜单」（站长 12-27，原来叫「返回」）：回这一章的关卡列表。
+    // 板面在左、手牌区在右：用时牌和两颗键挪到手牌区那一栏里（竖着排、太宽就缩一点），不挡住拼好的那一列。
+    if (this.col) {
+      ov.classList.add('col');
+      ov.style.setProperty('--cx', this.handArea.x + this.handArea.w / 2 + 'px');
+      ov.style.setProperty('--sc', String(Math.min(1, (this.handArea.w - 12 * U) / (195 * U))));
+    }
     ov.querySelector('#wMenu').onclick = () => back('/c/' + this.ch.number);
     if (canNext) ov.querySelector('#wNext').onclick = () => location.replace(`#/p/${this.ch.number}/${nx.letter}`);
   }
@@ -948,13 +1024,13 @@ class Game {
   }
   logMove(a) {
     if (!this.log) return;
-    const sid = (i) => (i == null ? 'hand' : this.ch.board.slots[i].id);
+    const sid = (i) => (i == null ? 'hand' : this.B.slots[i].id);
     const m = { t: Math.round(this.now()), act: a.act };
     if (a.piece) m.piece = a.piece;
     if ('from' in a) m.from = sid(a.from);
     if ('to' in a) m.to = sid(a.to);
-    if (a.why) m.why = a.why; // 放不进的原因：orient 角度不对 / occupied 格子里有片 / clash 和邻居对不上
-    if (a.act === 'place' && this.pos[a.piece].slot != null) m.r = E.rFromAngle(this.ch.board, this.ch.canon, this.pos[a.piece].slot, this.pos[a.piece].A);
+    if (a.why) m.why = a.why; // 放不进的原因：orient 角度不对 / occupied 格子里有片 / clash 和邻居对不上 / start 直边没放在起点边上
+    if (a.act === 'place' && this.pos[a.piece].slot != null) m.r = E.rFromAngle(this.B, this.canon, this.pos[a.piece].slot, this.pos[a.piece].A);
     if (a.act === 'undo') this.log.undos++;
     if (a.act === 'redo') this.log.redos++;
     this.log.moves.push(m);
