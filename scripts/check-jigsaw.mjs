@@ -1,6 +1,7 @@
 /**
- * 拼图（public/jigsaw/index.html，play-slides.com/jigsaw/）。站长 2026-12-27 撤了主菜单上那一栏《更多游戏》入口：这一页只能
- * 自己输入网址进来（第 ③ 节守着「主菜单上没有、主程序里不链到它」，第 ④ 节守着「直接输入照样进得来」）。
+ * 拼图（原来在 play-slides.com/jigsaw/，2026-12-27 起挪到 public/jigsaw-old/index.html 存着；/jigsaw/ 现在是 JigDrop 模拟，
+ * 见 check-jigdrop.mjs）。站长同一天撤了主菜单上那一栏《更多游戏》入口：第 ③ 节守着「主菜单上没有、主程序里不链到
+ * /jigsaw」，第 ④ 节守着「直接输入 /jigsaw-old/ 照样进得来、回得去」。
  *
  *   npm run build
  *   node scripts/dev-server.mjs 8823 dist &
@@ -57,7 +58,8 @@ const ORIG = {
 /** 交来那一份的 edgeAt()：一种格数只有一套，按格数查表。现在按 S.k（这一局是哪一套）查，别的一个字不许动。 */
 const ORIG_EDGEAT = ['a6d797faef61e2721716c33dcd6aa5508740c041ef2babc0ac36686598947fa3', 'EDGES[SETS[S.n].key]', 'EDGES[S.k]'];
 
-const PAGE = readFileSync(new URL('../public/jigsaw/index.html', import.meta.url), 'utf8');
+// 2026-12-27 起这张页挪到了 /jigsaw-old/（/jigsaw/ 换成了 JigDrop 模拟，check-jigdrop 守着）。主菜单上已经没有入口（第 ③ 节）。
+const PAGE = readFileSync(new URL('../public/jigsaw-old/index.html', import.meta.url), 'utf8');
 const SCRIPT = PAGE.slice(PAGE.lastIndexOf('<script>') + 8, PAGE.lastIndexOf('</script>'));
 function segments(s) {
   const L = s.split('\n');
@@ -277,8 +279,8 @@ check('②b 一个外部地址都不连（没有 Google Fonts，隐私政策写�
   check('②f backdrop-filter 每一处都配了 -webkit- 那一份（Safari 18 以前只认带前缀的）', bf > 0 && bf === wbf, `${bf} / ${wbf}`);
 }
 {
-  const dist = new URL('../dist/jigsaw/index.html', import.meta.url);
-  check('②g dist/jigsaw/index.html 和 public 里那一份逐字节相同（vite 原样拷过去）', existsSync(dist) && readFileSync(dist, 'utf8') === PAGE, existsSync(dist) ? '' : '没有 dist：先 npm run build');
+  const dist = new URL('../dist/jigsaw-old/index.html', import.meta.url);
+  check('②g dist/jigsaw-old/index.html 和 public 里那一份逐字节相同（vite 原样拷过去）', existsSync(dist) && readFileSync(dist, 'utf8') === PAGE, existsSync(dist) ? '' : '没有 dist：先 npm run build');
 }
 
 // ── 浏览器 ────────────────────────────────────────────────────────────────────────
@@ -332,7 +334,7 @@ const DESK = { viewport: { width: 1280, height: 800 } };
 }
 
 // ── ④ 拼图那一页：语言、明暗、回首页（验收 2）──────────────────────────────────────────
-const JIG = BASE + 'jigsaw/';
+const JIG = BASE + 'jigsaw-old/';
 {
   // 新两颗：中文名字里就有「新」、底下那行小字空着；英法名字照旧、底下一行小字写 new / nouveau；读屏念全名。
   const WANT = {

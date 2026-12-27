@@ -1,0 +1,11 @@
+{
+  "chapters": [
+    { "number": 1, "file": "chapter1.json" },
+    { "number": 2 },
+    { "number": 3 },
+    { "number": 4 },
+    { "number": 5 },
+    { "number": 6 }
+  ],
+  "paywall": null
+}
