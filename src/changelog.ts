@@ -142,14 +142,9 @@ export const CHANGELOG: Readonly<Record<number, ReleaseNote>> = {
     en: 'Jigsaw: two new sets, plus undo',
     fr: 'Puzzle\u00a0: deux nouvelles s\u00e9ries, annulation',
   },
-  // 站长 2026-12-25 同一天第二推：拼图多了两套三角形（1-3 排列带 3 片干扰片、1-3-5 排列带 1 片）；轻点棋盘上已经放好的拼图片
-  // 改回退回拼图区（不转）。玩家看得见的新东西，占一号。
-  18: {
-    zhHans: '拼图：新增三角形两套',
-    zhHant: '拼圖：新增三角形兩套',
-    en: 'Jigsaw: two triangle puzzles',
-    fr: 'Puzzle\u00a0: deux puzzles en triangle',
-  },
+  // 第 18 号（站长 2026-12-25 同一天第二推：拼图多了两套三角形）原来写的是「拼图：新增三角形两套」。12-27 主菜单撤了拼图入口
+  // （拼图页只能自己输入网址进去），站长要求把这一句改掉：还开着旧页面的人看到「新版本：拼图……」、刷新之后却找不到拼图。
+  // 这一号因此不写说明——version.json 就不带 note，卡上说通用那一句「有新版本」（build-version.mjs 的约定）。
 };
 
 /** 每种语言最长多少（简繁按字、英法按字符）。 */
