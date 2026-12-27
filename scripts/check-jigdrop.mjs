@@ -14,8 +14,11 @@
  *   ③ 浏览器（402 × 874，设计图那个尺寸）：首页章节条、章节页关卡条的位置和尺寸照设计图；没内容的章节点了不进去。
  *   ④ 从首页一路真拖真点玩通七关：A 关预填片拖不走；B 关用整体转过 120° 的那个解也算过关；G 关干扰片拼完留在手牌区；
  *     过关后章节页出绿色用时、下一关解锁。
- *   ⑤ 红光、提示（先指出放错的片，再指出下一片）、撤销 / 恢复、暂停菜单（继续、重开）、保存后再进来盘面和用时都在。
- *   ⑥ 第一次玩跳「点击旋转拼图」，只跳一次。点一下转 120°（顺时针）。
+ *   ⑤ 放片只有对、错两种（站长 12-27）：角度不对 / 格子有片 / 和邻居对不上都放不进——片落回原处、不算一步，对不上的边亮红线、
+ *     三秒后收掉；放对了照屏幕上的角度原样放进去，不替玩家转。板上的片点一下退回手牌区。没有提示键。撤销 / 恢复、暂停菜单
+ *     （圆键「继续」、重开、色盲友好不加字母、保存之后回章节页），保存后再进来盘面和用时都在。过关画面的「菜单」。
+ *   ⑥ 第一次玩跳「点击旋转拼图」，只跳一次。点一下顺时针转 60°（三角）。
+ *   ⑩ 小烟花（不减弱动态效果）：头一回过关放、更快放、没更快不放，画布上真画了东西。
  *   ⑦ 几种手机尺寸：没有横向滚动，手牌区和板面都在屏幕里；触屏拖得动。
  *   ⑧ 开发者模式 ?dev=1：有那颗键，一键摆好能过关，操作记录记下来了。
  *   控制台没有报错。
@@ -141,17 +144,24 @@ async function inLevel(p, letter) {
   await p.waitForFunction((L) => { const g = window.__jd.game; return !!(g && g.key === '1-' + L && g.el && g.el.isConnected && !g.done && g.el.querySelector('.pc')); }, letter, { timeout: 10000 });
   await p.waitForTimeout(100);
 }
-/** 把片放进第 i 格并转到 r（拖进去，再点着转）。 */
-async function putPiece(p, id, i, r) {
-  await dragTo(p, id, await slotC(p, i));
-  for (let k = 0; k < 3; k++) {
-    const pl = await placeArr(p);
-    if (pl[i] && pl[i].piece === id && pl[i].r === r) return true;
+/** 手牌区里点着转，转到「原样放进第 i 格、旋转值正好是 r」的那个角度（放片时不再替玩家转，所以得先转好）。 */
+async function turnTo(p, id, i, r) {
+  const want = await G(p, (g, [i, r], E) => E.slotAngle(g.ch.board, g.ch.canon, i, r), [i, r]);
+  for (let k = 0; k < 6; k++) {
+    if (Math.abs(E.normAngle((await G(p, (g, id) => g.pos[id].A, id)) - want)) < 1) return true;
     await tapPiece(p, id);
   }
+  return Math.abs(E.normAngle((await G(p, (g, id) => g.pos[id].A, id)) - want)) < 1;
+}
+/** 把片放进第 i 格、旋转值 r：先在手牌区转好，再拖进去。 */
+async function putPiece(p, id, i, r) {
+  await turnTo(p, id, i, r);
+  await dragTo(p, id, await slotC(p, i));
   const pl = await placeArr(p);
   return !!(pl[i] && pl[i].piece === id && pl[i].r === r);
 }
+/** 放不进那一下：片停一下（650 毫秒）就落回去。 */
+const settled = (p) => p.waitForFunction(() => !window.__jd.game.held, null, { timeout: 3000 });
 async function solveWith(p, sol) {
   let ok = true;
   const fixed = await G(p, (g) => [...g.fixed]);
@@ -219,18 +229,19 @@ async function solveWith(p, sol) {
   const d1 = await placeArr(p);
   check('④d A 关：预填的直边片 D 固定在 1-1，拖不走', d0[0] && d0[0].piece === 'D' && d1[0] && d1[0].piece === 'D');
   check('⑥b 动过一下之后提示收起', (await p.$('.tip:not(.out)')) === null);
-  // ⑥ 点一下转 120°，顺时针
+  // ⑥ 点一下转 60°，顺时针（站长 12-27：「三角形还是按照之前的 60 度旋转」）
   const a0 = await G(p, (g) => g.pos.A.A);
   await tapPiece(p, 'A');
   const a1 = await G(p, (g) => g.pos.A.A);
-  check('⑥c 手牌区点一下：顺时针转 120°', a1 - a0 === 120, `${a0} → ${a1}`);
-  await tapPiece(p, 'A'); await tapPiece(p, 'A');
+  check('⑥c 手牌区点一下：顺时针转 60°', a1 - a0 === 60, `${a0} → ${a1}`);
+  check('⑤a0 游戏页没有提示键', (await p.$('#hintBtn')) === null && (await p.$$('.cbtn')).length === 1);
   const ans = (L) => E.answerPlace(ch, L);
-  check('④e A 关：照答案拖进去、点着转对', await solveWith(p, ans(ch.levels[0])));
+  check('④e A 关：照答案在手牌区转好、拖进去', await solveWith(p, ans(ch.levels[0])));
   await p.waitForSelector('.ov.win', { timeout: 3000 }).catch(() => {});
   const winTxt = await p.$eval('.ov.win .tbadge text', (e) => e.textContent).catch(() => null);
   check('④f 过关：绿色用时牌', /^\d\d:\d\d$/.test(winTxt || ''), String(winTxt));
-  await p.click('#wBack');
+  check('④f2 过关画面：左边那颗叫「菜单」', (await p.$eval('#wMenu span', (e) => e.textContent).catch(() => null)) === '菜单');
+  await p.click('#wMenu');
   await p.waitForSelector('.lvl');
   const st = await p.$$eval('.lvl', (els) => els.map((e) => e.dataset.state));
   const badge = await p.$eval('.lvl[data-i="0"] svg text:nth-of-type(2)', (e) => e.textContent).catch(() => null);
@@ -250,70 +261,103 @@ async function solveWith(p, sol) {
   await inLevel(p, 'C');
   await p.waitForTimeout(150);
 
-  // C：红光、提示、撤销 / 恢复
+  // C：放不进的三种、放对了不转、点板上的片退回、撤销 / 恢复
   const C = ch.levels[2];
   const ansC = ans(C);
-  // 把 1-1 的那一片放进 2-2（中心格），旋转随便：中心格和预期不符 → 是「放错的片」
-  const wrongId = ansC[0].piece;
-  await dragTo(p, wrongId, await slotC(p, 2));
-  // 再放一片正确的到 2-1，让中心那片和它之间出现一条接缝
-  await putPiece(p, ansC[1].piece, 1, ansC[1].r);
+  const H0 = () => G(p, (g) => g.hist.length);
+  // 中心格 2-2 是朝下的格子；刚进来的片尖朝上（0°），原样拖进去：角度对不上，放不进
+  const downId = ansC[2].piece;
+  await dragTo(p, downId, await slotC(p, 2));
+  const o1b = await G(p, (g, id) => ({ slot: g.pos[id].slot, held: !!g.held, nofit: document.querySelectorAll('.fx .nofit').length, hist: g.hist.length }), downId);
+  check('⑤a 尖朝上的片拖进朝下的格子：放不进（那一格描红、片先停一下）、不算一步', o1b.slot === null && o1b.held && o1b.nofit === 1 && o1b.hist === 0, JSON.stringify(o1b));
+  await settled(p);
+  check('⑤a2 停一下之后落回手牌区，角度没被改', (await G(p, (g, id) => g.pos[id].slot === null && g.pos[id].A === 0, downId)) && (await p.$$('.fx .nofit')).length === 0);
+  // 放对一片到 2-1；再找一片「角度对、但和 2-1 那一片对不上」的，转好拖进中心格
+  check('⑤b 放对了：照屏幕上的角度原样放进去', await putPiece(p, ansC[1].piece, 1, ansC[1].r) && (await H0()) >= 1);
+  const pl1 = await placeArr(p);
+  const angBefore = await G(p, (g, id) => g.pos[id].A, ansC[1].piece);
+  check('⑤b2 放进去的那一下片没有转（角度和手牌区里一样）', Math.abs(E.normAngle(angBefore - (await G(p, (g, [i, r], E) => E.slotAngle(g.ch.board, g.ch.canon, i, r), [1, ansC[1].r])))) < 1);
+  let bad = null;
+  for (const q of C.pieces) {
+    if (q.id === ansC[1].piece) continue;
+    for (let r = 0; r < 3 && !bad; r++) {
+      const cand = pl1.slice(); cand[2] = { piece: q.id, r };
+      const n = E.seamStatus(ch, C, cand).filter((sm) => !sm.ok).length;
+      if (n) bad = { id: q.id, r, n };
+    }
+    if (bad) break;
+  }
+  const histB = await H0();
+  await turnTo(p, bad.id, 2, bad.r);
+  const histT = await H0();
+  await dragTo(p, bad.id, await slotC(p, 2));
+  const c1 = await G(p, (g, id) => ({ slot: g.pos[id].slot, clash: document.querySelectorAll('.fx .clash').length, hist: g.hist.length }), bad.id);
+  check('⑤c 角度对、和邻居有一条边对不上：放不进，那条接缝两边亮红线、不算一步', c1.slot === null && c1.clash === 2 * bad.n && c1.hist === histT && histT >= histB, `${JSON.stringify(c1)} · 坏接缝 ${bad.n}`);
+  await settled(p);
+  check('⑤c2 片落回手牌区、板上原来那片不动', (await G(p, (g, id) => g.pos[id].slot, bad.id)) === null && JSON.stringify(await placeArr(p)) === JSON.stringify(pl1));
+  await p.waitForTimeout(2600);
+  check('⑤c3 红线三秒左右自己收掉', (await p.$$('.fx .clash')).length === 0);
+  // 格子里已经有片：放不进
+  const other = C.pieces.find((q) => q.id !== ansC[1].piece).id;
+  await turnTo(p, other, 1, 0);
+  await dragTo(p, other, await slotC(p, 1));
+  check('⑤d 拖到已经有片的格子：放不进，原来那片不动', (await G(p, (g, id) => g.pos[id].slot, other)) === null && JSON.stringify(await placeArr(p)) === JSON.stringify(pl1));
+  await settled(p);
+  // 板上的片点一下：退回手牌区（不转）
+  const hB = await H0();
+  await tapPiece(p, ansC[1].piece);
+  const back1 = await G(p, (g, id) => ({ slot: g.pos[id].slot, A: g.pos[id].A, hist: g.hist.length }), ansC[1].piece);
+  check('⑤e 板上的片点一下：退回手牌区，角度不变，算一步', back1.slot === null && back1.A === angBefore && back1.hist === hB + 1, JSON.stringify(back1));
+  await p.click('#undoBtn'); await p.waitForTimeout(60);
   let pl = await placeArr(p);
-  const seams = E.seamStatus(ch, C, pl);
-  const nClash = await p.$$eval('.fx .clash', (e) => e.length);
-  check('⑤a 对不上的接缝：两条边亮红光（每条坏接缝两段）', nClash === 2 * seams.filter((s) => !s.ok).length && nClash > 0, `${nClash} 段 / 坏接缝 ${seams.filter((s) => !s.ok).length}`);
-  await p.click('#hintBtn');
-  await p.waitForTimeout(100);
-  const hinted = await p.$$eval('.pc.hinted', (e) => e.map((x) => x.dataset.id));
-  check('⑤b 提示第一下：先指出放错的片', hinted.includes(wrongId) && !hinted.includes(ansC[1].piece), hinted.join());
-  await p.click('#undoBtn'); await p.waitForTimeout(60);
-  await p.click('#undoBtn'); await p.waitForTimeout(60);
+  check('⑤f 撤销一步：那片回到 2-1', pl[1] && pl[1].piece === ansC[1].piece && pl[1].r === ansC[1].r);
+  const steps = await G(p, (g) => g.hist.length + g.fut.length);
+  while ((await H0()) > 0) { await p.click('#undoBtn'); await p.waitForTimeout(30); }
   pl = await placeArr(p);
-  const undoTimes = await G(p, (g) => g.hist.length);
-  // 放了两片 + 转了若干下：撤到最前面
-  while ((await G(p, (g) => g.hist.length)) > 0) { await p.click('#undoBtn'); await p.waitForTimeout(30); }
-  pl = await placeArr(p);
-  check('⑤c 撤销到底：板上空了、红光没了', pl.every((c) => !c) && (await p.$$eval('.fx .clash', (e) => e.length)) === 0, `撤之前还剩 ${undoTimes} 步`);
+  check('⑤g 撤销到底：板上空了', pl.every((c) => !c));
   await p.click('#redoBtn'); await p.waitForTimeout(60);
-  pl = await placeArr(p);
-  check('⑤d 恢复一步：第一片回到 2-2', pl[2] && pl[2].piece === wrongId);
-  while ((await G(p, (g) => g.hist.length)) > 0) { await p.click('#undoBtn'); await p.waitForTimeout(30); }
-  await p.click('#hintBtn');
-  await p.waitForTimeout(100);
-  const h2 = await G(p, (g) => ({ hinted: [...document.querySelectorAll('.pc.hinted')].map((x) => x.dataset.id), ghost: g.ghost }));
-  const firstSlot = ch.board.index[C.hint_order[0]];
-  check('⑤e 没放错：按 hint_order 指出下一片放哪儿（片发光、格子里出虚影）', h2.ghost && h2.ghost[0].slot === firstSlot && h2.ghost[0].piece === ansC[firstSlot].piece && h2.hinted.includes(ansC[firstSlot].piece), JSON.stringify(h2));
-  check('⑤f C 关：拼完', await solveWith(p, ansC) && !!(await p.waitForSelector('.ov.win', { timeout: 3000 }).catch(() => null)));
+  const hf = await G(p, (g) => [g.hist.length, g.fut.length]);
+  check('⑤h 恢复一步：回来一步，后面的还在恢复栈里', hf[0] === 1 && hf[1] === steps - 1, `${hf} / 共 ${steps} 步`);
+  while ((await H0()) > 0) { await p.click('#undoBtn'); await p.waitForTimeout(30); }
+  check('⑤i C 关：拼完', await solveWith(p, ansC) && !!(await p.waitForSelector('.ov.win', { timeout: 3000 }).catch(() => null)));
   await p.click('#wNext');
   await p.waitForFunction(() => location.hash === '#/p/1/D');
   await inLevel(p, 'D');
 
-  // D：暂停菜单、保存、再进来
+  // D：暂停菜单（继续、色盲友好、保存）、再进来
   const D = ch.levels[3];
   const ansD = ans(D);
   const putD = await putPiece(p, ansD[0].piece, 0, ansD[0].r);
   await p.click('#pauseBtn');
   await p.waitForSelector('.ov.pause');
   const pb = await p.$$eval('.ov.pause .pbtn span:not(.sw)', (e) => e.map((x) => x.textContent));
-  check('⑤g 暂停菜单：顶上用时，三颗键「重开 / 色盲友好 / 保存」，底下圆键「返回」', /^\d\d:\d\d$/.test(await p.$eval('#pTime', (e) => e.textContent)) && pb.join() === '重开,色盲友好,保存' && (await p.$eval('#pBack span', (e) => e.textContent)) === '返回', pb.join());
-  check('⑤h 暂停时计时停住', await (async () => { const a = await G(p, (g) => g.now()); await p.waitForTimeout(400); return Math.abs((await G(p, (g) => g.now())) - a) < 5; })());
-  await p.click('#pSave');
-  const savedMs = await G(p, (g) => g.now());
+  check('⑤j 暂停菜单：顶上用时，三颗键「重开 / 色盲友好 / 保存」，底下圆键「继续」', /^\d\d:\d\d$/.test(await p.$eval('#pTime', (e) => e.textContent)) && pb.join() === '重开,色盲友好,保存' && (await p.$eval('#pResume span', (e) => e.textContent)) === '继续', pb.join());
+  check('⑤k 暂停时计时停住', await (async () => { const a = await G(p, (g) => g.now()); await p.waitForTimeout(400); return Math.abs((await G(p, (g) => g.now())) - a) < 5; })());
+  await p.click('#pResume');
+  await p.waitForTimeout(100);
+  check('⑤l 点「继续」：回到游戏、计时接着走', (await p.$('.ov.pause')) === null && (await G(p, (g) => !g.paused && !!g.since)));
+  await p.click('#pauseBtn');
+  await p.click('#pCb');
+  const cbs = await G(p, (g) => ({ cb: g.el.classList.contains('cb'), letters: g.el.querySelectorAll('.pc text').length }));
+  check('⑤m 色盲友好打开：板块上没有字母', cbs.cb && cbs.letters === 0, JSON.stringify(cbs));
+  await p.click('#pCb');
   await p.mouse.click(201, 860);
   await p.waitForTimeout(100);
-  check('⑤i 点浮层空白处：继续游戏', (await p.$('.ov.pause')) === null);
+  check('⑤n 点浮层空白处：也是继续', (await p.$('.ov.pause')) === null);
   await p.click('#pauseBtn');
-  await p.click('#pBack');
+  const savedMs = await G(p, (g) => g.now());
+  await p.click('#pSave');
   await p.waitForSelector('.lvl');
+  check('⑤o 保存：存下来、回到章节页', (await p.evaluate(() => location.hash)) === '#/c/1');
   await p.click('.lvl[data-i="3"]');
   await inLevel(p, 'D');
   const back = await G(p, (g) => ({ pl: g.place(), ms: g.now() }));
-  check('⑤j 保存过：再进来盘面和用时都在', back.pl[0] && back.pl[0].piece === ansD[0].piece && back.pl[0].r === ansD[0].r && back.ms >= savedMs - 5, (putD ? '' : '存之前头一片就没放进去 · ') + JSON.stringify(back));
+  check('⑤p 保存过：再进来盘面和用时都在', back.pl[0] && back.pl[0].piece === ansD[0].piece && back.pl[0].r === ansD[0].r && back.ms >= savedMs - 5, (putD ? '' : '存之前头一片就没放进去 · ') + JSON.stringify(back));
   await p.click('#pauseBtn');
   await p.click('#pRestart');
   await p.waitForTimeout(100);
   const rs = await G(p, (g) => ({ pl: g.place(), ms: g.now() }));
-  check('⑤k 重开：板上空了、计时从 0 开始', rs.pl.every((c) => !c) && rs.ms < 1000, JSON.stringify(rs));
+  check('⑤q 重开：板上空了、计时从 0 开始', rs.pl.every((c) => !c) && rs.ms < 1000, JSON.stringify(rs));
   check('④j D 关：拼完', await solveWith(p, ansD) && !!(await p.waitForSelector('.ov.win', { timeout: 3000 }).catch(() => null)));
   for (const i of [4, 5, 6]) {
     await p.click('#wNext');
@@ -328,7 +372,7 @@ async function solveWith(p, sol) {
       check('④m 最后一关：过关画面没有「下一关」', (await p.$('#wNext')) === null);
     }
   }
-  await p.click('#wBack');
+  await p.click('#wMenu');
   await p.waitForSelector('.lvl');
   const all = await p.$$eval('.lvl', (els) => els.map((e) => e.dataset.state));
   check('④n 七关都过了：章节页全是白底 + 用时', all.every((s) => s === 'done'), all.join());
@@ -351,14 +395,14 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   if (w === 375) {
     // 触屏拖：CDP 发触摸事件
     const cdp = await ctx.newCDPSession(p);
-    const c = await centerOf(p, 'A'), to = await slotC(p, 2);
+    const c = await centerOf(p, 'A'), to = await slotC(p, 1);
     const tp = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
     await tp('touchStart', c[0], c[1]);
     for (let i = 1; i <= 8; i++) await tp('touchMove', c[0] + ((to[0] - c[0]) * i) / 8, c[1] + ((to[1] - c[1]) * i) / 8);
     await tp('touchEnd');
     await p.waitForTimeout(100);
     const pl = await placeArr(p);
-    check('⑦b 触屏：手指按住拼图区的片拖进格子', pl[2] && pl[2].piece === 'A', JSON.stringify(pl));
+    check('⑦b 触屏：手指按住拼图区的片拖进格子', pl[1] && pl[1].piece === 'A', JSON.stringify(pl));
   }
   await ctx.close();
 }
@@ -386,6 +430,33 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   check('⑧f /jigsaw（不带斜杠）补成 /jigsaw/、页面照常', new URL(p.url()).pathname === '/jigsaw/');
   const old = await p.goto(BASE + 'jigsaw-old/', { waitUntil: 'load' });
   check('⑧g 原来那张拼图测试页在 /jigsaw-old/', old.ok() && (await p.$('h1')) !== null);
+  await ctx.close();
+}
+
+// ⑩ 小烟花：不减弱动态效果，真开动画
+{
+  const ctx = await ctxOf({ ...PHONE, reducedMotion: 'no-preference' });
+  const p = watch(await ctx.newPage(), '烟花');
+  const A = ch.levels[0], ansA = E.answerPlace(ch, A);
+  const inked = () => p.evaluate(() => { const c = document.getElementById('fw'); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; });
+  const run = async (waitMs) => {
+    // 每一局从章节页点进去（同一个网址再 goto 一次不会重开那一页）。
+    await p.goto(JD + '#/c/1', { waitUntil: 'load' });
+    await p.waitForSelector('.lvl');
+    await p.click('.lvl[data-i="0"]');
+    await inLevel(p, 'A');
+    await p.waitForTimeout(waitMs);
+    for (let i = 1; i < 4; i++) { await putPiece(p, ansA[i].piece, i, ansA[i].r); await p.waitForTimeout(250); }
+    await p.waitForFunction(() => window.__jd.game && window.__jd.game.done, null, { timeout: 3000 });
+    await p.waitForTimeout(900);
+    return { fw: await G(p, (g) => g.celebrated), ink: await inked(), ms: await G(p, (g) => g.now()) };
+  };
+  const r1 = await run(2500);
+  check('⑩a 头一回过关：放烟花（画布上真画了东西）', r1.fw === true && r1.ink > 50, JSON.stringify(r1));
+  const r2 = await run(0);
+  check('⑩b 再过一次、比最佳用时快：也放', r2.fw === true && r2.ink > 50 && r2.ms < r1.ms, JSON.stringify(r2));
+  const r3 = await run(r2.ms + 2000);
+  check('⑩c 再过一次、没更快：不放', r3.fw === false && r3.ink === 0, JSON.stringify(r3));
   await ctx.close();
 }
 

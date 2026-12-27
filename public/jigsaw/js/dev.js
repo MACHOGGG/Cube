@@ -4,7 +4,7 @@
  *   · 跳到任意关（开发者模式下所有关卡都解锁）
  *   · 显示答案（在板上画出数据里的标准答案）/ 一键摆好（直接按答案放好，用来测过关流程）/ 看推理（intended_reasoning）
  *   · 清空进度
- *   · 操作记录：每一局每一步放了什么、放错几次、提示几次、总用时……导出成 JSON / 复制
+ *   · 操作记录：每一局每一步放了什么、放不进几次（为什么）、撤销 / 恢复几次、总用时……导出成 JSON / 复制
  *
  * 「放错」的算法：这一步放下之后，这一片和「跟现在盘面最一致的那个解」不一样（放错格或者转错）。
  * 「红光」：这一步之后板上有几条接缝对不上（clashes）。
@@ -53,7 +53,7 @@ async function open() {
     <div class="dev-row"><button id="dClear">清空进度</button>${m.paywall ? `<label><input type="checkbox" id="dPaid"${st.purchased ? ' checked' : ''}> 假装已购买</label>` : ''}</div>
     <h3>操作记录（${log.length} 局）</h3>
     <div class="dev-row"><button id="dExport">导出 JSON</button><button id="dCopy">复制</button><button id="dLogClear">清空记录</button></div>
-    <p class="dev-note">${log.slice(-5).reverse().map((g) => `${g.chapter}-${g.level} ${g.result} ${fmtTime(g.totalMs)} · 放错 ${g.wrongPlacements} · 红光 ${g.mismatchPlacements} · 提示 ${g.hints} · ${g.moves.length} 步`).join('<br>') || '还没有记录'}</p>`;
+    <p class="dev-note">${log.slice(-5).reverse().map((g) => `${g.chapter}-${g.level} ${g.result} ${fmtTime(g.totalMs)} · 放不进 ${g.rejects ?? 0} 次 · 撤销 ${g.undos} · ${g.moves.length} 步`).join('<br>') || '还没有记录'}</p>`;
   document.body.appendChild(panel);
   panel.querySelector('#dClose').onclick = close;
   panel.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { close(); go(b.dataset.go); }; });

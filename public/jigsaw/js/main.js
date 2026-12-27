@@ -21,6 +21,8 @@ const qs = new URLSearchParams(location.search);
 export const DEV = qs.has('dev') && qs.get('dev') !== '0';
 const app = document.getElementById('app');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+// 放不进那一下（照原来那张拼图页）：片在落点停 HOLD_MS 再回去；对不上的边亮 CLASH_MS（呼吸三下）。
+const HOLD_MS = 650, CLASH_MS = 3000;
 
 let manifest = null;
 const chapters = {}; // 章号 → buildChapter() 的结果
@@ -60,7 +62,8 @@ const PALETTES = [
   ['#43B05C', '#F2994A', '#B57EDC', '#3E8EDE', '#B4B4B4'],
   ['#7F9C82', '#BC9A80', '#9D8AA8', '#7A8CAB', '#ABABAB'],
 ];
-// 色盲友好（待定）：换成 Okabe–Ito 配色（对各种色觉都分得开），片上再写字母。
+// 色盲友好（待定）：换成 Okabe–Ito 配色（对各种色觉都分得开）。片上不写字母（站长 12-27：「色盲友好模式中板块不需要加字母」），
+// 红线另加虚线（style.css 的 .cb .clash），不靠颜色也认得出。
 const CB_COLORS = ['#009E73', '#E69F00', '#CC79A7', '#0072B2', '#9A9A9A'];
 function colorOf(p) {
   const i = BASE.indexOf(String(p.color).toUpperCase());
@@ -79,7 +82,7 @@ const ICON = {
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   save: '<path d="M5 3h11l3 3v15H5z"/><path d="M8 3v5h7V3"/><path d="M8 21v-6h8v6"/>',
   back: '<path d="M15 18 9 12l6-6"/>',
-  bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/>',
+  menu: '<path d="M5 7h14M5 12h14M5 17h14"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   next: '<path d="M8 5.5v13l10.5-6.5z" fill="#fff"/>',
 };
@@ -386,7 +389,7 @@ class Game {
       </div>
       <div class="layer" id="layer"></div>
       <svg class="fx" id="fx" aria-hidden="true"></svg>
-      <button class="cbtn l" id="hintBtn" aria-label="${esc(T.hint)}">${roundBtn('bulb')}</button>
+      <canvas class="fw" id="fw" aria-hidden="true"></canvas>
       <button class="cbtn r" id="pauseBtn" aria-label="${esc(T.pause)}">${PAUSE_BTN}</button>
       <h1 class="sr">${esc(T.level(this.ch.number, this.lv.letter))}</h1>
     </main>`;
@@ -399,7 +402,6 @@ class Game {
     app.querySelector('#undoBtn').onclick = () => this.undo();
     app.querySelector('#redoBtn').onclick = () => this.redo();
     app.querySelector('#pauseBtn').onclick = () => this.openPause();
-    app.querySelector('#hintBtn').onclick = () => this.showHint();
     this.el.addEventListener('contextmenu', (e) => e.preventDefault());
 
     // 每一片一个元素：外层管位置（transform），里层 SVG 管抖一下之类的小动画。
@@ -415,22 +417,18 @@ class Game {
       const wrap = document.createElement('div');
       wrap.className = 'pc' + (this.fixed.has(p.id) ? ' fixed' : '');
       wrap.dataset.id = p.id;
-      wrap.innerHTML = `<svg viewBox="${-R} ${-R} ${2 * R} ${2 * R}"><path class="body" d="${d}"/>${flats}<text class="lbl" x="0" y="0.09" text-anchor="middle">${esc(p.id)}</text></svg>`;
+      wrap.innerHTML = `<svg viewBox="${-R} ${-R} ${2 * R} ${2 * R}"><path class="body" d="${d}"/>${flats}</svg>`;
       this.layer.appendChild(wrap);
       const body = wrap.querySelector('.body');
       body.addEventListener('pointerdown', (e) => this.down(e, p.id));
-      this.pels[p.id] = { wrap, R, body, svg: wrap.querySelector('svg'), lbl: wrap.querySelector('.lbl') };
+      this.pels[p.id] = { wrap, R, body, svg: wrap.querySelector('svg') };
     }
     this.paint();
   }
 
-  /** 片的颜色、色盲字母（换配色 / 开关色盲模式之后再调一次）。 */
+  /** 片的颜色（换配色 / 开关色盲模式之后再调一次）。 */
   paint() {
-    for (const p of this.lv.pieces) {
-      const e = this.pels[p.id];
-      e.body.style.fill = colorOf(p);
-      e.lbl.style.display = st.cb ? '' : 'none';
-    }
+    for (const p of this.lv.pieces) this.pels[p.id].body.style.fill = colorOf(p);
     this.el.classList.toggle('cb', !!st.cb);
   }
 
@@ -534,7 +532,6 @@ class Game {
     const e = this.pels[id];
     const h = e.size / 2;
     e.wrap.style.transform = `translate(${c[0] - h}px, ${c[1] - h}px) rotate(${A}deg) scale(${s / this.k})`;
-    e.lbl.setAttribute('transform', `rotate(${-A})`);
   }
   render(animate = true) {
     this.el.classList.toggle('still', !animate || reduced.matches);
@@ -550,21 +547,11 @@ class Game {
     this.drawFx();
   }
 
-  /** 相邻两条边对不上：两条边亮呼吸红光（一直亮到改对为止）。 */
+  /**
+   * 板面上的特效层：放不进时那一下的红线 / 红框（this.flash，几秒后自己收掉）、开发者模式的答案虚影、拖着片时底下那一格。
+   * 板面上从此不会有对不上的接缝（放不进的片不留在格子里），所以不再按盘面算红光。
+   */
   drawFx() {
-    const place = this.place();
-    const bad = E.seamStatus(this.ch, this.lv, place).filter((s) => !s.ok);
-    const paths = [];
-    for (const sm of bad) {
-      for (const [si, ei] of [sm.a, sm.b]) {
-        const s = this.slotPx[si], n = s.vs.length;
-        const P = s.vs[ei], Q = s.vs[(ei + 1) % n];
-        const e = E.edgeOf(this.ch, this.lv, place[si], si, ei);
-        const pts = [P, ...E.edgePoints(P, Q, E.edgeCurve(this.ch.shapes, e, this.ch.scale))];
-        paths.push(`<path class="clash" d="M${pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join('L')}"/>`);
-      }
-    }
-    this.badCount = bad.length;
     let ghost = '';
     if (this.ghost) {
       for (const g of this.ghost) {
@@ -575,7 +562,30 @@ class Game {
     }
     let hover = '';
     if (this.hoverSlot != null) hover = `<path class="hover" d="M${this.slotPx[this.hoverSlot].vs.map((p) => p.join(',')).join('L')}Z"/>`;
-    this.fx.innerHTML = hover + ghost + paths.join('');
+    const flash = (this.flash || []).map((f) => f.html).join('');
+    this.fx.innerHTML = hover + ghost + flash;
+  }
+  /** 放不进那一下：place 是「假如放进去」的盘面，把第 t 格和邻居对不上的那几条接缝两边都描成红线。 */
+  clashPaths(place, t) {
+    const bad = E.seamStatus(this.ch, this.lv, place).filter((sm) => !sm.ok && (sm.a[0] === t || sm.b[0] === t));
+    const paths = [];
+    for (const sm of bad) {
+      for (const [si, ei] of [sm.a, sm.b]) {
+        const s = this.slotPx[si], n = s.vs.length;
+        const P = s.vs[ei], Q = s.vs[(ei + 1) % n];
+        const e = E.edgeOf(this.ch, this.lv, place[si], si, ei);
+        const pts = [P, ...E.edgePoints(P, Q, E.edgeCurve(this.ch.shapes, e, this.ch.scale))];
+        paths.push(`<path class="clash" d="M${pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join('L')}"/>`);
+      }
+    }
+    return paths;
+  }
+  /** 亮一下（ms 之后自己收掉）。 */
+  flashFx(html, ms) {
+    const f = { html };
+    (this.flash = this.flash || []).push(f);
+    this.drawFx();
+    f.tm = setTimeout(() => { this.flash = this.flash.filter((x) => x !== f); if (!this.dead) this.drawFx(); }, ms);
   }
 
   /* ── 拖、点 ── */
@@ -584,6 +594,7 @@ class Game {
     if (this.paused || this.done || this.drag) return;
     e.preventDefault();
     this.hideTip();
+    this.settle();
     const pe = this.pels[id];
     if (this.fixed.has(id)) { nope(pe.svg); return; }
     const p = this.gpt(e), tg = this.target(id);
@@ -605,7 +616,7 @@ class Game {
     if (!d || e.pointerId !== d.pid) return;
     const p = this.gpt(e);
     if (!d.moved && Math.hypot(p[0] - d.x0, p[1] - d.y0) < 6) return;
-    if (!d.moved) { d.moved = true; this.pels[d.id].wrap.classList.add('drag'); this.clearHint(); this.hideTip(); }
+    if (!d.moved) { d.moved = true; this.pels[d.id].wrap.classList.add('drag'); this.hideTip(); }
     const c = this.dragCenter(p);
     this.setTransform(d.id, c, this.k, this.pos[d.id].A);
     const t = this.slotAt(c, d.id);
@@ -626,8 +637,12 @@ class Game {
     if (!d || e.pointerId !== d.pid) return;
     const c = d.moved ? this.dragCenter(this.gpt(e)) : null;
     this.endDrag();
-    if (!c) this.rotate(d.id);
-    else this.drop(d.id, c);
+    if (!c) {
+      // 点一下：手牌区里的转；板上已经放好的退回手牌区（转了就和邻居对不上了。原来那张拼图页站长 12-25 定的也是这样：
+      // 「点一下已经放好的，撤回到下方，而不是转动」）。
+      if (this.pos[d.id].slot != null) this.toHand(d.id);
+      else this.rotate(d.id);
+    } else this.drop(d.id, c);
   }
   /** 片的中心落在哪一格里（落在格子外面一点点也算最近那一格）。 */
   slotAt(c, id) {
@@ -641,65 +656,87 @@ class Game {
     });
     return best;
   }
-  /** 从一处挪到另一处时片转成什么角度：手牌区算 0°，朝下的三角格算 180°（见 engine.slotBase）。 */
-  angleInto(id, from, to) {
-    const n = this.piece(id).edges.length;
-    const base = (i) => (i == null ? 0 : E.slotBase(this.ch.board, this.ch.canon, i));
-    const A = this.pos[id].A - base(from) + base(to);
-    const cand = to == null
-      ? Array.from({ length: n }, (_, j) => (360 / n) * j)
-      : Array.from({ length: n }, (_, r) => E.slotAngle(this.ch.board, this.ch.canon, to, r));
-    return E.snapAngle(A, cand);
-  }
   snapshot() { return JSON.parse(JSON.stringify(this.pos)); }
   commit(before, act) {
     this.hist.push(before);
     this.fut = [];
     this.after(act);
   }
-  /** 点一下转：每次顺时针转 360/n 度（站长 12-27 已确认：三角每次 120°，所以在手牌区里永远一个角朝上；别的形状也都顺时针）。 */
+  /** 点一下转：顺时针，三角每次 60°，别的形状 360° ÷ 边数（engine.rotStep）。 */
   rotate(id) {
     const before = this.snapshot();
     const n = this.piece(id).edges.length;
     this.hideTip();
-    this.pos[id].A += 360 / n;
+    this.pos[id].A += E.rotStep(n);
     buzz(8);
     this.commit(before, { act: 'rotate', piece: id });
   }
+  /** 退回手牌区：角度不变（屏幕上看着是什么样，回去还是什么样）。 */
+  toHand(id) {
+    const from = this.pos[id].slot;
+    if (from == null) { this.render(); return; }
+    const before = this.snapshot();
+    this.pos[id] = { slot: null, A: this.pos[id].A };
+    this.commit(before, { act: 'remove', piece: id, from, to: null });
+  }
+  /**
+   * 松手放片（站长 12-27：「只有错误或正确两种可能，不会旋转」）：
+   *   · 对：照它在屏幕上的角度原样放进去，不替玩家转；
+   *   · 错：角度和格子对不上（尖的方向不对）、格子里已经有片、或者和已经放好的邻居有一条边对不上——那一片在落点停一下、
+   *     对不上的边亮红线（三下，约三秒），然后落回原处（手牌区来的回手牌区，板上来的回原来那一格）。错的那一下不算一步。
+   * 只和已经放好的邻居比，空着的邻居不管（和原来那张拼图页一样）；所以板面填满了就是拼对了。
+   */
   drop(id, c) {
     const t = this.slotAt(c, id);
     const from = this.pos[id].slot;
+    if (t < 0) { this.toHand(id); return; }
+    if (t === from) { this.render(); return; }
+    const occ = this.fixedSlots.has(t) || Object.keys(this.pos).some((k) => k !== id && this.pos[k].slot === t);
+    if (occ) { this.reject(id, t, 'occupied'); return; }
+    const A = this.pos[id].A;
+    const r = E.rAt(this.ch.board, this.ch.canon, t, A);
+    if (r < 0) { this.reject(id, t, 'orient'); return; }
+    const place = this.place();
+    if (from != null) place[from] = null;
+    place[t] = { piece: id, r };
+    const paths = this.clashPaths(place, t);
+    if (paths.length) { this.reject(id, t, 'clash', paths); return; }
     const before = this.snapshot();
-    if (t >= 0 && !this.fixedSlots.has(t)) {
-      if (t === from) { this.render(); return; }
-      const occ = Object.keys(this.pos).find((k) => this.pos[k].slot === t);
-      this.pos[id] = { slot: t, A: this.angleInto(id, from, t) };
-      // 格子里原来有片：和拖过来的那一片对调（从手牌区拖来的，就把它送回手牌区）。
-      if (occ) this.pos[occ] = { slot: from, A: this.angleInto(occ, t, from) };
-      buzz(12);
-      this.commit(before, { act: 'place', piece: id, from, to: t, swapped: occ || null });
-    } else {
-      if (from == null) { this.render(); return; }
-      this.pos[id] = { slot: null, A: this.angleInto(id, from, null) };
-      this.commit(before, { act: 'remove', piece: id, from, to: null });
-    }
+    this.pos[id] = { slot: t, A };
+    buzz(12);
+    this.commit(before, { act: 'place', piece: id, from, to: t });
+  }
+  /** 放不进：片在落点停 HOLD_MS 给人看，再落回去；红线 / 红框亮 CLASH_MS。中途又动手了（按片、撤销、暂停）就立刻落回去。 */
+  reject(id, t, why, paths = []) {
+    this.settle();
+    buzz([0, 30, 60, 30]);
+    if (paths.length) this.flashFx(paths.join(''), CLASH_MS);
+    else this.flashFx(`<path class="nofit" d="M${this.slotPx[t].vs.map((p) => p.join(',')).join('L')}Z"/>`, HOLD_MS);
+    if (this.log) { this.log.rejects++; this.logMove({ act: 'reject', piece: id, to: t, why }); }
+    this.held = { tm: setTimeout(() => this.settle(), HOLD_MS) };
+  }
+  settle() {
+    if (!this.held) return;
+    clearTimeout(this.held.tm);
+    this.held = null;
+    if (!this.dead) this.render();
   }
   undo() {
+    this.settle();
     if (this.done || this.paused || !this.hist.length) return;
     this.fut.push(this.snapshot());
     this.pos = this.hist.pop();
     this.after({ act: 'undo' }, true);
   }
   redo() {
+    this.settle();
     if (this.done || this.paused || !this.fut.length) return;
     this.hist.push(this.snapshot());
     this.pos = this.fut.pop();
     this.after({ act: 'redo' }, true);
   }
   after(a, isHist = false) {
-    this.clearHint();
     this.render();
-    if (this.badCount && (a.act === 'place' || a.act === 'rotate')) buzz([0, 30, 60, 30]);
     this.logMove(a);
     if (E.isComplete(this.ch, this.lv, this.place())) this.win();
     else if (isHist) buzz(6);
@@ -735,46 +772,69 @@ class Game {
     setTimeout(() => el.remove(), 250);
   }
 
-  /* ── 提示：先指出放错的片；都没放错，再按 hint_order 指出下一片放哪儿（位置按钮待定：先放左上角） ── */
-  showHint() {
-    if (this.paused || this.done) return;
-    const h = E.hint(this.ch, this.lv, this.place(), this.sols);
-    this.clearHint();
-    if (!h) return;
-    if (this.log) this.log.hints++;
-    if (h.type === 'wrong') {
-      for (const w of h.wrong) this.pels[w.piece].wrap.classList.add('hinted');
-      this.logMove({ act: 'hint', kind: 'wrong', pieces: h.wrong.map((w) => w.piece) });
-    } else {
-      this.pels[h.piece].wrap.classList.add('hinted');
-      this.ghost = [{ piece: h.piece, slot: h.slot, r: h.r }];
-      this.logMove({ act: 'hint', kind: 'next', piece: h.piece, to: h.slot, r: h.r });
-      this.drawFx();
-    }
-    buzz(10);
-    this.hintTm = setTimeout(() => this.clearHint(), 2800);
-  }
-  clearHint() {
-    clearTimeout(this.hintTm);
-    let changed = false;
-    for (const e of Object.values(this.pels || {})) e.wrap.classList.remove('hinted');
-    if (this.ghost && !this.devGhost) { this.ghost = null; changed = true; }
-    if (changed && this.fx) this.drawFx();
-  }
-
   /* ── 过关 ── */
   win() {
     this.done = true;
     this.stopClock();
     const ms = this.now();
     const rec = store.done[this.key];
+    // 小烟花（站长 12-27）：头一回过这一关放；过过的关，这一次比最佳用时快才放，没更快就不放。比的是毫秒，不是屏幕上那个
+    // 「00:12」——同一秒里快了一点也算更快。
+    this.celebrated = !rec || ms < rec.best;
     store.done[this.key] = { best: rec ? Math.min(rec.best, ms) : ms, last: ms };
     delete store.saves[this.key];
     persist();
     buzz([0, 40, 60, 40, 60, 80]);
     this.endLog('done');
     this.el.classList.add('won');
+    if (this.celebrated) this.fireworks();
     setTimeout(() => { if (!this.dead) this.openWin(ms); }, reduced.matches ? 150 : 650);
+  }
+
+  /**
+   * 板面上方放一小阵烟花：照原来那张拼图页（/jigsaw-old/ 的 fireworks()）原样搬过来——七发、每隔 260 毫秒一发，从屏幕底下升到
+   * 板面上半截炸开，每发 46 颗，颜色同那一套，最长 4.2 秒。减弱动态效果时不放（和原来那一页一样）。
+   */
+  fireworks() {
+    if (reduced.matches) return;
+    const cv = this.el.querySelector('#fw');
+    if (!cv) return;
+    const dpr = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight, x = cv.getContext('2d');
+    cv.width = W * dpr; cv.height = H * dpr; x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cols = ['#c05b5c', '#deaf1a', '#1e8810', '#5273ed', '#dc607c', '#108889', '#e7b571', '#7c1299'];
+    // 板面在屏幕上的框（原来那一页量的是 #board；这里板面画在整页大小的 SVG 里，按格子的顶点算）。
+    const er = this.el.getBoundingClientRect();
+    const xs = this.slotPx.flatMap((q) => q.vs.map((v) => v[0])), ys = this.slotPx.flatMap((q) => q.vs.map((v) => v[1]));
+    const br = { left: er.left + Math.min(...xs), top: er.top + Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+    const parts = [], rockets = [];
+    for (let k = 0; k < 7; k++) rockets.push({ t: k * 260, x: br.left + br.width * (0.15 + 0.7 * Math.random()), y: H + 10, ty: br.top + br.height * (0.05 + 0.45 * Math.random()), c: cols[k % cols.length], done: false });
+    let t0 = null;
+    const step = (ts) => {
+      if (this.dead) return;
+      if (t0 === null) t0 = ts;
+      const t = ts - t0;
+      x.clearRect(0, 0, W, H);
+      for (const r of rockets) {
+        if (r.done || t < r.t) continue;
+        const k = Math.min(1, (t - r.t) / 650), y = H + 10 - (H + 10 - r.ty) * (1 - (1 - k) ** 3);
+        x.fillStyle = r.c; x.beginPath(); x.arc(r.x, y, 3, 0, 7); x.fill();
+        if (k >= 1) {
+          r.done = true;
+          for (let i = 0; i < 46; i++) {
+            const a = (Math.PI * 2 * i) / 46 + Math.random() * 0.2, v = 1.6 + Math.random() * 2.6;
+            parts.push({ x: r.x, y: r.ty, vx: Math.cos(a) * v, vy: Math.sin(a) * v, l: 1, c: Math.random() < 0.25 ? '#fff3d6' : r.c });
+          }
+        }
+      }
+      for (const p of parts) {
+        p.x += p.vx; p.y += p.vy; p.vx *= 0.975; p.vy = p.vy * 0.975 + 0.06; p.l -= 0.012;
+        if (p.l > 0) { x.globalAlpha = p.l; x.fillStyle = p.c; x.beginPath(); x.arc(p.x, p.y, 2.4, 0, 7); x.fill(); }
+      }
+      x.globalAlpha = 1;
+      if (t < 4200 && (rockets.some((r) => !r.done) || parts.some((p) => p.l > 0))) requestAnimationFrame(step);
+      else x.clearRect(0, 0, W, H);
+    };
+    requestAnimationFrame(step);
   }
 
   /* ── 浮层：暂停菜单、过关 ── */
@@ -797,14 +857,16 @@ class Game {
   openPause() {
     if (this.done || this.paused) return;
     if (this.drag) this.cancelDrag();
+    this.settle();
     this.hideTip();
     this.paused = true;
     this.stopClock();
-    this.clearHint();
     const T = L();
     // 暂停菜单照设计图：顶上用时（195 × 100），白卡（367 × 350）里三颗键（323 宽；设计图上 85 / 92 / 81 高，统一成 86，
-    // 间距 19，上下边和设计图一样），底下一颗 93 的圆键。圆键设计图上写的是「返回」：回章节页（不自动保存）。
-    // 点浮层空白处 / 再按 Esc 继续游戏（设计图上没有「继续」键，待定）。
+    // 间距 19，上下边和设计图一样），底下一颗 93 的圆键。圆键设计图上写的是「返回」，意思是继续游戏（站长 12-27），名字也改成
+    // 「继续」。点浮层空白处 / 再按 Esc 也是继续。
+    // 「保存」：存下盘面和用时，回章节页（待定）。圆键改成继续之后，这一关里就只剩它能出去；只存不走的话存了也没用——
+    // 不走就接着玩，存档只在离开之后才派得上用场。
     const ov = this.overlay(`
       <div class="tbadge" data-y="37"><svg viewBox="0 0 195 100" aria-hidden="true"><rect width="195" height="100" rx="16" class="f-btn"/><text x="97.5" y="67" text-anchor="middle" class="num" font-size="56" fill="#fff" id="pTime">${fmtTime(this.now())}</text></svg><span class="sr">${fmtTime(this.now())}</span></div>
       <div class="pcard" data-y="128">
@@ -812,7 +874,7 @@ class Game {
         <button class="pbtn" id="pCb" aria-pressed="${!!st.cb}">${icon('eye', 34)}<span>${esc(T.cb)}</span><span class="sw${st.cb ? ' on' : ''}" aria-hidden="true"><i></i></span></button>
         <button class="pbtn" id="pSave">${icon('save', 34)}<span>${esc(T.save)}</span></button>
       </div>
-      <button class="rbtn" id="pBack" data-y="646" aria-label="${esc(T.back)}">${icon('back', 34, 2.6)}<span>${esc(T.back)}</span></button>
+      <button class="rbtn" id="pResume" data-y="646" aria-label="${esc(T.resume)}">${icon('next', 34)}<span>${esc(T.resume)}</span></button>
     `, 'pause');
     ov.addEventListener('click', (e) => { if (e.target === ov) this.closePause(); });
     ov.querySelector('#pRestart').onclick = () => this.restart();
@@ -828,8 +890,9 @@ class Game {
       toast(L().saved);
       buzz(15);
       if (this.log) this.logMove({ act: 'save' });
+      back('/c/' + this.ch.number);
     };
-    ov.querySelector('#pBack').onclick = () => back('/c/' + this.ch.number);
+    ov.querySelector('#pResume').onclick = () => this.closePause();
   }
   closePause() {
     if (!this.paused) return;
@@ -846,6 +909,7 @@ class Game {
     this.hist = []; this.fut = [];
     this.pos = this.initialPos();
     this.elapsed = 0; this.since = 0;
+    this.flash = [];
     this.startLog();
     this.render();
     this.resume();
@@ -859,10 +923,11 @@ class Game {
     const ov = this.overlay(`
       <div class="tbadge win" data-y="${hy + 22}"><svg viewBox="0 0 195 100" aria-hidden="true"><rect width="195" height="100" rx="16" class="f-green"/><text x="97.5" y="67" text-anchor="middle" class="num" font-size="56" fill="#fff">${fmtTime(ms)}</text></svg><span class="sr">${esc(T.done)} ${fmtTime(ms)}</span></div>
       <div class="rrow" data-y="${hy + 140}">
-        <button class="rbtn" id="wBack" aria-label="${esc(T.back)}">${icon('back', 34, 2.6)}<span>${esc(T.back)}</span></button>
+        <button class="rbtn" id="wMenu" aria-label="${esc(T.menu)}">${icon('menu', 34, 2.6)}<span>${esc(T.menu)}</span></button>
         ${canNext ? `<button class="rbtn" id="wNext" aria-label="${esc(T.next)}">${icon('next', 34)}<span>${esc(T.next)}</span></button>` : ''}
       </div>`, 'win');
-    ov.querySelector('#wBack').onclick = () => back('/c/' + this.ch.number);
+    // 「菜单」（站长 12-27，原来叫「返回」）：回这一章的关卡列表。
+    ov.querySelector('#wMenu').onclick = () => back('/c/' + this.ch.number);
     if (canNext) ov.querySelector('#wNext').onclick = () => location.replace(`#/p/${this.ch.number}/${nx.letter}`);
   }
 
@@ -875,7 +940,7 @@ class Game {
 
   /* ── 开发者模式的操作记录（只有 ?dev=1 才记） ── */
   startLog() {
-    this.log = DEV ? { chapter: this.ch.number, level: this.lv.letter, title: this.lv.title, startedAt: new Date().toISOString(), moves: [], wrongPlacements: 0, mismatchPlacements: 0, hints: 0, undos: 0, redos: 0 } : null;
+    this.log = DEV ? { chapter: this.ch.number, level: this.lv.letter, title: this.lv.title, startedAt: new Date().toISOString(), moves: [], rejects: 0, undos: 0, redos: 0 } : null;
   }
   logMove(a) {
     if (!this.log) return;
@@ -884,16 +949,8 @@ class Game {
     if (a.piece) m.piece = a.piece;
     if ('from' in a) m.from = sid(a.from);
     if ('to' in a) m.to = sid(a.to);
-    if (a.swapped) m.swapped = a.swapped;
-    if (a.kind) m.kind = a.kind;
-    if (a.pieces) m.pieces = a.pieces;
-    if (a.piece && this.pos[a.piece] && this.pos[a.piece].slot != null) m.r = E.rFromAngle(this.ch.board, this.ch.canon, this.pos[a.piece].slot, this.pos[a.piece].A);
-    if (a.act === 'place' || a.act === 'rotate') {
-      m.clashes = this.badCount;
-      const h = E.hint(this.ch, this.lv, this.place(), this.sols);
-      m.wrong = !!(h && h.type === 'wrong' && h.wrong.some((w) => w.piece === a.piece));
-      if (a.act === 'place') { if (m.wrong) this.log.wrongPlacements++; if (m.clashes) this.log.mismatchPlacements++; }
-    }
+    if (a.why) m.why = a.why; // 放不进的原因：orient 角度不对 / occupied 格子里有片 / clash 和邻居对不上
+    if (a.act === 'place' && this.pos[a.piece].slot != null) m.r = E.rFromAngle(this.ch.board, this.ch.canon, this.pos[a.piece].slot, this.pos[a.piece].A);
     if (a.act === 'undo') this.log.undos++;
     if (a.act === 'redo') this.log.redos++;
     this.log.moves.push(m);
@@ -912,7 +969,8 @@ class Game {
     this.endLog(this.done ? 'done' : 'left');
     this.stopClock();
     if (this.drag) this.endDrag();
-    clearTimeout(this.hintTm);
+    if (this.held) clearTimeout(this.held.tm);
+    for (const f of this.flash || []) clearTimeout(f.tm);
     clearTimeout(this.tipTm);
     window.removeEventListener('resize', this.onResize);
     document.removeEventListener('visibilitychange', this.onVis);

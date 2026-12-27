@@ -145,7 +145,7 @@ export const GATES = [
   // 第一次玩的「点击旋转拼图」只跳一次、几种手机尺寸、触屏拖、开发者模式。
   {
     name: 'JigDrop 网页模拟：第一章七关玩得通、规则判定、界面照设计图',
-    shard: 'h', secs: 45, port: 8872,
+    shard: 'h', secs: 50, port: 8872,
     run: ['scripts/check-jigdrop.mjs', SERVER],
   },
 

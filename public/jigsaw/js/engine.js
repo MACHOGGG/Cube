@@ -231,14 +231,23 @@ export function rFromAngle(board, canon, slotIdx, A) {
 }
 
 /**
- * 片从手牌区（0°）进到这一格时整体先转多少度。能不转就不转（朝上的三角、方格都是 0°）；三角片放进朝下的格子，
- * 照制作说明「整体转 180°」——在转得到的几个角度里取最接近 180° 的那个。
+ * 点一下转多少度（顺时针）。三角 60°（站长 12-27 晚些时候改回来的：「三角形还是按照之前的 60 度旋转」——一度定成 120°，
+ * 那样手牌区里永远一个角朝上，可朝下的格子就放不进去了，因为放片时不再替玩家转）；别的形状 360° ÷ 边数。
  */
-export function slotBase(board, canon, slotIdx) {
+export function rotStep(n) {
+  return n === 3 ? 60 : 360 / n;
+}
+
+/**
+ * 片在屏幕上转着 A 度，原样放进这一格：旋转值 r 是几；角度和格子对不上（比如尖朝上的三角放进朝下的格子）回 -1。
+ * 放片时不替玩家转（站长 12-27：「只有错误或正确两种可能，不会旋转」），所以这里只认整角度、不取最接近的。
+ */
+export function rAt(board, canon, slotIdx, A) {
   const n = board.slots[slotIdx].n;
-  const opts = Array.from({ length: n }, (_, r) => slotAngle(board, canon, slotIdx, r));
-  if (opts.some((a) => Math.abs(normAngle(a)) < 0.5)) return 0;
-  return opts.reduce((b, a) => (Math.abs(Math.abs(normAngle(a)) - 180) < Math.abs(Math.abs(normAngle(b)) - 180) ? a : b));
+  for (let r = 0; r < n; r++) {
+    if (Math.abs(normAngle(A - slotAngle(board, canon, slotIdx, r))) < 1) return r;
+  }
+  return -1;
 }
 
 /** 把一个角度对齐到最近的「合法角度」（候选角度 + 360°的整数倍），保持连续、不往回转。 */
@@ -252,7 +261,7 @@ export function snapAngle(A, candidates) {
   return best;
 }
 
-/* ── 一关的状态：判定、求解、提示 ───────────────────────────────────────── */
+/* ── 一关的状态：判定、求解 ───────────────────────────────────────── */
 
 /**
  * 一章 → 引擎用的上下文。levels 里每一关：pieces（id、颜色、边、是不是干扰片）、prefilled、answer、hint_order……
@@ -327,37 +336,6 @@ export function answerPlace(ch, level) {
   const place = Array(ch.board.slots.length).fill(null);
   for (const a of level.answer || []) place[ch.board.index[a.slot]] = { piece: a.piece, r: a.rotation };
   return place;
-}
-
-/**
- * 提示：先找「和现在盘面最一致」的那个解（每关有 3 个：答案和它整体转 120°、240°；一样一致时取数据里的标准答案），
- *   · 盘面上有和这个解不一样的片（放错格、或者转错了）→ 指出这些片；
- *   · 都没放错 → 按 hint_order 找下一个还空着的格子（整体转过的解，hint_order 跟着转），指出那一格放哪一片、怎么转。
- */
-export function hint(ch, level, place, sols) {
-  if (!sols.length) return null;
-  const ans = answerPlace(ch, level);
-  const same = (a, b) => a && b && a.piece === b.piece && a.r === b.r;
-  const isAns = (s) => s.every((c, i) => same(c, ans[i]));
-  let best = null, bs = -1;
-  for (const s of sols) {
-    const sc = place.reduce((n, c, i) => n + (same(c, s[i]) ? 1 : 0), 0) + (isAns(s) ? 0.5 : 0);
-    if (sc > bs) { bs = sc; best = s; }
-  }
-  const fixed = new Set((level.prefilled || []).map((f) => f.piece));
-  const wrong = [];
-  place.forEach((c, i) => { if (c && !fixed.has(c.piece) && !same(c, best[i])) wrong.push({ piece: c.piece, slot: i }); });
-  if (wrong.length) return { type: 'wrong', wrong, solution: best };
-  // 标准答案里第 s 格那一片，在 best 里落在哪一格：hint_order 照这个换过去。
-  const where = Object.fromEntries(best.map((c, i) => [c.piece, i]));
-  const order = (level.hint_order || ch.board.slots.map((s) => s.id))
-    .map((id) => ans[ch.board.index[id]])
-    .filter(Boolean)
-    .map((c) => where[c.piece]);
-  for (const i of order.concat(best.map((_, i) => i))) {
-    if (!place[i]) return { type: 'next', slot: i, piece: best[i].piece, r: best[i].r, solution: best };
-  }
-  return null;
 }
 
 /**

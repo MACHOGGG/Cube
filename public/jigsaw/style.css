@@ -110,6 +110,8 @@ body #app { visibility: visible; }
 .boardsvg, .fx { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .boardsvg { z-index: 1; }
 .fx { z-index: 6; }
+/* 过关的小烟花：盖在整屏上、不挡手指（原来那张拼图页的 #fx）。 */
+.fw { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; }
 .boardbg { fill: #fff; }
 .cell { fill: none; stroke: #B9B9B9; stroke-width: 1.5; stroke-dasharray: 6 5; }
 .hand { position: absolute; background: #fff; border-radius: calc(16 * var(--u)); z-index: 1; }
@@ -129,14 +131,14 @@ body #app { visibility: visible; }
 .pc.drag svg { filter: drop-shadow(0 6px 10px rgba(0,0,0,.28)); }
 .pc.fixed .body { cursor: default; }
 .pc .flat { stroke: #1E1E1E; stroke-width: .045; stroke-linecap: butt; }
-.pc .lbl { font-family: var(--round); font-weight: 700; font-size: .26px; fill: #fff; stroke: rgba(0,0,0,.55); stroke-width: .02px; paint-order: stroke; pointer-events: none; }
-.pc.hinted svg { animation: hint .9s ease-in-out 3; }
-@keyframes hint { 0%, 100% { filter: drop-shadow(0 0 0 rgba(255,255,255,0)); } 50% { filter: drop-shadow(0 0 9px #fff) drop-shadow(0 0 3px #fff); } }
 .won .pc.onboard svg { animation: won .6s ease-out; }
 @keyframes won { 40% { filter: brightness(1.25) drop-shadow(0 0 8px rgba(255,255,255,.9)); } }
 
 /* 对不上的边：呼吸红光。色盲模式下再加虚线，不全靠颜色。 */
-.clash { fill: none; stroke: var(--clash); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgba(255,59,48,.95)); animation: breathe 1.5s ease-in-out infinite; }
+.clash { fill: none; stroke: var(--clash); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgba(255,59,48,.95)); animation: breathe 1s ease-in-out 3; }
+/* 放不进：尖的方向不对、或者格子里已经有片——那一格描红、抖一下（和原来那张拼图页一样）。 */
+.nofit { fill: none; stroke: var(--clash); stroke-width: 4; stroke-linejoin: round; animation: no .45s; }
+@keyframes no { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
 .cb .clash { stroke-dasharray: 9 6; stroke-width: 6; }
 @keyframes breathe { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
 .ghost { opacity: .45; stroke: #fff; stroke-width: 2.5; stroke-dasharray: 7 5; animation: breathe 1.4s ease-in-out infinite; }
@@ -171,8 +173,8 @@ body #app { visibility: visible; }
 
 @media (prefers-reduced-motion: reduce) {
   .pc, .sw, .sw i, .toast { transition: none !important; }
-  .clash, .ghost { animation: none; opacity: .95; }
-  .pc.hinted svg { animation: none; filter: drop-shadow(0 0 7px #fff); }
+  .clash, .ghost, .nofit { animation: none; opacity: .95; }
+  .fw { display: none; }
   .nope, .ov.win .tbadge, .won .pc.onboard svg, .tip { animation: none; }
 }
 
