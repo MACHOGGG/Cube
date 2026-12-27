@@ -565,12 +565,16 @@ class Game {
     const flash = (this.flash || []).map((f) => f.html).join('');
     this.fx.innerHTML = hover + ghost + flash;
   }
-  /** 放不进那一下：place 是「假如放进去」的盘面，把第 t 格和邻居对不上的那几条接缝两边都描成红线。 */
+  /**
+   * 放不进那一下：place 是「假如放进去」的盘面。和第 t 格对不上的每条接缝，只描场上已有那一片的那条边（站长 12-27：
+   * 「场上已有的板块的对应边亮红色，新放上的不亮」）——新放上的那一片停一下就落回去了，红线留在板上告诉人卡在哪儿。
+   */
   clashPaths(place, t) {
     const bad = E.seamStatus(this.ch, this.lv, place).filter((sm) => !sm.ok && (sm.a[0] === t || sm.b[0] === t));
     const paths = [];
     for (const sm of bad) {
       for (const [si, ei] of [sm.a, sm.b]) {
+        if (si === t) continue;
         const s = this.slotPx[si], n = s.vs.length;
         const P = s.vs[ei], Q = s.vs[(ei + 1) % n];
         const e = E.edgeOf(this.ch, this.lv, place[si], si, ei);

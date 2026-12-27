@@ -14,8 +14,8 @@
  *   ③ 浏览器（402 × 874，设计图那个尺寸）：首页章节条、章节页关卡条的位置和尺寸照设计图；没内容的章节点了不进去。
  *   ④ 从首页一路真拖真点玩通七关：A 关预填片拖不走；B 关用整体转过 120° 的那个解也算过关；G 关干扰片拼完留在手牌区；
  *     过关后章节页出绿色用时、下一关解锁。
- *   ⑤ 放片只有对、错两种（站长 12-27）：角度不对 / 格子有片 / 和邻居对不上都放不进——片落回原处、不算一步，对不上的边亮红线、
- *     三秒后收掉；放对了照屏幕上的角度原样放进去，不替玩家转。板上的片点一下退回手牌区。没有提示键。撤销 / 恢复、暂停菜单
+ *   ⑤ 放片只有对、错两种（站长 12-27）：角度不对 / 格子有片 / 和邻居对不上都放不进——片落回原处、不算一步，场上已有那一片
+ *     对不上的边亮红线（新放上的不亮）、三秒后收掉；放对了照屏幕上的角度原样放进去，不替玩家转。板上的片点一下退回手牌区。没有提示键。撤销 / 恢复、暂停菜单
  *     （圆键「继续」、重开、色盲友好不加字母、保存之后回章节页），保存后再进来盘面和用时都在。过关画面的「菜单」。
  *   ⑥ 第一次玩跳「点击旋转拼图」，只跳一次。点一下顺时针转 60°（三角）。
  *   ⑩ 小烟花（不减弱动态效果）：头一回过关放、更快放、没更快不放，画布上真画了东西。
@@ -292,7 +292,17 @@ async function solveWith(p, sol) {
   const histT = await H0();
   await dragTo(p, bad.id, await slotC(p, 2));
   const c1 = await G(p, (g, id) => ({ slot: g.pos[id].slot, clash: document.querySelectorAll('.fx .clash').length, hist: g.hist.length }), bad.id);
-  check('⑤c 角度对、和邻居有一条边对不上：放不进，那条接缝两边亮红线、不算一步', c1.slot === null && c1.clash === 2 * bad.n && c1.hist === histT && histT >= histB, `${JSON.stringify(c1)} · 坏接缝 ${bad.n}`);
+  check('⑤c 角度对、和邻居有一条边对不上：放不进、不算一步，每条坏接缝亮一道红线', c1.slot === null && c1.clash === bad.n && c1.hist === histT && histT >= histB, `${JSON.stringify(c1)} · 坏接缝 ${bad.n}`);
+  // 红线描在哪一边：只描场上已有那一片（2-1）的边，新放上的那一片（2-2）不亮（站长 12-27）。按红线中点离两格中心谁近判。
+  const side = await G(p, () => {
+    const g = window.__jd.game;
+    return [...document.querySelectorAll('.fx .clash')].map((el) => {
+      const L = el.getTotalLength(), m = el.getPointAtLength(L / 2);
+      const d = (i) => Math.hypot(m.x - g.slotPx[i].c[0], m.y - g.slotPx[i].c[1]);
+      return d(1) < d(2) ? 'old' : 'new';
+    });
+  });
+  check('⑤c1 红线只在已有那一片的对应边上，新放上的不亮', side.length === bad.n && side.every((x) => x === 'old'), side.join());
   await settled(p);
   check('⑤c2 片落回手牌区、板上原来那片不动', (await G(p, (g, id) => g.pos[id].slot, bad.id)) === null && JSON.stringify(await placeArr(p)) === JSON.stringify(pl1));
   await p.waitForTimeout(2600);
