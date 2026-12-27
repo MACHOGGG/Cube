@@ -135,6 +135,12 @@ async function dragTo(p, id, to) {
   await p.mouse.up();
   await waitStill(p);
 }
+/** 等到这一关真的开出来了。route() 先 await 读章节清单才换页，所以网址变了、屏幕上有 .pc 的时候，上一关那一局的 DOM 和
+ *  __jd.game 可能还在——CI 机器慢，D 关头一片就拖到了 C 关那一局上，⑤j 存进去一个空盘（2026-12-27 CI 第一跑红在这儿）。 */
+async function inLevel(p, letter) {
+  await p.waitForFunction((L) => { const g = window.__jd.game; return !!(g && g.key === '1-' + L && g.el && g.el.isConnected && !g.done && g.el.querySelector('.pc')); }, letter, { timeout: 10000 });
+  await p.waitForTimeout(100);
+}
 /** 把片放进第 i 格并转到 r（拖进去，再点着转）。 */
 async function putPiece(p, id, i, r) {
   await dragTo(p, id, await slotC(p, i));
@@ -196,7 +202,7 @@ async function solveWith(p, sol) {
   await p.goto(JD + '#/c/1', { waitUntil: 'load' });
   await p.waitForSelector('.lvl');
   await p.click('.lvl[data-i="0"]');
-  await p.waitForSelector('.pc');
+  await inLevel(p, 'A');
   await p.waitForTimeout(200);
   // ⑥ 第一次玩的提示
   const tip = await p.$eval('.tip', (e) => e.textContent).catch(() => null);
@@ -232,7 +238,7 @@ async function solveWith(p, sol) {
 
   // B：整体转 120° 的那个解
   await p.click('.lvl[data-i="1"]');
-  await p.waitForSelector('.pc');
+  await inLevel(p, 'B');
   check('⑥d 第二次进游戏：不再跳提示', (await p.$('.tip')) === null);
   const B = ch.levels[1];
   const ansB = ans(B);
@@ -241,7 +247,7 @@ async function solveWith(p, sol) {
   check('④i B 关：转过的解也判过关', !!(await p.waitForSelector('.ov.win', { timeout: 3000 }).catch(() => null)));
   await p.click('#wNext');
   await p.waitForFunction(() => location.hash === '#/p/1/C');
-  await p.waitForSelector('.pc');
+  await inLevel(p, 'C');
   await p.waitForTimeout(150);
 
   // C：红光、提示、撤销 / 恢复
@@ -280,12 +286,12 @@ async function solveWith(p, sol) {
   check('⑤f C 关：拼完', await solveWith(p, ansC) && !!(await p.waitForSelector('.ov.win', { timeout: 3000 }).catch(() => null)));
   await p.click('#wNext');
   await p.waitForFunction(() => location.hash === '#/p/1/D');
-  await p.waitForSelector('.pc');
+  await inLevel(p, 'D');
 
   // D：暂停菜单、保存、再进来
   const D = ch.levels[3];
   const ansD = ans(D);
-  await putPiece(p, ansD[0].piece, 0, ansD[0].r);
+  const putD = await putPiece(p, ansD[0].piece, 0, ansD[0].r);
   await p.click('#pauseBtn');
   await p.waitForSelector('.ov.pause');
   const pb = await p.$$eval('.ov.pause .pbtn span:not(.sw)', (e) => e.map((x) => x.textContent));
@@ -300,9 +306,9 @@ async function solveWith(p, sol) {
   await p.click('#pBack');
   await p.waitForSelector('.lvl');
   await p.click('.lvl[data-i="3"]');
-  await p.waitForSelector('.pc');
+  await inLevel(p, 'D');
   const back = await G(p, (g) => ({ pl: g.place(), ms: g.now() }));
-  check('⑤j 保存过：再进来盘面和用时都在', back.pl[0] && back.pl[0].piece === ansD[0].piece && back.pl[0].r === ansD[0].r && back.ms >= savedMs - 5, JSON.stringify(back));
+  check('⑤j 保存过：再进来盘面和用时都在', back.pl[0] && back.pl[0].piece === ansD[0].piece && back.pl[0].r === ansD[0].r && back.ms >= savedMs - 5, (putD ? '' : '存之前头一片就没放进去 · ') + JSON.stringify(back));
   await p.click('#pauseBtn');
   await p.click('#pRestart');
   await p.waitForTimeout(100);
@@ -312,7 +318,7 @@ async function solveWith(p, sol) {
   for (const i of [4, 5, 6]) {
     await p.click('#wNext');
     await p.waitForFunction((L) => location.hash === '#/p/1/' + L, ch.levels[i].letter);
-    await p.waitForSelector('.pc');
+    await inLevel(p, ch.levels[i].letter);
     await p.waitForTimeout(100);
     const Lv = ch.levels[i];
     check(`④k ${Lv.letter} 关：拼完`, await solveWith(p, ans(Lv)) && !!(await p.waitForSelector('.ov.win', { timeout: 3000 }).catch(() => null)));
