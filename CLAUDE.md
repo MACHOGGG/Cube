@@ -47,8 +47,8 @@ play-slides.com 就变了，没有预发环境，没有中间确认。所以：
 | 小红书小工具 | `xhs/` | 复用 `src/`，但**必须跑在 Chrome 61 上**，有一整套降级层 |
 | 微信小游戏 | `wxgame/` | 独立骨架，只做方块和小球，暂停中 |
 
-另有一张**不属于 Slides 的**静态页：`public/jigsaw/index.html`（play-slides.com/jigsaw/，主菜单最后那一栏《更多游戏》点进去，
-见下面《更多游戏：拼图》）。
+另有一张**不属于 Slides 的**静态页：`public/jigsaw/index.html`（play-slides.com/jigsaw/，**主菜单上没有入口，只能自己输入网址**，
+见下面《拼图》）。
 
 ## 命令
 
@@ -395,11 +395,16 @@ web / ios / android。`src/engine/pricing.ts` 的 `plans()` **只返回一份价
 - 没有真 Redis 也没有 `ALLOW_MEMORY_STORE=1` 时，接口回「这个功能还没开」，
   而不是半通半不通地撑着。
 
-### 更多游戏：拼图（`public/jigsaw/`，2026-12）
+### 拼图（`public/jigsaw/`，2026-12）
 
 另一个会话做好、照《交接说明：拼图游戏接入 play-slides.com》交来的一款拼图（9 片 / 16 片；站长 2026-12-25 又加了「9 片新」「16 片新」
-两套和两套三角形「三角 4 片」「三角 9 片」）。它是**一张独立的静态页**：vite 把 `public/` 原样拷进 `dist/`，不经过 `src/`、不走 main.ts、不存档、不上榜、不发统计。主菜单
-上那张卡（`src/ui/moreGames.ts`）只做一件事：整页跳到 `/jigsaw/`；回来靠那一页左上角那颗返回键（`href="/"`）。
+两套和两套三角形「三角 4 片」「三角 9 片」）。它是**一张独立的静态页**：vite 把 `public/` 原样拷进 `dist/`，不经过 `src/`、不走 main.ts、不存档、不上榜、不发统计。
+
+- **主菜单上没有入口**（站长 2026-12-27：「删除进入 /jigsaw/ 的窗口，让它变成一个只能通过单独输入才能进入的子网页」）。12-23 到
+  12-27 主菜单第 5 步最后有过一栏《更多游戏》（`src/ui/moreGames.ts`、`src/assets/more-games/jigsaw-menu.svg`、`STAGE_OF.jigsaw`），
+  整推撤掉了，主菜单回到 13 张。`check-jigsaw` ③ 守着：打出来的主程序（`dist/index.html` 和 `dist/assets/*.js`）里不许出现
+  `/jigsaw`，第 5 步手机、电脑上都没有那张卡；④ 量直接输入网址照样进得来、左上角那颗返回键（`href="/"`）回得去。要重新挂入口，
+  先问站长，再改 ③。
 
 - **原来那两套的规则和形状一律不改**（交接说明 3.4）：内嵌的 25 张形状图 `IMG`（S 形边修过，换回原始切片规则就和图对不上）、
   `PAL`（每套颜色数 9 / 16）、`EDGES` 那两张表、`mate()` `fits()` `check()`。`check-jigsaw` 第 ① 节把这几段从页面脚本里逐段拿
@@ -422,12 +427,11 @@ web / ios / android。`src/engine/pricing.ts` 的 `plans()` **只返回一份价
   `mate()`，邻居换成三角格的（`triSides`）；尖的方向和格子不一样放不进（`aims`）。凸凹是方块那一套的一半左右（`TRI_U`
   `TRI_V`）。门：①m–①p（照抄的中文表、连干扰片一起搜：各 3 种 = 唯一解加整盘转两次）、⑥o–⑥q（拼完、叠图数像素）、⑫。
   叠图之前先把直边那道黑线从图里拿掉——它描在边上、圆头伸出拐角，压到隔壁那一片（量过：三角 4 片在 190px 边长时 18 个像素）。
-- 接入时定下来的几样（交接说明里留给这一头填的空，站长没填，理由都在 `moreGames.ts` 文件头和那一页开头的注释）：网址
-  `/jigsaw/` 而不是举例的 `/puzzle/`（puzzle 在这个仓库里是步步为营）；主菜单第 5 步才出现、摆在最后；四种语言跟网站同一把
+- 接入时定下来的几样（交接说明里留给这一头填的空，站长没填，理由在那一页开头的注释）：网址
+  `/jigsaw/` 而不是举例的 `/puzzle/`（puzzle 在这个仓库里是步步为营）；四种语言跟网站同一把
   `slides_lang`；明暗跟网站（`slides_theme_paint`，不跟系统）；不从 Google 拉字体（隐私政策那句「不点接受就不往 Google 发任何
   东西」）；`light-dark()` 拿掉、`color-mix()` / `backdrop-filter` 垫了老写法。那一页只读这两把钥匙，什么都不写。
-- **只有网页端**：小红书用的是自己的 `xhs/src/menu.ts`，不 import `menu.ts` 和 `moreGames.ts`，所以那几句字放在
-  `moreGames.ts` 而不是 `i18n.ts`——放进 `i18n.ts` 就得重出一遍小红书产物，换来一句它永远用不上的字符串。
+- **只有网页端**：小红书那一版跳不到这张页面，这一页的字也全写在页面自己里面（不进 `i18n.ts`，否则得重出一遍小红书产物）。
 - `scripts/dev-server.mjs` 从这一推起认目录（`/jigsaw/` → `jigsaw/index.html`），和 Vercel 一样。
 - **还没做的验收**：交接说明第八节第 7 条要在 iPhone Safari 和 Android Chrome 真机上各试一次（Android 上特别看长按一次选中、
   再长按一次取消；12-25 起还要看手指按住拼图区那一片拖进格子、页面不跟着滚，三角那两套的小三角在手机上点不点得准）。门只在 Chromium 里模拟过（`check-jigsaw`

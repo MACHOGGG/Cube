@@ -127,7 +127,7 @@ export const CHANGELOG: Readonly<Record<number, ReleaseNote>> = {
     fr: 'Le r\u00e9glage Pro est dans votre profil',
   },
   // 2026-12 拼图接入（交接说明《拼图游戏接入 play-slides.com》）：主菜单最后多了一栏《更多游戏》，里面是拼图（另一款游戏，
-  // 整页跳到 /jigsaw/，见 ui/moreGames.ts）。玩家看得见的新东西，所以占一号。
+  // 整页跳到 /jigsaw/，当时在 ui/moreGames.ts；2026-12-27 入口撤了，这一条留作历史）。玩家看得见的新东西，所以占一号。
   16: {
     zhHans: '新增更多游戏：拼图',
     zhHant: '新增更多遊戲：拼圖',

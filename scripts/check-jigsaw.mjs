@@ -1,5 +1,6 @@
 /**
- * 拼图（主菜单《更多游戏》那一栏，public/jigsaw/index.html ＋ src/ui/moreGames.ts）。
+ * 拼图（public/jigsaw/index.html，play-slides.com/jigsaw/）。站长 2026-12-27 撤了主菜单上那一栏《更多游戏》入口：这一页只能
+ * 自己输入网址进来（第 ③ 节守着「主菜单上没有、主程序里不链到它」，第 ④ 节守着「直接输入照样进得来」）。
  *
  *   npm run build
  *   node scripts/dev-server.mjs 8823 dist &
@@ -19,16 +20,16 @@
  *     都用不上）；拼完干扰片留在拼图区；叠图数像素；拼图区点一下转 60°、尖的方向不对放不进、边对不上亮红灯（⑫）。
  *   · **三样新功能**：拼图区点一下转、拖着放（⑥ ⑦）；放不进时对不上的边亮呼吸红灯（⑥ ⑦ ⑪）；撤销 / 恢复，没撤销过恢复
  *     是灰的（⑩）。棋盘上已经放好的那一片点一下退回拼图区（站长 12-25 改回来的，和交来的那一份一样，⑦ ⑩ ⑫）。
- *   · **交接说明第八节的验收清单**：入口看得到、点得进；四种模式都开得了、回得了首页；每局随机转角和配色、两局不一样；
+ *   · **交接说明第八节的验收清单**（入口那一条按 12-27 改成「没有入口」）：几种模式都开得了、回得了首页；每局随机转角和配色、两局不一样；
  *     单片拖、多选整组拖、不合规整组退回；拼完出「拼图完成」和烟花；手机上没有横向滚动；控制台没有报错。第 ③–⑨ 节量。
  *     真机（iPhone Safari、Android Chrome）那一条量不了，见 CLAUDE.md。
  *
- * 另外几样是接入这一头自己定的（理由在 src/ui/moreGames.ts 和页面开头那段注释）：网址 /jigsaw/、第 5 步才出现、跟
- * 网站的语言和明暗、不从 Google 拉字体、老浏览器的颜色垫底。第 ② ③ ④ 节守着。
+ * 另外几样是接入这一头自己定的（理由在页面开头那段注释和 CLAUDE.md《拼图》）：网址 /jigsaw/、跟网站的语言和
+ * 明暗、不从 Google 拉字体、老浏览器的颜色垫底。第 ② ④ 节守着。
  */
 import { chromium } from 'playwright';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { UNLOCK_ALL } from './lib/unlockAll.mjs';
 
 const BASE = (process.argv[2] || 'http://localhost:8823/').replace(/\/?$/, '/');
@@ -304,81 +305,30 @@ const MENU = { slides_lang: 'zhHans', slides_intro_seen: '1' };
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true };
 const DESK = { viewport: { width: 1280, height: 800 } };
 
-// ── ③ 主菜单上的入口（验收 1）─────────────────────────────────────────────────────────
+// ── ③ 主菜单上没有入口（站长 2026-12-27：「删除进入 /jigsaw/ 的窗口，只能单独输入才能进入」）──────────────────
 {
-  // 手机鱼眼轴：最后一站、单独一张、居中；卡底下写「更多游戏」，读屏念「更多游戏：拼图」；点下去整页跳到 /jigsaw/。
-  const ctx = await context(PHONE, { ...MENU, ...UNLOCK_ALL });
-  const p = watch(await ctx.newPage(), '主菜单·手机');
-  await p.goto(BASE, { waitUntil: 'load' });
-  await p.waitForSelector('.mode-axis .home-icon-btn', { timeout: 20000 });
-  const cards = await p.$$eval('.mode-axis [data-card]', (els) => els.map((e) => e.dataset.card));
-  check('③a 手机：轴上最后一张是《更多游戏》（第 5 步 14 张）', cards.length === 14 && cards.at(-1) === 'jigsaw', `${cards.length} · 最后 ${cards.at(-1)}`);
-  const info = await p.$eval('[data-card="jigsaw"]', (b) => ({
-    solo: b.classList.contains('axis-col--solo'),
-    tag: b.querySelector('.home-icon-tag')?.textContent,
-    aria: b.getAttribute('aria-label'),
-    svg: !!b.querySelector('.home-icon-art svg path'),
-  }));
-  check('③b 手机：单独一排、居中（axis-col--solo）', info.solo);
-  check('③c 卡底下写「更多游戏」、读屏念「更多游戏：拼图」、图在', info.tag === '更多游戏' && info.aria === '更多游戏：拼图' && info.svg, JSON.stringify(info));
-  await p.focus('[data-card="jigsaw"]');
-  await p.waitForTimeout(800);
-  const box = await p.$eval('[data-card="jigsaw"] .home-icon-art', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, top: r.top, bottom: r.bottom }; });
-  const dock = await p.$eval('.home-nav-dock', (e) => e.getBoundingClientRect().top);
-  check('③d 手机：轴停到它那一站时整张图在屏幕里、不压底排', box.top >= 0 && box.bottom <= dock, `图 ${Math.round(box.top)}–${Math.round(box.bottom)}，底排 ${Math.round(dock)}`);
-  await Promise.all([p.waitForURL(/\/jigsaw\/$/, { timeout: 10000 }).catch(() => {}), p.touchscreen.tap(box.x, box.y)]);
-  check('③e 手机：点它整页跳到 /jigsaw/', new URL(p.url()).pathname === '/jigsaw/', p.url());
-  await ctx.close();
-}
-{
-  // 电脑：第三排（四副布局）的末尾，和那几张一样大，前面多隔一道缝；整页仍然一屏放得下、不压底排。
-  const ctx = await context({ viewport: { width: 1440, height: 900 } }, { ...MENU, ...UNLOCK_ALL });
-  const p = watch(await ctx.newPage(), '主菜单·电脑');
-  await p.goto(BASE, { waitUntil: 'load' });
-  await p.waitForSelector('[data-card="jigsaw"]', { timeout: 20000 });
-  await p.waitForTimeout(400);
-  const m = await p.evaluate(() => {
-    const row = document.querySelector('[data-card="jigsaw"]').parentElement;
-    const kids = [...row.children].map((e) => ({ card: e.dataset.card, r: e.getBoundingClientRect() }));
-    const dock = document.querySelector('.home-nav-dock').getBoundingClientRect().top;
-    return {
-      cards: kids.map((k) => k.card),
-      widths: kids.map((k) => Math.round(k.r.width)),
-      gaps: kids.slice(1).map((k, i) => Math.round(k.r.left - kids[i].r.right)),
-      bottom: Math.round(kids.at(-1).r.bottom),
-      dock: Math.round(dock),
-      scroll: [document.documentElement.scrollWidth, document.documentElement.clientWidth, document.documentElement.scrollHeight, innerHeight],
-    };
-  });
-  check('③f 电脑：排在四副布局那一排的最后', m.cards.join() === 'squareDiamond,circleHex,circleSeven,triangleBig,jigsaw', m.cards.join());
-  check('③g 电脑：和那四张一样大', new Set(m.widths).size === 1, m.widths.join());
-  check('③h 电脑：它前面那道缝比布局之间的缝宽（看得出是另一栏）', m.gaps.at(-1) > Math.max(...m.gaps.slice(0, -1)) + 8, m.gaps.join());
-  check('③i 电脑：整页一屏放得下、它不压底排、没有横向滚动', m.bottom <= m.dock && m.scroll[0] <= m.scroll[1] && m.scroll[2] <= m.scroll[3], JSON.stringify(m));
-  await Promise.all([p.waitForURL(/\/jigsaw\/$/, { timeout: 10000 }).catch(() => {}), p.click('[data-card="jigsaw"]')]);
-  check('③j 电脑：点它整页跳到 /jigsaw/', new URL(p.url()).pathname === '/jigsaw/', p.url());
-  await ctx.close();
-}
-{
-  // 第 4 步还没有它；第 4 步升到第 5 步那一次，它跟着四副布局一起浮出来，读屏那一句也念到它。
-  const s4 = { ...UNLOCK_ALL, slides_played_stage: '4', slides_played_stage_shown: '4' };
-  delete s4.slides_played_tier4;
-  for (const [tag, opts] of [['手机', PHONE], ['电脑', DESK]]) {
-    const ctx = await context(opts, { ...MENU, ...s4 });
-    const p = watch(await ctx.newPage(), `第4步·${tag}`);
+  // 静态：打出来的主程序（dist/index.html 和 dist/assets 里每一个 js）不提 /jigsaw——没有卡、没有链接、没有跳转。按路径
+  // 「/jigsaw」找，不按单词找：更新说明第 16–18 号的英文写着 Jigsaw，那是历史记录，留着。
+  const dist = new URL('../dist/', import.meta.url);
+  const files = existsSync(new URL('assets/', dist)) ? readdirSync(new URL('assets/', dist)).filter((f) => f.endsWith('.js')).map((f) => 'assets/' + f).concat('index.html') : [];
+  const hits = files.filter((f) => readFileSync(new URL(f, dist), 'utf8').includes('/jigsaw'));
+  check('③a 主程序（dist/index.html 和打出来的每个 js）里没有一处链到 /jigsaw', files.length > 1 && hits.length === 0, files.length ? hits.join(' ') : '没有 dist：先 npm run build');
+  // 浏览器：第 5 步（全部解锁）手机、电脑各看一遍，主菜单上一张《更多游戏》都没有，整页 DOM 里也没有指向它的东西。
+  for (const [tag, opts] of [['手机', PHONE], ['电脑', { viewport: { width: 1440, height: 900 } }]]) {
+    const ctx = await context(opts, { ...MENU, ...UNLOCK_ALL });
+    const p = watch(await ctx.newPage(), `主菜单·${tag}`);
     await p.goto(BASE, { waitUntil: 'load' });
-    await p.waitForSelector('[data-card="puzzle"]', { timeout: 20000 });
-    check(`③k 第 4 步（${tag}）：还没有《更多游戏》`, (await p.$$('[data-card="jigsaw"]')).length === 0);
+    await p.waitForSelector('[data-card="triangleBig"]', { timeout: 20000 });
+    await p.waitForTimeout(300);
+    const m = await p.evaluate(() => ({
+      cards: [...document.querySelectorAll('#homeGrid [data-card], .mode-axis [data-card]')].map((e) => e.dataset.card),
+      more: document.querySelectorAll('.home-icon-btn--more, [data-card="jigsaw"]').length,
+      link: document.documentElement.innerHTML.includes('/jigsaw'),
+    }));
+    const uniq = [...new Set(m.cards)];
+    check(`③b ${tag}：第 5 步 13 张，没有《更多游戏》，页面里没有一处链到 /jigsaw`, uniq.length === 13 && !uniq.includes('jigsaw') && m.more === 0 && !m.link, `${uniq.length} 张 · ${JSON.stringify({ more: m.more, link: m.link })}`);
     await ctx.close();
   }
-  const ctx = await context(PHONE, { ...MENU, ...UNLOCK_ALL, slides_played_stage_shown: '4' });
-  const p = watch(await ctx.newPage(), '第4→5步');
-  await p.goto(BASE, { waitUntil: 'load' });
-  await p.waitForSelector('[data-card="jigsaw"]', { timeout: 20000 });
-  await p.waitForTimeout(300);
-  const arrive = await p.$eval('[data-card="jigsaw"]', (b) => b.classList.contains('home-icon-btn--arrive'));
-  const said = await p.$eval('.home-page [role="status"]', (e) => e.textContent).catch(() => '');
-  check('③l 升到第 5 步那一次：它跟着浮出来，读屏那一句念到「更多游戏」', arrive && said.includes('更多游戏'), said);
-  await ctx.close();
 }
 
 // ── ④ 拼图那一页：语言、明暗、回首页（验收 2）──────────────────────────────────────────
@@ -441,7 +391,8 @@ const JIG = BASE + 'jigsaw/';
   check('④e 手机：六颗两两一排（原来的 9 片 / 16 片、新的两套、三角两套），整页一屏放得下', tiles.map((t) => t.k).join() === '9,16,9n,16n,t4,t9' && [0, 2, 4].every((i) => tiles[i].y === tiles[i + 1].y) && tiles[0].y < tiles[2].y && tiles[2].y < tiles[4].y && tiles[5].b <= 844, JSON.stringify(tiles));
   await Promise.all([p.waitForURL((u) => new URL(u).pathname === '/', { timeout: 10000 }).catch(() => {}), p.tap('.home-back')]);
   await p.waitForSelector('.mode-axis .home-icon-btn', { timeout: 20000 }).catch(() => {});
-  check('④f 点返回键回到 Slides 主菜单', new URL(p.url()).pathname === '/' && (await p.$$('[data-card="jigsaw"]')).length === 1, p.url());
+  // 直接输入网址进来的人回得去 Slides（返回键留着）；回去之后主菜单上照旧没有《更多游戏》。
+  check('④f 点返回键回到 Slides 主菜单（上面没有《更多游戏》）', new URL(p.url()).pathname === '/' && (await p.$$('.mode-axis .home-icon-btn')).length > 0 && (await p.$$('[data-card="jigsaw"]')).length === 0, p.url());
   await ctx.close();
 }
 
