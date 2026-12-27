@@ -5,6 +5,10 @@
  * dist/jigsaw/），不走 main.ts、不走 gameController、没有存档、不上榜、不发统计。主菜单上这张卡做的事只有一件：
  * 整页跳过去。回来靠那一页左上角那颗返回键（href="/"）。
  *
+ * **2026-12-27 起 /jigsaw/ 换成了 JigDrop（暂名）网页模拟**（public/jigsaw/，站长要做成 App 的一款关卡制拼图，见 CLAUDE.md
+ * 《更多游戏：拼图》）；上面说的那张拼图页挪到 /jigsaw-old/ 存着。这颗键没改，仍跳 /jigsaw/——所以现在点进去是 JigDrop
+ * 的首页，那一页照 App 的设计图做，**没有回 Slides 的返回键**（只能靠浏览器的返回）。要不要改指向、要不要加返回键，等站长定。
+ *
  * 几件定下来的事（交接说明里留给接入这一头填的空，站长没填，2026-12 按下面这样定的，理由写在这儿）：
  *
  *   · **网址是 /jigsaw/，不是交接说明举例的 /puzzle/**：这个仓库里 puzzle 早就是《真正解密 · 步步为营》的名字——
@@ -26,7 +30,7 @@ import type { Lang } from '../i18n';
 // aria-label），所以不用再过 customIcons.ts 那一道处理。
 import JIGSAW_SVG from '../assets/more-games/jigsaw-menu.svg?raw';
 
-/** 拼图那一页。public/jigsaw/index.html → dist/jigsaw/index.html；Vercel 上 /jigsaw 和 /jigsaw/ 都是它。 */
+/** 拼图那一页（2026-12-27 起是 JigDrop 模拟，public/jigsaw/ → dist/jigsaw/）；Vercel 上 /jigsaw 和 /jigsaw/ 都是它（不带斜杠那个由页面自己补上）。 */
 export const JIGSAW_URL = '/jigsaw/';
 
 /** 卡底下那行字：这一栏的名字。 */

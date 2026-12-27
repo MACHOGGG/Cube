@@ -47,8 +47,11 @@ play-slides.com 就变了，没有预发环境，没有中间确认。所以：
 | 小红书小工具 | `xhs/` | 复用 `src/`，但**必须跑在 Chrome 61 上**，有一整套降级层 |
 | 微信小游戏 | `wxgame/` | 独立骨架，只做方块和小球，暂停中 |
 
-另有一张**不属于 Slides 的**静态页：`public/jigsaw/index.html`（play-slides.com/jigsaw/，主菜单最后那一栏《更多游戏》点进去，
-见下面《更多游戏：拼图》）。
+另有两样**不属于 Slides 的**静态页（都见下面《更多游戏：拼图》）：
+
+- `public/jigsaw/`（play-slides.com/jigsaw/，主菜单最后那一栏《更多游戏》点进去）——**2026-12-27 起是 JigDrop（暂名）网页模拟**，
+  站长要做成 App 的一款关卡制拼图，几个文件 + 每章一份 JSON；
+- `public/jigsaw-old/index.html`（/jigsaw-old/）——原来 /jigsaw/ 上那张拼图测试页，原样挪过来存着。
 
 ## 命令
 
@@ -395,7 +398,34 @@ web / ios / android。`src/engine/pricing.ts` 的 `plans()` **只返回一份价
 - 没有真 Redis 也没有 `ALLOW_MEMORY_STORE=1` 时，接口回「这个功能还没开」，
   而不是半通半不通地撑着。
 
-### 更多游戏：拼图（`public/jigsaw/`，2026-12）
+### 更多游戏：JigDrop 网页模拟（`public/jigsaw/`，2026-12-27）
+
+站长要做成手机 App 的一款**关卡制边缘契合拼图**（名字暂定 JigDrop，未定）。这一阶段在 /jigsaw/ 上做一份和成品效果一样的模拟：测每一关
+的解谜设计、低成本改界面和流程。第一阶段只有第一章（三角 4 片，1-3 排列，A–G 七关），以后的章节站长一章一章给。**交付说明（怎么加一
+章、开发者模式）在仓库根的《JigDrop上手指南.md》**。
+
+- **文件**：`index.html`（外壳）· `style.css` · `js/engine.js`（几何、契合判定、求解、提示；**纯计算、不碰 DOM**，门在 node 里直接
+  import 它）· `js/main.js`（四屏和流程）· `js/dev.js`（`?dev=1` 才载入）· `js/store.js`（本机存档，钥匙 `jigdrop.v1`、操作记录
+  `jigdrop.devlog`）· `js/i18n.js`（四种语言）· `chapters/index.json`（章节清单、付费墙占位）· `chapters/chapterN.json`（每章数据，
+  站长交来的原样拷进来，**一个字不改**）· `fonts/`（Comic Neue Bold，OFL；Chalkboard SE 是苹果系统字体不能随附，别的系统退到它）。
+  不经过 `src/`、不走 vite 打包（`public/` 原样拷）、不碰 Slides 的任何钥匙（只在头一回猜语言时读一下 `slides_lang`）。
+- **数据驱动**：板面 = 格子多边形 + 边的邻接；片 = 顺时针的边；`rotation = r` 是「格子第 i 条边放片的第 (i+r) mod n 条边」。契合规则
+  只在 `engine.mates()` 一处，规则种类看数据给的画法（`tab_profile` → 凸凹配对；`outward_lobe` → 自配；都没有 → 直边，不和任何边契合）。
+  **过关按规则判，不和答案逐格比**——答案整体转 120° 也算。提示：先找和盘面最一致的解，有放错的片先指出来，否则按 `hint_order`（跟着整体
+  旋转换过去）指下一片。
+- **尺寸照设计图**（站长的 UI 1.0，iPhone 17 Pro 402 × 874）：一律写设计图像素 × `--u`（屏幕宽 / 402，电脑上封顶 1）；数字和字母用
+  SVG 文字画，基线照设计图的 tspan。颜色用设计稿里的 Display P3 原值、十六进制垫底（`style.css` 开头）。游戏页屏幕矮时按段等比例压。
+- **站长 12-27 定了的**：点一下顺时针转 360°÷边数（三角 120°，手牌区里永远一个角朝上）；第一次玩跳「点击旋转拼图」，一辈子一次
+  （`settings.tipRotate`）。暂停菜单那颗圆键设计图上写的是「返回」。
+- **先按理解做、等站长定的**（代码里都标「（待定）」）：提示键放左上角；章节页、信息页左上角加了返回键；关卡条三态（白底 + 最佳用时 /
+  浅灰能玩 / 深灰没解锁）；点暂停浮层空白处继续；过关画面（设计图没有）；色盲模式（Okabe–Ito 配色 + 片上字母 + 红光加虚线）；更多配色
+  两套；简介文案；没内容的章节点了说「制作中」；付费墙只有占位（清单里 `paywall`，现在 null）。
+- **主菜单那颗键没改**，仍跳 /jigsaw/，所以现在点进去是 JigDrop 首页，那一页**没有回 Slides 的返回键**——要不要改，等站长定。
+- 门：`scripts/check-jigdrop.mjs`（CI browser 的 h 片）。真机（iPhone Safari、Android Chrome）还没试。
+
+### 更多游戏：原来那张拼图（`public/jigsaw-old/`，2026-12；12-27 起从 /jigsaw/ 挪过来存着）
+
+**下面这一节说的是原来那张页**，路径一律换成 `/jigsaw-old/`（门 `check-jigsaw` 已经跟着改了；主菜单入口那几节照旧量「点了跳 /jigsaw/」）。
 
 另一个会话做好、照《交接说明：拼图游戏接入 play-slides.com》交来的一款拼图（9 片 / 16 片；站长 2026-12-25 又加了「9 片新」「16 片新」
 两套和两套三角形「三角 4 片」「三角 9 片」）。它是**一张独立的静态页**：vite 把 `public/` 原样拷进 `dist/`，不经过 `src/`、不走 main.ts、不存档、不上榜、不发统计。主菜单
