@@ -21,7 +21,7 @@
  *  10  小屋学规则不跳步（推19 之前先用「直接写 slides_tutorial_seen_circle、slides_tutorial_seen 再刷新」代替那条流程）：仍是第 1 步。
  *  11  减弱动态：--arrive 那张图没有 animation、有静止的 filter。
  *  12  手机第 4 步刚解锁：轴的焦点仍在上次那一项（不自动滚到新卡那一排，站长答复 ⑤）。
- *  13  存不进（setItem 抛错）→ FULL（14）张全摆。
+ *  13  存不进（setItem 抛错）→ 13 张全摆。
  *  14  屋主替整屋挑玩法：第 3 步的屋主看得到老虎机、无限反转、布局。
  *  15  老虎机介绍页（个人主页进）：第 3 步没有《开始》，第 4 步起有。
  *  16  一路零脚本报错。
@@ -38,8 +38,6 @@ import { ensurePreview } from '../xhs/ensurePreview.mjs';
 const BASE = (process.argv[2] || 'http://localhost:8943/').replace(/\/*$/, '/');
 const ONLY = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',').map(Number);
 const want = (n) => !ONLY || ONLY.includes(n);
-/** 第 5 步一共几张：十三张玩法卡（每日挑战 ＋ 十二个玩法）＋ 最后那一栏《更多游戏》（拼图，2026-12，ui/moreGames.ts）。 */
-const FULL = 14;
 
 let fail = 0;
 const check = (n, ok, extra = '') => {
@@ -234,7 +232,7 @@ if (want(2) || want(3) || want(4) || want(5)) {
       genius: document.querySelectorAll('.center-pick-genius').length,
       label: document.querySelector('#homeGrid [data-card="squareDiamond"]')?.getAttribute('aria-label'),
     }));
-    check(`5 打完一局无限反转 → 第 5 步 ${FULL} 张`, (await stageOf(p)) === '5' && s5.cards === FULL, `${await stageOf(p)} · ${s5.cards}`);
+    check('5 打完一局无限反转 → 第 5 步 13 张', (await stageOf(p)) === '5' && s5.cards === 13, `${await stageOf(p)} · ${s5.cards}`);
     check('5 没登录：四副布局挂锁、没有天才招牌', s5.locked.join() === 'squareDiamond,circleHex,circleSeven,triangleBig' && s5.genius === 0, JSON.stringify(s5));
     check('5 读屏名后半是「登录后可用」', /· 登录后可用$/.test(s5.label ?? ''), s5.label);
     await tap(p, 'squareDiamond');
@@ -408,7 +406,7 @@ if (want(7)) {
   await p.reload({ waitUntil: 'load' });
   await p.waitForSelector('.home-page', { timeout: 30000 });
   await p.waitForTimeout(300);
-  check(`7 第 5 步清掉 tier4 → 仍是 5（${FULL} 张）`, (await stageOf(p)) === '5' && (await cardsOf(p)).length === FULL, `${await stageOf(p)} · ${(await cardsOf(p)).length}`);
+  check('7 第 5 步清掉 tier4 → 仍是 5（13 张）', (await stageOf(p)) === '5' && (await cardsOf(p)).length === 13, `${await stageOf(p)} · ${(await cardsOf(p)).length}`);
   await ctx.close();
 }
 
@@ -514,7 +512,7 @@ if (want(12)) {
 // ── 13. 存不进 → 全部摆出来 ───────────────────────────────────────────────────────────
 if (want(13)) {
   const { ctx, p } = await device([390, 844], {}, { noStore: true });
-  check(`13 localStorage 写不进：${FULL} 张全摆`, (await cardsOf(p)).length === FULL, String((await cardsOf(p)).length));
+  check('13 localStorage 写不进：13 张全摆', (await cardsOf(p)).length === 13, String((await cardsOf(p)).length));
   await ctx.close();
 }
 

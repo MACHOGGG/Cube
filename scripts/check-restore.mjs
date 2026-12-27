@@ -237,8 +237,7 @@ check('数字变了，这一次滚了一遍（2599，四个滚筒）',
     cards: document.querySelectorAll('#homeGrid [data-card]').length,
   }));
   check('云端接回一局上线以前、旧规则的老虎机局：本机不多一局（旧规则照旧不落回来）', m.runs === 0, JSON.stringify(m));
-  // 14 张：每日挑战 ＋ 十二个玩法 ＋ 最后那一栏《更多游戏》（拼图，2026-12，ui/moreGames.ts）。
-  check('……但主菜单升到第 5 步（老玩家按有过的最高一步）、当场重画成 14 张', risen && m.stage === '5' && m.cards === 14, JSON.stringify(m));
+  check('……但主菜单升到第 5 步（老玩家按有过的最高一步）、当场重画成 13 张', risen && m.stage === '5' && m.cards === 13, JSON.stringify(m));
   await c2.close();
 }
 

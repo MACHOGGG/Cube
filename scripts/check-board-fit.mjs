@@ -177,9 +177,6 @@ const NOT_A_BOARD = [
   // 有钟，见 ShapeGameOpts.timeLimitSec），几何形状和上面已经量过的那两副逐格相
   // 同，量它等于把同一件事量第二遍。所以是该跳过它，不是该教会这道门点那一页。
   '计时挑战',
-  // 《更多游戏》（拼图，2026-12，src/ui/moreGames.ts）：点了整页跳到 /jigsaw/，那是另一款游戏的静态页，没有 Slides
-  // 的棋盘。它的排版、尺寸由 check-jigsaw 量（第 ⑤⑧ 节：一行几片、五个尺寸没有横向滚动）。
-  '更多游戏：拼图',
 ];
 
 const ALL_VIEWPORTS = [
