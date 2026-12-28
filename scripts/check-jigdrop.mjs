@@ -45,7 +45,8 @@ const readJSON = (f) => JSON.parse(readFileSync(new URL('../public/jigsaw/chapte
 const MAN = readJSON('index.json');
 const ch = E.buildChapter(readJSON('chapter1.json'));
 const ch2 = E.buildChapter(readJSON('chapter2.json'));
-check('①a 清单里第 1、2 章指向 chapter1.json、chapter2.json，其余还没有内容', MAN.chapters[0].file === 'chapter1.json' && MAN.chapters[1].file === 'chapter2.json' && MAN.chapters.slice(2).every((c) => !c.file));
+const ch3 = E.buildChapter(readJSON('chapter3.json'));
+check('①a 清单里第 1–3 章指向 chapter1–3.json，其余还没有内容', [1, 2, 3].every((n) => MAN.chapters[n - 1].file === `chapter${n}.json`) && MAN.chapters.slice(3).every((c) => !c.file));
 check('①b 第一章 7 关、板面 4 格（1-3 排列）、形状不再缩放', ch.levels.length === 7 && ch.board.slots.length === 4 && ch.board.seams.length === 3 && ch.scale === 1);
 check('①b2 第二章 7 关、每关自己一张板：5 5 7 7 7 9 9 格；起点边前五关一条、后两关两条（都在第 1 格）',
   ch2.levels.length === 7 && ch2.levels.map((L) => L.board.slots.length).join() === '5,5,7,7,7,9,9' &&
@@ -61,11 +62,11 @@ function shapeChecks(C, L, tag, free) {
   const decoys = L.pieces.filter((p) => p.is_decoy).map((p) => p.id);
   check(`①f ${tag}：干扰片（${decoys.join() || '无'}）哪一种解都用不上`, free.every((s) => s.every((c) => !decoys.includes(c.piece))));
   check(`①g ${tag}：标准答案的 ${L.board.seams.length} 条接缝都契合`, L.board.seams.length === (L.seams || []).length && E.seamStatus(C, L, ans).every((s) => s.ok) && E.isComplete(C, L, ans));
-  // 画出来的轮廓 vs 数据自带的 outline_up_orientation（尖朝上、边长 1；面积和朝向无关，所以拿这一章的标准形直接比）。
+  // 画出来的轮廓 vs 数据自带的整片轮廓（三角那两章叫 outline_up_orientation、方块那一章叫 outline；面积和朝向无关，所以拿这一章的标准形直接比）。
   let dev = 0;
   for (const p of L.pieces) {
-    const mine = E.pieceOutline(C.shapes, L.canon[3], p.edges, 0, C.scale);
-    dev = Math.max(dev, Math.abs(Math.abs(area(mine)) - Math.abs(area(p.outline_up_orientation))));
+    const mine = E.pieceOutline(C.shapes, L.canon[p.edges.length], p.edges, 0, C.scale);
+    dev = Math.max(dev, Math.abs(Math.abs(area(mine)) - Math.abs(area(p.outline_up_orientation || p.outline))));
   }
   check(`①h ${tag}：按形状数据画的轮廓和数据自带的整片轮廓面积一致`, dev < 2e-3, `最大差 ${dev.toExponential(1)}`);
   // 拼好之后撒点：每个点最多落在一片里（不叠）；接缝两边 0.2 之内的每个点都至少在一片里（不留缝）。
@@ -114,6 +115,35 @@ for (const L of ch2.levels) {
   const n = [4, 6].map((i) => loose(ch2.levels[i]));
   check('①k 第二章 E、G 关：不管起点边就不止一种解（所以这一条规则不能省）', n.every((x) => x > 1), n.join(' / '));
 }
+// 第三章（方块 2×2）：制作说明第 3、4 节——没有固定片的 B、C、D 关正好 4 种解 = 答案 + 整体转 90° / 180° / 270°；有固定片的
+// A、E、F、G 关只有 1 种解；E、F、G 的固定片是谜题的一部分：拿掉它分别有 8、8、12 种放法（说明原话）。
+check('①m 方块点一下转 90°；三角 60°', E.rotStep(4) === 90 && E.rotStep(3) === 60);
+{
+  const rots3 = E.boardRotations(ch3.board);
+  check('①n 第三章 2×2 板面能整体转 90° / 180° / 270°', rots3.map((r) => r.angle).sort((a, b) => a - b).join() === '90,180,270', rots3.map((r) => r.angle).join());
+  const freeN = [];
+  for (const L of ch3.levels) {
+    const tag = `3-${L.letter}（${L.title}）`;
+    const sols = E.solve(ch3, L), ans = E.answerPlace(ch3, L);
+    const free = E.solve(ch3, L, { fixed: [] });
+    freeN.push(free.length);
+    if (L.prefilled.length) check(`①o ${tag}：带上固定片只有 1 种解，就是标准答案`, sols.length === 1 && same(sols[0], ans), `${sols.length} 种`);
+    else {
+      const turned = rots3.map(({ perm }) => (x) => [0, 1, 2, 3].some((d) => ans.every((c, i) => x[perm[i]].piece === c.piece && x[perm[i]].r === (c.r + d) % 4)));
+      check(`①o ${tag}：没有固定片，正好 4 种解 = 答案 + 整体转 90° / 180° / 270°`, sols.length === 4 && sols.some((x) => same(x, ans)) && turned.every((f) => sols.some(f)), `${sols.length} 种`);
+    }
+    shapeChecks(ch3, L, tag, sols);
+  }
+  check('①p 第三章 E、F、G 拿掉固定片：8、8、12 种放法（固定片是谜题的一部分）', freeN.slice(4).join() === '8,8,12', freeN.join());
+}
+// 圆弧（三章制作说明）：片的外接圆的一段，圆心在片的中心——一片的边全是圆弧凸，合起来正好一个正圆（三角 1/3、方块 1/4）。
+for (const [C, n, tag] of [[ch, 3, '三角'], [ch3, 4, '方块']]) {
+  const arc = Object.keys(C.shapes).find((k) => C.shapes[k].name === '圆弧');
+  const poly = E.pieceOutline(C.shapes, C.levels[0].canon[n], Array(n).fill({ shape: Number(arc), sign: '凸' }), 0, C.scale);
+  const c = poly.reduce((a, q) => [a[0] + q[0] / poly.length, a[1] + q[1] / poly.length], [0, 0]);
+  const ds = poly.map((q) => Math.hypot(q[0] - c[0], q[1] - c[1])), R = 0.5 / Math.sin(Math.PI / n);
+  check(`①q ${tag}：${n} 条边全是圆弧凸，画出来正好是外接圆（半径 ${R.toFixed(4)}）`, ds.every((d) => Math.abs(d - R) < 1e-3), `${Math.min(...ds).toFixed(4)}–${Math.max(...ds).toFixed(4)}`);
+}
 
 // ── ② 页面文件 ──────────────────────────────────────────────────────────────────
 {
@@ -151,9 +181,11 @@ const near = (a, b, tol = 1) => a.length === b.length && a.every((v, i) => Math.
 
 /** 这一局的状态（main.js 挂在 window.__jd.game 上，只读）。 */
 const G = (p, fn, arg) => p.evaluate(([f, a]) => { const g = window.__jd.game; return g ? new Function('g', 'a', 'E', `return (${f})(g, a, E)`)(g, a, window.__jd.E) : null; }, [fn.toString(), arg]);
-const centerOf = (p, id) => G(p, (g, id) => g.target(id).c, id);
+// 游戏里的坐标从 #game 的左上角量起（main.js gpt()）；屏幕比设计图宽时 #game 摆在中间，鼠标要按窗口坐标点，所以加上它的左、上。
+// 原先没加：手机尺寸下差十来个像素还点得中，电脑尺寸下（1280 宽，差四百多）点到空白处——第三章的 ⑦e 才拖到电脑尺寸上，露出来。
+const centerOf = (p, id) => G(p, (g, id) => { const r = g.el.getBoundingClientRect(), c = g.target(id).c; return [c[0] + r.left, c[1] + r.top]; }, id);
 const placeArr = (p) => G(p, (g) => g.place());
-const slotC = (p, i) => G(p, (g, i) => g.slotPx[i].c, i);
+const slotC = (p, i) => G(p, (g, i) => { const r = g.el.getBoundingClientRect(), c = g.slotPx[i].c; return [c[0] + r.left, c[1] + r.top]; }, i);
 async function waitStill(p) { await p.waitForTimeout(80); }
 async function tapPiece(p, id) {
   const c = await centerOf(p, id);
@@ -213,9 +245,9 @@ async function solveWith(p, sol) {
   check('③c 右上角 i 键：54 × 54，在 (318, 13)', near(await rect(p, '#infoBtn'), [318, 13, 54, 54]));
   const num = await p.$eval('.chap text', (e) => [e.getAttribute('x'), e.getAttribute('y'), e.getAttribute('font-size'), getComputedStyle(e).fontFamily]);
   check('③d 章节号：95 号 Chalkboard SE，基线照设计图（x 24 / y 92）', num[0] === '24' && num[1] === '92' && num[2] === '95' && /Chalkboard SE/.test(num[3]), num.join(' | '));
-  await p.click('.chap[data-n="3"]');
+  await p.click('.chap[data-n="4"]');
   await p.waitForTimeout(200);
-  check('③e 第 3 章还没有内容：点了不进去，提示「制作中」', (await p.evaluate(() => location.hash)) === '' && (await p.$eval('.toast', (e) => e.textContent)) === '制作中');
+  check('③e 第 4 章还没有内容：点了不进去，提示「制作中」', (await p.evaluate(() => location.hash)) === '' && (await p.$eval('.toast', (e) => e.textContent)) === '制作中');
   await p.click('#infoBtn');
   await p.waitForSelector('.info');
   const rows = await p.$$eval('.panel', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
@@ -454,6 +486,27 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
     return { side: Math.round(g.k), top: Math.min(...ys), bottom: Math.max(...ys), right: Math.max(...xs), left: Math.min(...xs), handL: hr.left, handB: hr.bottom, ctl: document.getElementById('undoBtn').getBoundingClientRect().top, ih: innerHeight, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
   });
   check(`⑦c ${w}×${h}：第二章 9 格那一列整列在屏幕里、在手牌区左边、在两颗键上面，片的边长 ≥ 80`, m2.sw <= m2.cw && m2.top > 60 && m2.bottom < m2.ctl && m2.left >= 0 && m2.right < m2.handL && m2.handB <= m2.ih + 0.5 && m2.side >= 80, JSON.stringify(m2));
+  // 第三章：方块的凸起深（长方形 0.42 条边长），而且从左右两条竖边直着伸出去——拼好之后连凸起一起在屏幕里、不压暂停键和两颗键；
+  // 3-F 拼好之后左右两边都伸出 0.42 条边长（七关里最宽），照设计图的大小摆会伸出屏幕；它也是六片（最挤）。
+  await p.goto(JD + '?dev=1#/p/3/F', { waitUntil: 'load' });
+  await inLevel(p, 'F', 3);
+  const hand3 = await p.evaluate(() => {
+    const g = window.__jd.game;
+    const rs = g.handIds.filter((id) => g.pos[id].slot === null).map((id) => g.pels[id].body.getBoundingClientRect());
+    let hit = 0;
+    for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) { const a = rs[i], b = rs[j]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hit++; }
+    const hr = document.getElementById('hand').getBoundingClientRect();
+    return { n: rs.length, hit, out: rs.filter((r) => r.left < hr.left - 1 || r.right > hr.right + 1 || r.top < hr.top - 1 || r.bottom > hr.bottom + 1).length };
+  });
+  check(`⑦d ${w}×${h}：3-F 手牌区五片（除去固定片）互不相叠、都在手牌区里`, hand3.n === 5 && hand3.hit === 0 && hand3.out === 0, JSON.stringify(hand3));
+  await solveWith(p, E.answerPlace(ch3, ch3.levels[5]));
+  await p.waitForSelector('.ov.win', { timeout: 3000 }).catch(() => null);
+  await p.waitForTimeout(600); // 最后一片落进格子的那一下动画走完再量
+  const m3 = await p.evaluate(() => {
+    const g = window.__jd.game, rs = g.ch.levels[5].answer.map((a) => g.pels[a.piece].body.getBoundingClientRect());
+    return { left: Math.min(...rs.map((r) => r.left)), right: Math.max(...rs.map((r) => r.right)), top: Math.min(...rs.map((r) => r.top)), bottom: Math.max(...rs.map((r) => r.bottom)), vw: innerWidth, pause: document.getElementById('pauseBtn').getBoundingClientRect().bottom, ctl: document.getElementById('undoBtn').getBoundingClientRect().top, side: Math.round(g.k), off: g.ch.levels[5].answer.filter((a) => g.pos[a.piece].slot == null).map((a) => a.piece + '@' + JSON.stringify(g.pos[a.piece])) };
+  });
+  check(`⑦e ${w}×${h}：3-F 拼好之后连凸起一起在屏幕里、在暂停键下面、在两颗键上面`, m3.left >= 0 && m3.right <= m3.vw && m3.top > m3.pause && m3.bottom < m3.ctl && m3.side >= 100, JSON.stringify(m3));
   await ctx.close();
 }
 
@@ -467,7 +520,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   check('⑧a ?dev=1：左下角有 DEV 键', true);
   await p.click('#devBtn');
   await p.waitForSelector('.dev-panel #dSolve');
-  check('⑧b 开发者面板：跳关（第 1、2 章各 A–G）、看推理', (await p.$$eval('.dev-panel [data-go]', (e) => e.length)) === 14 && (await p.$$eval('.dev-reason li', (e) => e.length)) === ch.levels[0].intended_reasoning.length);
+  check('⑧b 开发者面板：跳关（第 1–3 章各 A–G）、看推理', (await p.$$eval('.dev-panel [data-go]', (e) => e.length)) === 21 && (await p.$$eval('.dev-reason li', (e) => e.length)) === ch.levels[0].intended_reasoning.length);
   await p.click('#dSolve');
   check('⑧c 一键摆好：过关', !!(await p.waitForSelector('.ov.win', { timeout: 3000 }).catch(() => null)));
   const log = await p.evaluate(() => JSON.parse(localStorage.getItem('jigdrop.devlog') || '[]'));
@@ -596,6 +649,43 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
     deals.push((await p.$$eval('.pc .body', (els) => els.map((e) => e.style.fill))).join());
   }
   check('⑪p 颜色每次打开一关随机重新发', new Set(deals).size > 1, `${new Set(deals).size} 种`);
+  await ctx.close();
+}
+
+// ⑫ 第三章：方块 2×2，点一下转 90°、固定片、整体转了的答案也算、七关玩通
+{
+  const ctx = await ctxOf(PHONE, { slides_lang: 'zhHans', 'jigdrop.v1': JSON.stringify({ settings: { tipRotate: true }, done: {}, saves: {} }) });
+  const p = watch(await ctx.newPage(), '第三章');
+  await p.goto(JD + '#/c/3', { waitUntil: 'load' });
+  await p.waitForSelector('.lvl');
+  const st3 = await p.$$eval('.lvl', (els) => els.map((e) => e.dataset.state));
+  check('⑫a 第 3 章：七条关卡，A 能玩、其余没解锁', st3.length === 7 && st3[0] === 'open' && st3.slice(1).every((x) => x === 'locked'), st3.join());
+  await p.click('.lvl[data-i="0"]');
+  await inLevel(p, 'A', 3);
+  const A3 = ch3.levels[0], fx = A3.prefilled[0];
+  const a0 = await p.evaluate(() => { const g = window.__jd.game; return { col: g.col, slots: g.slotPx.length, sides: g.slotPx[0].vs.length }; });
+  check('⑫b 3-A：2×2 四个方格、上下排（不是第二章那种左右排）', !a0.col && a0.slots === 4 && a0.sides === 4, JSON.stringify(a0));
+  check('⑫c 3-A：直边片固定在左下（第 3 格）、片里画一圈虚线', (await placeArr(p))[2]?.piece === fx.piece && (await p.$$(`.pc.fixed[data-id="${fx.piece}"] .inner`)).length === 1);
+  const free = A3.pieces.find((q) => q.id !== fx.piece).id;
+  const before = await G(p, (g, id) => g.pos[id].A, free);
+  await tapPiece(p, free);
+  const turned = await G(p, (g, id) => g.pos[id].A, free);
+  check('⑫d 点一下顺时针转 90°', Math.abs(E.normAngle(turned - before - 90)) < 1 || Math.abs(E.normAngle(before - turned - 90)) < 1, `${before} → ${turned}`);
+  check('⑫e 3-A：拼完', await solveWith(p, E.answerPlace(ch3, A3)) && !!(await p.waitForSelector('.ov.win', { timeout: 3000 }).catch(() => null)));
+  for (const i of [1, 2, 3, 4, 5, 6]) {
+    await p.click('#wNext');
+    const Lv = ch3.levels[i];
+    await p.waitForFunction((L) => location.hash === '#/p/3/' + L, Lv.letter);
+    await inLevel(p, Lv.letter, 3);
+    // B 关拿整体转过的那一种解来拼：没有固定片的关，答案转一下也算（制作说明 accepts_rotated_answer）
+    const ans = E.answerPlace(ch3, Lv);
+    const sol = i === 1 ? E.solve(ch3, Lv).find((x) => !same(x, ans)) : ans;
+    check(`⑫f 3-${Lv.letter}${i === 1 ? '（拿整体转过的那一种解）' : ''}：拼完`, await solveWith(p, sol) && !!(await p.waitForSelector('.ov.win', { timeout: 3000 }).catch(() => null)));
+    if (Lv.pieces.some((x) => x.is_decoy)) {
+      const left = await G(p, (g) => g.lv.pieces.filter((x) => x.is_decoy).map((x) => g.pos[x.id].slot));
+      check(`⑫g 3-${Lv.letter}：干扰片拼完都留在手牌区`, left.length >= 1 && left.every((x) => x === null), JSON.stringify(left));
+    }
+  }
   await ctx.close();
 }
 

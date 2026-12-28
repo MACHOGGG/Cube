@@ -492,6 +492,17 @@ class Game {
       k = Math.min((A.w + 10 * U) / bb.w, (A.h - 22 * U) / bb.h);
       this.ox = A.x + (A.w - bb.w * k) / 2 - bb.x * k;
       this.oy = A.y + (A.h - bb.h * k) * 0.82 - bb.y * k;
+      // 片的凸起最远伸到哪（engine.reachBox）也得在屏幕里：左右不出屏幕，上面不压右上角那颗暂停键（离顶 13 + 54），下面不压两颗键。
+      // 三角那一章照上面就放得下（尖那头越往上越窄），方块那一章（凸起深、从左右竖边直着伸出去）放不下——那就缩小、整块居中。
+      const ex = E.reachBox(this.B, this.ch.shapes, this.ch.scale);
+      // 左右各让 4：设计图那张三角板离屏幕边只有 12.5，最极端的凸起贴着底角能多伸出两三个像素——那是设计图本身的尺寸，不为它缩。
+      const top = top0 + 75 * U, bot = parseFloat(this.ctl.style.top) - 8 * U, W = 402 * U;
+      const kFit = Math.min((W + 8 * U) / (ex.x1 - ex.x0), (bot - top) / (ex.y1 - ex.y0));
+      if (kFit < k - 0.01) {
+        k = Math.min(kFit, (W - 8 * U) / (ex.x1 - ex.x0)); // 真要缩的时候左右各留 4，凸起不贴着屏幕边
+        this.ox = (W - (ex.x1 - ex.x0) * k) / 2 - ex.x0 * k;
+        this.oy = top + (bot - top - (ex.y1 - ex.y0) * k) / 2 - ex.y0 * k;
+      }
     } else {
       // 左边板面：宽度最多占一半略多（片的凸起两边各能探出 0.3 条边长，算在里面）；右边剩下的给手牌区，中间空 12。
       const Hm = seg.main * U, W = 367 * U, gap = 12 * U, pad = 0.62;
@@ -513,11 +524,15 @@ class Game {
     this.drawBoard();
 
     // 手牌区：几行几列能让片最大就排几行几列；每片的家固定（按数据里的顺序），拿走了也给它留着位置。
+    // 一格要装下一片转到哪个角度都不碰邻居、不出手牌区：三角那几章按 1.22 倍边长就够；方块的凸起深，按片离中心最远那一点
+    // （e.R 是它再加 0.04 的留边）画的圆算。
     const M = this.handIds.length, HA = this.handArea;
+    const tri = this.lv.pieces[0].edges.length === 3;
+    const span = tri ? 1.22 : Math.max(1.22, ...this.handIds.map((id) => 2 * (this.pels[id].R - 0.04)));
     let best = { s: 0 };
     for (let rows = 1; rows <= Math.max(1, M); rows++) {
       const cols = Math.ceil(M / rows);
-      const s = Math.min(HA.w / cols, HA.h / rows) / 1.22;
+      const s = Math.min(HA.w / cols, HA.h / rows) / span;
       if (s > best.s) best = { s, rows, cols };
     }
     this.hs = Math.min(best.s, k * 0.7);
@@ -527,8 +542,8 @@ class Game {
       const inRow = Math.min(best.cols, M - r * best.cols);
       const cw = HA.w / best.cols, rh = HA.h / best.rows;
       const x0 = HA.x + (HA.w - inRow * cw) / 2;
-      // 三角形的重心在 2/3 高处，挪一点让整片看上去在格子正中（尖朝左右的那一章不用挪）。
-      this.home[id] = [x0 + (c + 0.5) * cw, HA.y + (r + 0.5) * rh + (col ? 0 : this.hs * 0.06)];
+      // 三角形的重心在 2/3 高处，挪一点让整片看上去在格子正中（尖朝左右的那一章不用挪；方块上下对称，也不挪——挪了下面那一排会伸出手牌区）。
+      this.home[id] = [x0 + (c + 0.5) * cw, HA.y + (r + 0.5) * rh + (col || !tri ? 0 : this.hs * 0.06)];
     });
     for (const p of this.lv.pieces) {
       const e = this.pels[p.id];

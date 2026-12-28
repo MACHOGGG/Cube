@@ -199,6 +199,18 @@ export function outerOutline(slots) {
   });
 }
 
+/**
+ * 板面连同「片的凸起最远能伸到哪」的外框（板面坐标）：每条外边上，把这一章每一种形状凸出去的那些点都摆一遍，取外框。
+ * 方块那一章的凸起深到 0.42 条边长，而且正好从板子左右两条竖边伸出去——照三角那一章的大小摆，会伸出屏幕、压到两颗键（main.js layout()）。
+ */
+export function reachBox(board, shapes, scale) {
+  const pts = board.slots.flatMap((s) => s.vs);
+  const bumps = Object.values(shapes).flatMap((sh) => sh.curve.filter(([, v]) => v > 0).map(([u, v]) => [0.5 + (u - 0.5) * scale, v * scale]));
+  for (const s of board.slots) s.nb.forEach((x, e) => { if (!x) pts.push(...edgePoints(s.vs[e], s.vs[(e + 1) % s.n], bumps)); });
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+}
+
 /* ── 片的标准摆法、角度 ─────────────────────────────────────────────────── */
 
 /**
