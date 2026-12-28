@@ -348,6 +348,28 @@ export function startCovered(ch, level, place) {
   if (!B.start) return true;
   return B.start.some(({ slot, edge }) => place[slot] && isFlat(ch.shapes, edgeOf(ch, level, place[slot], slot, edge)));
 }
+/**
+ * 起始片只有一种摆法时，是哪一片、哪一格、旋转值几：板上标了起点边，而按「直边压在起点边上、别的外边上没有直边」能放进起点格的
+ * （片 × 旋转值）恰好一种。第二章第 1–5 关是这样；第 6、7 关两条起点边（直边朝哪边要玩家自己推），第一、三章没有起点边，都回 null。
+ * 站长 12-27：这种时候起始片一开局就转到能直接放进去的角度（main.js initialPos）。
+ */
+export function startPlacement(ch, level) {
+  const B = level.board;
+  if (!B.start) return null;
+  const fixed = new Set((level.prefilled || []).map((f) => f.piece));
+  const found = [];
+  for (const slot of new Set(B.start.map((s) => s.slot))) {
+    for (const p of level.pieces) {
+      if (fixed.has(p.id)) continue;
+      for (let r = 0; r < B.slots[slot].n; r++) {
+        const place = B.slots.map(() => null);
+        place[slot] = { piece: p.id, r };
+        if (!flatMisplaced(ch, level, place, slot).length && startCovered(ch, level, place)) found.push({ piece: p.id, slot, r });
+      }
+    }
+  }
+  return found.length === 1 ? found[0] : null;
+}
 export function isComplete(ch, level, place) {
   if (place.some((c) => !c)) return false;
   if (place.some((_, i) => flatMisplaced(ch, level, place, i).length)) return false;

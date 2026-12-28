@@ -357,6 +357,9 @@ class Game {
   initialPos() {
     const pos = {};
     for (const p of this.lv.pieces) pos[p.id] = { slot: null, A: 0 };
+    // 起始片只有一种摆法（第二章第 1–5 关）：它在手牌区里一开局就转到能直接放进起点格的角度（站长 12-27）。别的片照旧从 0° 开始。
+    const sp = E.startPlacement(this.ch, this.lv);
+    if (sp) pos[sp.piece].A = E.slotAngle(this.B, this.canon, sp.slot, sp.r);
     for (const f of this.lv.prefilled || []) {
       const i = this.B.index[f.slot];
       pos[f.piece] = { slot: i, A: E.slotAngle(this.B, this.canon, i, f.rotation) };

@@ -588,6 +588,10 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   check('⑪d 颜色：每片一种颜色、互不相同', new Set(fills).size === fills.length && fills.every(Boolean), fills.join(' '));
   const A2 = ch2.levels[0], ansA2 = E.answerPlace(ch2, A2);
   const flatId = ansA2[0].piece;
+  // 站长 12-27：起始片只有一种摆法时，一开局就转到能直接放进去的角度
+  const spA = E.startPlacement(ch2, A2);
+  const angA = await G(p, (g, id) => g.pos[id].A, flatId);
+  check('⑪q 2-A：起始片只有一种摆法，开局就转到能直接放进第 1 格的角度', spA && spA.piece === flatId && spA.r === ansA2[0].r && Math.abs(E.normAngle(angA - E.slotAngle(A2.board, A2.canon, 0, spA.r))) < 1, `${JSON.stringify(spA)} ${angA}`);
   // 不是直边片的那几片：原样放进第 1 格（没邻居，不会对不上）——起点边上没压着直边，放不进
   const notFlat = A2.pieces.find((q) => q.id !== flatId).id;
   const h0 = await G(p, (g) => g.hist.length);
@@ -625,6 +629,16 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
     await p.waitForFunction((L) => location.hash === '#/p/2/' + L, Lv.letter);
     await inLevel(p, Lv.letter, 2);
     await p.waitForTimeout(100);
+    {
+      const sp = E.startPlacement(ch2, Lv), ang = await G(p, (g) => Object.fromEntries(g.handIds.map((id) => [id, g.pos[id].A])));
+      if (i <= 4) {
+        const c0 = await centerOf(p, sp.piece), t0 = await slotC(p, 0);
+        await dragTo(p, sp.piece, t0);
+        const ok = (await placeArr(p))[0]?.piece === sp.piece;
+        check(`⑪q 2-${Lv.letter}：起始片开局就在能放进去的角度，不用点、直接拖进第 1 格`, !!sp && Math.abs(E.normAngle(ang[sp.piece] - E.slotAngle(Lv.board, Lv.canon, 0, sp.r))) < 1 && ok && c0[0] > t0[0], JSON.stringify({ sp, ang }));
+        if (ok) await p.click('#undoBtn'), await p.waitForTimeout(250);
+      } else check(`⑪q 2-${Lv.letter}：两条起点边、起始片有两种摆法，不替玩家转（片都从 0° 开始）`, sp === null && Object.values(ang).every((a) => a === 0), JSON.stringify(ang));
+    }
     if (i === 3) {
       const fx = Lv.prefilled[0];
       check('⑪l 2-D：固定片在第 4 格、片里画一圈虚线', (await p.$$(`.pc.fixed[data-id="${fx.piece}"] .inner`)).length === 1 && (await placeArr(p))[3].piece === fx.piece);
