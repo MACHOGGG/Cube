@@ -46,7 +46,9 @@ const MAN = readJSON('index.json');
 const ch = E.buildChapter(readJSON('chapter1.json'));
 const ch2 = E.buildChapter(readJSON('chapter2.json'));
 const ch3 = E.buildChapter(readJSON('chapter3.json'));
-check('①a 清单里第 1–3 章指向 chapter1–3.json，其余还没有内容', [1, 2, 3].every((n) => MAN.chapters[n - 1].file === `chapter${n}.json`) && MAN.chapters.slice(3).every((c) => !c.file));
+const ch4 = E.buildChapter(readJSON('chapter4.json'));
+const CHS = [ch, ch2, ch3, ch4];
+check('①a 清单里第 1–4 章指向 chapter1–4.json，其余还没有内容', [1, 2, 3, 4].every((n) => MAN.chapters[n - 1].file === `chapter${n}.json`) && MAN.chapters.slice(4).every((c) => !c.file));
 check('①b 第一章 7 关、板面 4 格（1-3 排列）、形状不再缩放', ch.levels.length === 7 && ch.board.slots.length === 4 && ch.board.seams.length === 3 && ch.scale === 1);
 check('①b2 第二章 7 关、每关自己一张板：5 5 7 7 7 9 9 格；起点边前五关一条、后两关两条（都在第 1 格）',
   ch2.levels.length === 7 && ch2.levels.map((L) => L.board.slots.length).join() === '5,5,7,7,7,9,9' &&
@@ -135,6 +137,32 @@ check('①m 方块点一下转 90°；三角 60°', E.rotStep(4) === 90 && E.rot
     shapeChecks(ch3, L, tag, sols);
   }
   check('①p 第三章 E、F、G 拿掉固定片：8、8、12 种放法（固定片是谜题的一部分）', freeN.slice(4).join() === '8,8,12', freeN.join());
+}
+// 第四章（方块连成一列，竖着、第 1 格在最下面）：制作说明第 1、3、4 节——长度 5 6 7 7 8 9 9；起点边前五关一条（第 1 格底边）、
+// 后两关三条（第 1 格底、左、右）；每关唯一解；第 4、5 关拿掉固定片不唯一，第 6、7 关两片固定片拿掉任何一片都不唯一；第 5、7 关
+// 各一片干扰片。
+{
+  check('①r 第四章 7 关：5 6 7 7 8 9 9 格；起点边前五关一条（第 1 格底边）、后两关三条（第 1 格底、左、右）',
+    ch4.levels.length === 7 && ch4.levels.map((L) => L.board.slots.length).join() === '5,6,7,7,8,9,9' &&
+    ch4.levels.map((L) => L.board.start.length).join() === '1,1,1,1,1,3,3' &&
+    ch4.levels.every((L) => L.board.start.every((x) => x.slot === 0) && L.board.start.some((x) => x.edge === 2)),
+    ch4.levels.map((L) => L.board.slots.length + '/' + L.board.start.length).join(' '));
+  for (const L of ch4.levels) {
+    const tag = `4-${L.letter}（${L.title}）`;
+    const sols = E.solve(ch4, L), ans = E.answerPlace(ch4, L);
+    check(`①s ${tag}：带上固定片按规则搜只有 1 种解，就是标准答案`, sols.length === 1 && same(sols[0], ans), `${sols.length} 种`);
+    shapeChecks(ch4, L, tag, sols);
+    const fx = L.prefilled || [];
+    if (fx.length) {
+      const drop = fx.map((_, i) => E.solve(ch4, L, { fixed: fx.filter((__, j) => j !== i) }).length);
+      check(`①t ${tag}：固定片是谜题的一部分——拿掉任何一片都不止一种解`, drop.every((x) => x > 1), drop.join(' / '));
+    }
+  }
+  check('①u 第四章：第 4–7 关有固定片（一、一、二、二片），第 5、7 关各一片干扰片',
+    ch4.levels.map((L) => (L.prefilled || []).length).join() === '0,0,0,1,1,2,2' &&
+    ch4.levels.map((L) => L.pieces.length - L.board.slots.length).join() === '0,0,0,0,1,0,1');
+  const sps = ch4.levels.map((L) => E.startPlacement(ch4, L));
+  check('①v 第四章：第 1–5 关起始片只有一种摆法（开局就转好），第 6、7 关不止一种', sps.slice(0, 5).every(Boolean) && sps.slice(5).every((x) => x === null), JSON.stringify(sps));
 }
 // 圆弧（三章制作说明）：片的外接圆的一段，圆心在片的中心——一片的边全是圆弧凸，合起来正好一个正圆（三角 1/3、方块 1/4）。
 for (const [C, n, tag] of [[ch, 3, '三角'], [ch3, 4, '方块']]) {
@@ -245,9 +273,9 @@ async function solveWith(p, sol) {
   check('③c 右上角 i 键：54 × 54，在 (318, 13)', near(await rect(p, '#infoBtn'), [318, 13, 54, 54]));
   const num = await p.$eval('.chap text', (e) => [e.getAttribute('x'), e.getAttribute('y'), e.getAttribute('font-size'), getComputedStyle(e).fontFamily]);
   check('③d 章节号：95 号 Chalkboard SE，基线照设计图（x 24 / y 92）', num[0] === '24' && num[1] === '92' && num[2] === '95' && /Chalkboard SE/.test(num[3]), num.join(' | '));
-  await p.click('.chap[data-n="4"]');
+  await p.click('.chap[data-n="5"]');
   await p.waitForTimeout(200);
-  check('③e 第 4 章还没有内容：点了不进去，提示「制作中」', (await p.evaluate(() => location.hash)) === '' && (await p.$eval('.toast', (e) => e.textContent)) === '制作中');
+  check('③e 第 5 章还没有内容：点了不进去，提示「制作中」', (await p.evaluate(() => location.hash)) === '' && (await p.$eval('.toast', (e) => e.textContent)) === '制作中');
   await p.click('#infoBtn');
   await p.waitForSelector('.info');
   const rows = await p.$$eval('.panel', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
@@ -523,7 +551,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   check('⑧a ?dev=1：左下角有 DEV 键', true);
   await p.click('#devBtn');
   await p.waitForSelector('.dev-panel #dSolve');
-  check('⑧b 开发者面板：跳关（第 1–3 章各 A–G）、看推理', (await p.$$eval('.dev-panel [data-go]', (e) => e.length)) === 21 && (await p.$$eval('.dev-reason li', (e) => e.length)) === ch.levels[0].intended_reasoning.length);
+  check('⑧b 开发者面板：跳关（第 1–4 章各 A–G）、看推理', (await p.$$eval('.dev-panel [data-go]', (e) => e.length)) === 28 && (await p.$$eval('.dev-reason li', (e) => e.length)) === ch.levels[0].intended_reasoning.length);
   await p.click('#dSolve');
   check('⑧c 一键摆好：过关', !!(await p.waitForSelector('.ov.win', { timeout: 3000 }).catch(() => null)));
   const log = await p.evaluate(() => JSON.parse(localStorage.getItem('jigdrop.devlog') || '[]'));
@@ -706,6 +734,65 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
       check(`⑫g 3-${Lv.letter}：干扰片拼完都留在手牌区`, left.length >= 1 && left.every((x) => x === null), JSON.stringify(left));
     }
   }
+  await ctx.close();
+}
+
+// ⑬ 第四章：方块连成一列（竖着，第 1 格在最下面）。从章节页一关一关解锁着玩，每关都从最上面那一格倒着往下拼——
+// 站长 12-28：「玩家可以第一片放任意的，只要拼放正确并且最后拼满即可」，不许要求先放起始片。
+{
+  const ctx = await ctxOf(PHONE, { slides_lang: 'zhHans', 'jigdrop.v1': JSON.stringify({ settings: { tipRotate: true }, done: {}, saves: {} }) });
+  const p = watch(await ctx.newPage(), '第四章');
+  await p.goto(JD + '#/c/4', { waitUntil: 'load' });
+  await p.waitForSelector('.lvl');
+  const st4 = await p.$$eval('.lvl', (els) => els.map((e) => e.dataset.state));
+  check('⑬a 第 4 章：七条关卡，A 能玩、其余没解锁', st4.length === 7 && st4[0] === 'open' && st4.slice(1).every((x) => x === 'locked'), st4.join());
+  await p.click('.lvl[data-i="0"]');
+  for (let i = 0; i < 7; i++) {
+    const Lv = ch4.levels[i];
+    if (i) { await p.click('#wNext'); await p.waitForFunction((L) => location.hash === '#/p/4/' + L, Lv.letter); }
+    await inLevel(p, Lv.letter, 4);
+    if (i === 6) {
+      // 最长的一列（9 格）：板在左、手牌区在右；九格都在屏幕里、不压暂停键和两颗键，每格边长不小于 60（手指点得中）
+      const lay = await p.evaluate(() => {
+        const g = window.__jd.game, r = g.el.getBoundingClientRect(), xs = [], ys = [];
+        for (const s of g.slotPx) for (const v of s.vs) { xs.push(v[0] + r.left); ys.push(v[1] + r.top); }
+        const box = (q) => document.querySelector(q).getBoundingClientRect();
+        const side = Math.hypot(g.slotPx[0].vs[1][0] - g.slotPx[0].vs[0][0], g.slotPx[0].vs[1][1] - g.slotPx[0].vs[0][1]);
+        return { col: g.col, n: g.slotPx.length, minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys), side, W: innerWidth, H: innerHeight, pause: box('#pauseBtn').bottom, keys: Math.min(box('#undoBtn').top, box('#redoBtn').top), hand: box('#hand').left };
+      });
+      check('⑬b 4-G：九格一列、板在左手牌在右，整列在屏幕里、在暂停键下面、在两颗键上面，每格边长 ≥ 60',
+        lay.col && lay.n === 9 && lay.minX >= 0 && lay.maxX <= lay.hand && lay.minY >= lay.pause && lay.maxY <= lay.keys && lay.side >= 60, JSON.stringify(lay));
+    }
+    const ans = E.answerPlace(ch4, Lv);
+    const fixed = await G(p, (g) => [...g.fixed]);
+    let ok = true;
+    for (let k = ans.length - 1; k >= 0; k--) if (!fixed.includes(ans[k].piece)) ok = (await putPiece(p, ans[k].piece, k, ans[k].r)) && ok;
+    const won = ok && !!(await p.waitForSelector('.ov.win', { timeout: 3000 }).catch(() => null));
+    check(`⑬c 4-${Lv.letter}：从最上面那一格倒着拼完（不先放起始片）`, won);
+    if (!won) break; // 没拼完就没有「下一关」那颗键，后面几关跟着解不了锁
+    if (Lv.pieces.some((x) => x.is_decoy)) {
+      const left = await G(p, (g) => g.lv.pieces.filter((x) => x.is_decoy).map((x) => g.pos[x.id].slot));
+      check(`⑬d 4-${Lv.letter}：干扰片拼完都留在手牌区`, left.length >= 1 && left.every((x) => x === null), JSON.stringify(left));
+    }
+  }
+  await ctx.close();
+}
+
+// ⑭ 四章 28 关：一开局头一个放的是最上面 / 最后那一格的片（不是起始片），放得进。和 ⑬ 一起守着「第一片放哪一片都行」。
+{
+  const ctx = await ctxOf(PHONE, { slides_lang: 'zhHans', 'jigdrop.v1': JSON.stringify({ settings: { tipRotate: true }, done: {}, saves: {} }) });
+  const p = watch(await ctx.newPage(), '先放哪一片都行');
+  const bad = [];
+  for (const [n, C] of CHS.entries()) for (const Lv of C.levels) {
+    await p.goto(JD + `?dev=1#/p/${n + 1}/${Lv.letter}`, { waitUntil: 'load' }); // 只换 # 后面：同一页里 route() 换一关
+    await inLevel(p, Lv.letter, n + 1);
+    const ans = E.answerPlace(C, Lv);
+    const fixed = await G(p, (g) => [...g.fixed]);
+    let k = ans.length - 1;
+    while (k > 0 && fixed.includes(ans[k].piece)) k--;
+    if (!(await putPiece(p, ans[k].piece, k, ans[k].r))) bad.push(`${n + 1}-${Lv.letter}`);
+  }
+  check('⑭ 四章 28 关：头一个放最后那一格的片（不先放起始片）都放得进', bad.length === 0, bad.join(' '));
   await ctx.close();
 }
 
