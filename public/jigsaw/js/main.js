@@ -356,8 +356,13 @@ class Game {
 
   initialPos() {
     const pos = {};
-    for (const p of this.lv.pieces) pos[p.id] = { slot: null, A: 0 };
-    // 起始片只有一种摆法（第二章第 1–5 关）：它在手牌区里一开局就转到能直接放进起点格的角度（站长 12-27）。别的片照旧从 0° 开始。
+    // 站长 12-27：开局每一片随机转到一个放得进某一格的角度（engine.placeableAngles）；起始片只有一种摆法的（第二章第 1–5 关）
+    // 例外，它一开局就转到能直接放进起点格的那个角度。重开一局重新随机；读存档的照存档。原先一律 0°（数据里画的那个角度）。
+    const angs = E.placeableAngles(this.B, this.canon);
+    for (const p of this.lv.pieces) {
+      const list = angs[p.edges.length] || [0];
+      pos[p.id] = { slot: null, A: list[Math.floor(Math.random() * list.length)] };
+    }
     const sp = E.startPlacement(this.ch, this.lv);
     if (sp) pos[sp.piece].A = E.slotAngle(this.B, this.canon, sp.slot, sp.r);
     for (const f of this.lv.prefilled || []) {

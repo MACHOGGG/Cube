@@ -328,13 +328,15 @@ async function solveWith(p, sol) {
   const C = ch.levels[2];
   const ansC = ans(C);
   const H0 = () => G(p, (g) => g.hist.length);
-  // 中心格 2-2 是朝下的格子；刚进来的片尖朝上（0°），原样拖进去：角度对不上，放不进
+  // 中心格 2-2 是朝下的格子；先把片转到尖朝上（放得进 2-1 的角度），原样拖进中心格：角度对不上，放不进
   const downId = ansC[2].piece;
+  await turnTo(p, downId, 1, 0);
+  const upA = await G(p, (g, id) => g.pos[id].A, downId), histUp = await H0(); // 转那几下各算一步，放不进那一下不算
   await dragTo(p, downId, await slotC(p, 2));
   const o1b = await G(p, (g, id) => ({ slot: g.pos[id].slot, held: !!g.held, nofit: document.querySelectorAll('.fx .nofit').length, hist: g.hist.length }), downId);
-  check('⑤a 尖朝上的片拖进朝下的格子：放不进（那一格描红、片先停一下）、不算一步', o1b.slot === null && o1b.held && o1b.nofit === 1 && o1b.hist === 0, JSON.stringify(o1b));
+  check('⑤a 尖朝上的片拖进朝下的格子：放不进（那一格描红、片先停一下）、不算一步', o1b.slot === null && o1b.held && o1b.nofit === 1 && o1b.hist === histUp, JSON.stringify(o1b));
   await settled(p);
-  check('⑤a2 停一下之后落回手牌区，角度没被改', (await G(p, (g, id) => g.pos[id].slot === null && g.pos[id].A === 0, downId)) && (await p.$$('.fx .nofit')).length === 0);
+  check('⑤a2 停一下之后落回手牌区，角度没被改', (await G(p, (g, [id, a]) => g.pos[id].slot === null && g.pos[id].A === a, [downId, upA])) && (await p.$$('.fx .nofit')).length === 0);
   // 放对一片到 2-1；再找一片「角度对、但和 2-1 那一片对不上」的，转好拖进中心格
   check('⑤b 放对了：照屏幕上的角度原样放进去', await putPiece(p, ansC[1].piece, 1, ansC[1].r) && (await H0()) >= 1);
   const pl1 = await placeArr(p);
@@ -468,6 +470,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   if (w === 375) {
     // 触屏拖：CDP 发触摸事件
     const cdp = await ctx.newCDPSession(p);
+    await turnTo(p, 'A', 1, E.answerPlace(ch, ch.levels[0])[1].r); // 开局角度是随机的，先转到放得进 1-2 的那个
     const c = await centerOf(p, 'A'), to = await slotC(p, 1);
     const tp = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
     await tp('touchStart', c[0], c[1]);
@@ -637,7 +640,10 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
         const ok = (await placeArr(p))[0]?.piece === sp.piece;
         check(`⑪q 2-${Lv.letter}：起始片开局就在能放进去的角度，不用点、直接拖进第 1 格`, !!sp && Math.abs(E.normAngle(ang[sp.piece] - E.slotAngle(Lv.board, Lv.canon, 0, sp.r))) < 1 && ok && c0[0] > t0[0], JSON.stringify({ sp, ang }));
         if (ok) await p.click('#undoBtn'), await p.waitForTimeout(250);
-      } else check(`⑪q 2-${Lv.letter}：两条起点边、起始片有两种摆法，不替玩家转（片都从 0° 开始）`, sp === null && Object.values(ang).every((a) => a === 0), JSON.stringify(ang));
+      } else {
+        const ok = E.placeableAngles(Lv.board, Lv.canon)[3];
+        check(`⑪q 2-${Lv.letter}：两条起点边、起始片有两种摆法，不替玩家转——片都随机转在一个放得进的角度上`, sp === null && Object.values(ang).every((a) => ok.includes(a)) && new Set(Object.values(ang)).size > 1, `${JSON.stringify(ang)} 可放 ${ok.join()}`);
+      }
     }
     if (i === 3) {
       const fx = Lv.prefilled[0];

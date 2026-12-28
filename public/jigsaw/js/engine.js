@@ -349,6 +349,20 @@ export function startCovered(ch, level, place) {
   return B.start.some(({ slot, edge }) => place[slot] && isFlat(ch.shapes, edgeOf(ch, level, place[slot], slot, edge)));
 }
 /**
+ * 这块板上「放得进某一格」的角度（整数度，0–359），按片的边数分：三角那两章是 60° 的倍数里尖的方向对得上格子的那几个，方块是 0/90/180/270。
+ * 开局每一片从里面随机挑一个（站长 12-27：「除了明确了位置和方向的起始片以外，都是随机一个可放置的旋转角度」，main.js initialPos）。
+ * 取整：slotAngle 是用 atan2 算的，会出 119.9993 这种数；rAt 认 1° 以内，取整不影响放不放得进。
+ */
+export function placeableAngles(board, canon) {
+  const by = {};
+  board.slots.forEach((s, i) => {
+    for (let r = 0; r < s.n; r++) (by[s.n] = by[s.n] || new Set()).add((((Math.round(slotAngle(board, canon, i, r)) % 360) + 360) % 360));
+  });
+  const out = {};
+  for (const n of Object.keys(by)) out[n] = [...by[n]].sort((a, b) => a - b);
+  return out;
+}
+/**
  * 起始片只有一种摆法时，是哪一片、哪一格、旋转值几：板上标了起点边，而按「直边压在起点边上、别的外边上没有直边」能放进起点格的
  * （片 × 旋转值）恰好一种。第二章第 1–5 关是这样；第 6、7 关两条起点边（直边朝哪边要玩家自己推），第一、三章没有起点边，都回 null。
  * 站长 12-27：这种时候起始片一开局就转到能直接放进去的角度（main.js initialPos）。

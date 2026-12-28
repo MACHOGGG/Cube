@@ -418,7 +418,7 @@ web / ios / android。`src/engine/pricing.ts` 的 `plans()` **只返回一份价
   `this.B` / `this.canon`，别再用 `ch.board`）；`start_edges` = 直边只许压在这几条外边上，而且过关要有一条起点边压着直边
   （`engine.flatMisplaced` / `startCovered`——少了后一条，第 5、7 关会多出「干扰片顶掉直边片」的解）。放片时也按这两条拦（`startBad`，
   原因记 `start`），保住「填满就是拼对」。起始片只有一种摆法（`engine.startPlacement`，第二章 1–5 关）时开局就转到能直接放进去的角度
-  （`initialPos`，站长 12-27）；别的片开局一律 0°，不随机。板面高是宽的两倍以上就换成「板在左、手牌区在右」（`layout()` 的 `col`；待定）。
+  （`initialPos`，站长 12-27）；别的片开局随机转到一个放得进某一格的角度（`engine.placeableAngles`，同一天站长定的）。板面高是宽的两倍以上就换成「板在左、手牌区在右」（`layout()` 的 `col`；待定）。
   颜色每次打开一关从那十种里随机发（`dealColors`）。直边：一道淡黄色实线、不加光（站长 12-27：白光不行，「光芒看起来奇怪就是普通的边」）。
   固定片里面一圈白虚线。圆弧 = 片的外接圆的一段（数据坐标就是这么给的，`check-jigdrop` ①q 量过）。方块的凸起深、从左右竖边伸出去：
   `layout()` 按 `engine.reachBox`（板面连凸起最远伸到哪）再量一次，放不下就整块缩小居中；手牌区每格按片的外接圆排。
