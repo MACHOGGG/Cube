@@ -4,7 +4,7 @@
     { "number": 2, "file": "chapter2.json" },
     { "number": 3, "file": "chapter3.json" },
     { "number": 4, "file": "chapter4.json" },
-    { "number": 5 },
+    { "number": 5, "file": "chapter5.json" },
     { "number": 6 }
   ],
   "paywall": null
