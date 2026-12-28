@@ -37,6 +37,7 @@ const SC = await import('../api/_seedcode.js');
 const { default: handler } = await import('../api/scores.js');
 const accounts = await import('../api/_accounts.js');
 const { fillRun } = await import('./lib/fakeRun.mjs');
+const { vetRun } = await import('../api/_maxscore.js');
 
 const SCORING_V = (() => {
   const src = readFileSync(new URL('../src/engine/scoring.ts', import.meta.url), 'utf8');
@@ -136,6 +137,23 @@ const todayKey = SC.dayKey(today);
 const todayV = SC.VARIANTS[SC.dailyVariant(today)];
 console.log(`今天（北京）${todayKey}：${todayV.mode} / ${todayV.board}，种子 ${SC.dailySeed(today)}`);
 
+// （尺子）这道门里每一处 dailyData(…, 分) 用到的分，在每一种每日玩法上都要拼得出一局对得上账的（vetRun 判 ok）。
+// 拼不出来的那一局在对账那一步就被当成缺字段的旧局（legacy）拦下，根本走不到被测的那一道，回包里也没有 daily 那一项——
+// 2026-12-28 CI 红在这儿：② 原先用 195 分，可无限反转 · 方块的综合分 = 拼出分 × 6（FLIP_COEF），195 打不出来，夹具照设计
+// 什么都不补；只在每日挑战轮到无限反转 · 方块的那几天红（北京 12-29 那天正是），平时全绿。量全部玩法，选错了分哪天跑都当场红。
+{
+  const SRC = readFileSync(new URL(import.meta.url), 'utf8');
+  const scores = [...new Set([...SRC.matchAll(/dailyData\([^,()]+,\s*(\d+)/g)].map((m) => Number(m[1])))].filter((x) => x > 0);
+  const bad = [];
+  SC.VARIANTS.forEach((v, vi) => {
+    let d = today;
+    while (SC.dailyVariant(d) !== vi && d < today + 4000) d++;
+    if (SC.dailyVariant(d) !== vi) { bad.push(`${v.mode}/${v.board}：四千天里找不到这一天`); return; }
+    for (const sc of scores) { const r = vetRun(v.board, dailyData(d, sc)); if (r.verdict !== 'ok') bad.push(`${sc} 分 ${v.mode}/${v.board}：${r.verdict}/${r.why}`); }
+  });
+  check(`（尺子）门里用到的 ${scores.length} 个分（${scores.join(' ')}），${SC.VARIANTS.length} 种每日玩法都拼得出对得上账的一局`, scores.length >= 5 && bad.length === 0, bad.join('；'));
+}
+
 // ── ① 真的那一局：收下，榜上有它 ────────────────────────────────────────────
 const A = await makePlayer('daily-a@example.com');
 {
@@ -162,9 +180,10 @@ const A = await makePlayer('daily-a@example.com');
 // ── ② 种子不对 ──────────────────────────────────────────────────────────────
 const B = await makePlayer('daily-b@example.com');
 {
-  // 同一个玩法、另一串码（随手编的，校验位照样对——客户端算得出来的那种）。
+  // 同一个玩法、另一串码（随手编的，校验位照样对——客户端算得出来的那种）。分要比榜上那一分（150）高：真被误收了，
+  // B 就排第一，下面「今日榜上没有 B」抓得到；还得是每一种每日玩法都打得出来的分（见开头那把尺子：原先的 195 不是 6 的倍数）。
   const forged = SC.encodeSeed(SC.DEAL_VERSION, SC.dailyVariant(today), 12345);
-  const r1 = await push(B, dailyData(today, 195, { seed: forged }));
+  const r1 = await push(B, dailyData(today, 210, { seed: forged }));
   check('② 换一串码冒充今天：rejected', r1.payload?.daily === 'rejected', JSON.stringify(r1.payload?.daily));
   const r2 = await push(B, dailyData(today, 150, { seed: SC.dailySeed(today - 1) }));
   check('② 拿昨天那串码冒充今天：rejected', r2.payload?.daily === 'rejected', JSON.stringify(r2.payload?.daily));
