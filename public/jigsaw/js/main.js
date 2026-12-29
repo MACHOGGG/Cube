@@ -3,7 +3,7 @@
  *
  * 四屏，照站长的 UI 1.0 设计图（iPhone 17 Pro，402 × 874）：
  *   ① 首页：章节条  #/         ② 信息页  #/info
- *   ③ 章节页：A–G   #/c/1      ④ 游戏页  #/p/1/A（暂停菜单、过关是游戏页上的浮层）
+ *   ③ 章节页：A–J   #/c/1      ④ 游戏页  #/p/1/A（暂停菜单、过关是游戏页上的浮层）
  *
  * 尺寸一律写「设计图上的像素」，乘 --u（= 屏幕宽 / 402，电脑上封顶 1）。章节条、关卡条里的数字和字母用 SVG 文字画，
  * 基线和设计图逐像素对得上（设计图本身就是 SVG，tspan 的 y 就是基线）。
@@ -67,6 +67,7 @@ const PALETTES = [
 // 色盲友好（待定）：Okabe–Ito 八色（对各种色觉都分得开）再补两种；十片的关总有两片只能靠明暗分。片上不写字母（站长 12-27：
 // 「色盲友好模式中板块不需要加字母」），红线另加虚线（style.css 的 .cb .clash），不靠颜色也认得出。
 const CB_COLORS = ['#0072B2', '#009E73', '#D55E00', '#000000', '#E69F00', '#56B4E9', '#CC79A7', '#9A9A9A', '#F0E442', '#5D3A9B'];
+const BALL_COLOR = '#E53935';
 const colorAt = (i) => (st.cb ? CB_COLORS : PALETTES[st.palette] || BASE)[i % BASE.length];
 
 /* ── 图标（设计图上「（xx icon）」的地方，先配上） ──────────────────────── */
@@ -356,15 +357,13 @@ class Game {
 
   initialPos() {
     const pos = {};
-    // 站长 12-27：开局每一片随机转到一个放得进某一格的角度（engine.placeableAngles）；起始片只有一种摆法的（第二章第 1–5 关）
-    // 例外，它一开局就转到能直接放进起点格的那个角度。重开一局重新随机；读存档的照存档。原先一律 0°（数据里画的那个角度）。
+    // 站长 12-27：开局每一片随机转到一个放得进某一格的角度（engine.placeableAngles）。重开一局重新随机；读存档的照存档。
+    // 第 1 版里「起始片只有一种摆法」的那几关，起始片开局就转好；第 2 版不再标起点边（v2 修改说明第二节），没有这种片了。
     const angs = E.placeableAngles(this.B, this.canon);
     for (const p of this.lv.pieces) {
       const list = angs[p.edges.length] || [0];
       pos[p.id] = { slot: null, A: list[Math.floor(Math.random() * list.length)] };
     }
-    const sp = E.startPlacement(this.ch, this.lv);
-    if (sp) pos[sp.piece].A = E.slotAngle(this.B, this.canon, sp.slot, sp.r);
     for (const f of this.lv.prefilled || []) {
       const i = this.B.index[f.slot];
       pos[f.piece] = { slot: i, A: E.slotAngle(this.B, this.canon, i, f.rotation) };
@@ -376,9 +375,10 @@ class Game {
   dealColors() {
     const ix = BASE.map((_, i) => i);
     for (let i = ix.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ix[i], ix[j]] = [ix[j], ix[i]]; }
-    this.deal = Object.fromEntries(this.lv.pieces.map((p, k) => [p.id, ix[k % ix.length]]));
+    this.deal = Object.fromEntries(this.lv.pieces.filter((p) => !p.is_ball).map((p, k) => [p.id, ix[k % ix.length]]));
   }
-  colorOf(p) { return colorAt(this.deal[p.id]); }
+  // 小球（第六章）颜色固定，不参与随机配色、换配色和色盲模式也不变（v2 修改说明第四节：「颜色固定为 #E53935（先用这个，之后可能再调）」）。
+  colorOf(p) { return p.is_ball ? BALL_COLOR : colorAt(this.deal[p.id]); }
   place() {
     const pl = Array(this.N).fill(null);
     for (const [id, q] of Object.entries(this.pos)) {
@@ -422,7 +422,7 @@ class Game {
     this.pels = {};
     for (const p of this.lv.pieces) {
       const n = p.edges.length;
-      const out = E.pieceOutline(this.ch.shapes, this.canon[n], p.edges, 0, this.ch.scale);
+      const out = E.pieceOutline(this.canon[n], p.edges, 0);
       const R = Math.max(...out.map(([x, y]) => Math.hypot(x, y))) + 0.04;
       const d = 'M' + out.map(([x, y]) => `${x.toFixed(4)},${y.toFixed(4)}`).join('L') + 'Z';
       const cv = this.canon[n];
@@ -498,28 +498,28 @@ class Game {
       // 板面：照设计图那张三角板（边长 377，比 367 宽的框各探出 5，底边离框底 4、尖离框顶 18.5）。
       const A = this.boardArea;
       k = Math.min((A.w + 10 * U) / bb.w, (A.h - 22 * U) / bb.h);
-      this.ox = A.x + (A.w - bb.w * k) / 2 - bb.x * k;
-      this.oy = A.y + (A.h - bb.h * k) * 0.82 - bb.y * k;
-      // 片的凸起最远伸到哪（engine.reachBox）也得在屏幕里：左右不出屏幕，上面不压右上角那颗暂停键（离顶 13 + 54），下面不压两颗键。
-      // 三角那一章照上面就放得下（尖那头越往上越窄），方块那一章（凸起深、从左右竖边直着伸出去）放不下——那就缩小、整块居中。
-      const ex = E.reachBox(this.B, this.ch.shapes, this.ch.scale);
-      // 左右各让 4：设计图那张三角板离屏幕边只有 12.5，最极端的凸起贴着底角能多伸出两三个像素——那是设计图本身的尺寸，不为它缩。
-      const top = top0 + 75 * U, bot = parseFloat(this.ctl.style.top) - 8 * U, W = 402 * U;
-      const kFit = Math.min((W + 8 * U) / (ex.x1 - ex.x0), (bot - top) / (ex.y1 - ex.y0));
-      if (kFit < k - 0.01) {
-        k = Math.min(kFit, (W - 8 * U) / (ex.x1 - ex.x0)); // 真要缩的时候左右各留 4，凸起不贴着屏幕边
-        this.ox = (W - (ex.x1 - ex.x0) * k) / 2 - ex.x0 * k;
-        this.oy = top + (bot - top - (ex.y1 - ex.y0) * k) / 2 - ex.y0 * k;
-      }
+      // 片的凸起最远伸到哪（engine.reachBox：这一关每一片的每一种凸起摆在每一条外边上）也得在屏幕里：左右离屏幕边至少 4，上面
+      // 不压右上角那颗暂停键（离顶 13 + 54），下面不压两颗键。照设计图摆出来有一处出界，就缩到放得下、整块居中。
+      // 原先左右许它伸出屏幕 4（「设计图那张三角板离屏幕边只有 12.5，不为它缩」）——第 2 版第一章带圆弧的片贴着板角，圆的左边
+      // 被屏幕边切成一条直线（v2 修改说明第五节第 1 条），所以不再许。
+      // 出界时只挪到刚好放得下（先缩到装得进，再把设计图那个位置往里推），不整块居中——尽量还是设计图那张板的位置。
+      const ex = E.reachBox(this.B, this.lv.pieces);
+      const top = top0 + 75 * U, bot = parseFloat(this.ctl.style.top) - 8 * U, W = 402 * U, m = 4 * U;
+      const clamp = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+      k = Math.min(k, (W - 2 * m) / (ex.x1 - ex.x0), (bot - top) / (ex.y1 - ex.y0));
+      this.ox = clamp(A.x + (A.w - bb.w * k) / 2 - bb.x * k, m - ex.x0 * k, W - m - ex.x1 * k);
+      this.oy = clamp(A.y + (A.h - bb.h * k) * 0.82 - bb.y * k, top - ex.y0 * k, bot - ex.y1 * k);
     } else {
-      // 左边板面：宽度最多占一半略多（片的凸起两边各能探出 0.3 条边长，算在里面）；右边剩下的给手牌区，中间空 12。
-      const Hm = seg.main * U, W = 367 * U, gap = 12 * U, pad = 0.62;
-      k = Math.min((Hm - 22 * U) / bb.h, (W * 0.52) / (bb.w + pad));
-      const bw = (bb.w + pad) * k;
+      // 左边板面：连片的凸起（engine.reachBox）一起，宽度最多占一半略多；右边剩下的给手牌区，中间空 12。原先按格子外框各加
+      // 0.31 条边长估凸起——方块那一列的凸起深到 0.4，从左右竖边伸出去会压进手牌区（v2 修改说明第五节第 2 条：按凸起算，不按格子算）。
+      const Hm = seg.main * U, W = 367 * U, gap = 12 * U;
+      const ex = E.reachBox(this.B, this.lv.pieces), ew = ex.x1 - ex.x0, eh = ex.y1 - ex.y0;
+      k = Math.min(Hm / eh, (W * 0.52) / ew);
+      const bw = ew * k;
       this.boardArea = { x: 17.5 * U, y, w: bw, h: Hm };
       this.handArea = { x: 17.5 * U + bw + gap, y, w: W - bw - gap, h: Hm };
-      this.ox = 17.5 * U + (bw - bb.w * k) / 2 - bb.x * k;
-      this.oy = y + (Hm - bb.h * k) / 2 - bb.y * k;
+      this.ox = 17.5 * U - ex.x0 * k;
+      this.oy = y + (Hm - eh * k) / 2 - ex.y0 * k;
       y += (seg.main + seg.g2) * U;
       this.ctl.style.top = y + 'px';
     }
@@ -532,11 +532,11 @@ class Game {
     this.drawBoard();
 
     // 手牌区：几行几列能让片最大就排几行几列；每片的家固定（按数据里的顺序），拿走了也给它留着位置。
-    // 一格要装下一片转到哪个角度都不碰邻居、不出手牌区：三角那几章按 1.22 倍边长就够；方块的凸起深，按片离中心最远那一点
-    // （e.R 是它再加 0.04 的留边）画的圆算。
+    // 一格要装下一片转到哪个角度都不碰邻居、不出手牌区：按片离中心最远那一点（e.R 是它再加 0.04 的留边）画的圆算，干扰片也算。
+    // 原先三角那几章一律按 1.22 倍边长——第 2 版的三角片凸起更多，第一章带圆弧的那一片伸出手牌区、压到撤销键（v2 修改说明第五节）。
     const M = this.handIds.length, HA = this.handArea;
     const tri = this.lv.pieces[0].edges.length === 3;
-    const span = tri ? 1.22 : Math.max(1.22, ...this.handIds.map((id) => 2 * (this.pels[id].R - 0.04)));
+    const span = Math.max(1.22, ...this.handIds.map((id) => 2 * (this.pels[id].R - 0.04)));
     let best = { s: 0 };
     for (let rows = 1; rows <= Math.max(1, M); rows++) {
       const cols = Math.ceil(M / rows);
@@ -550,8 +550,10 @@ class Game {
       const inRow = Math.min(best.cols, M - r * best.cols);
       const cw = HA.w / best.cols, rh = HA.h / best.rows;
       const x0 = HA.x + (HA.w - inRow * cw) / 2;
-      // 三角形的重心在 2/3 高处，挪一点让整片看上去在格子正中（尖朝左右的那一章不用挪；方块上下对称，也不挪——挪了下面那一排会伸出手牌区）。
-      this.home[id] = [x0 + (c + 0.5) * cw, HA.y + (r + 0.5) * rh + (col || !tri ? 0 : this.hs * 0.06)];
+      // 三角形的重心在 2/3 高处，挪一点让整片看上去在格子正中（尖朝左右的那一章不用挪；方块上下对称，也不挪）。只挪格子里富余的
+      // 那一截——片转到哪个角度都还在格子里。
+      const room = rh / 2 - (this.pels[id].R - 0.04) * this.hs;
+      this.home[id] = [x0 + (c + 0.5) * cw, HA.y + (r + 0.5) * rh + (col || !tri ? 0 : Math.max(0, Math.min(this.hs * 0.06, room)))];
     });
     for (const p of this.lv.pieces) {
       const e = this.pels[p.id];
@@ -581,14 +583,8 @@ class Game {
       d += `${i ? 'L' : 'M'}${P1[0]},${P1[1]}A${r},${r} 0 0 1 ${P2[0]},${P2[1]}`;
     });
     const cells = this.slotPx.map((s) => `<path class="cell" d="M${s.vs.map((p) => p.join(',')).join('L')}Z"/>`).join('');
-    // 起点边（第二章）：只有一条 = 黑色实线（直边放这儿）；两条 = 白色虚线（直边在哪一条要自己推）。照第二章制作说明。
-    // 那一格放上片之后收起来（render），不然黑线从直边那道黄边底下露出一道黑边。
-    const many = this.B.start && this.B.start.length > 1;
-    const starts = (this.B.start || []).map(({ slot, edge }) => {
-      const vs = this.slotPx[slot].vs, P = vs[edge], Q = vs[(edge + 1) % vs.length];
-      return `<line class="startln${many ? ' maybe' : ''}" data-slot="${slot}" x1="${P[0]}" y1="${P[1]}" x2="${Q[0]}" y2="${Q[1]}"/>`;
-    }).join('');
-    this.boardSvg.innerHTML = `<path class="boardbg" d="${d}Z"/>${cells}${starts}`;
+    // 板上不标起点边（v2 修改说明第二节：「删掉旧版的黑色实线起点边、白色虚线起点边」）——直边片放哪、朝哪由玩家推。
+    this.boardSvg.innerHTML = `<path class="boardbg" d="${d}Z"/>${cells}`;
   }
 
   /** 每片现在该在哪、多大。 */
@@ -611,8 +607,6 @@ class Game {
       this.pels[p.id].wrap.classList.toggle('onboard', this.pos[p.id].slot != null);
     }
     if (!animate) { void this.el.offsetWidth; this.el.classList.remove('still'); }
-    const filled = new Set(Object.values(this.pos).map((q) => q.slot).filter((x) => x != null));
-    this.boardSvg.querySelectorAll('.startln').forEach((l) => l.classList.toggle('covered', filled.has(+l.dataset.slot)));
     app.querySelector('#undoBtn').classList.toggle('off', !this.hist.length);
     app.querySelector('#redoBtn').classList.toggle('off', !this.fut.length);
     this.drawFx();
@@ -627,7 +621,7 @@ class Game {
     if (this.ghost) {
       for (const g of this.ghost) {
         const p = this.piece(g.piece), s = this.slotPx[g.slot];
-        const out = E.pieceOutline(this.ch.shapes, s.vs, p.edges, g.r, this.ch.scale);
+        const out = E.pieceOutline(s.vs, p.edges, g.r);
         ghost += `<path class="ghost" style="fill:${this.colorOf(p)}" d="M${out.map((q) => q.map((v) => v.toFixed(1)).join(',')).join('L')}Z"/>`;
       }
     }
@@ -649,28 +643,11 @@ class Game {
         const s = this.slotPx[si], n = s.vs.length;
         const P = s.vs[ei], Q = s.vs[(ei + 1) % n];
         const e = E.edgeOf(this.ch, this.lv, place[si], si, ei);
-        const pts = [P, ...E.edgePoints(P, Q, E.edgeCurve(this.ch.shapes, e, this.ch.scale))];
+        const pts = [P, ...E.edgePoints(P, Q, E.edgeCurve(e))];
         paths.push(`<path class="clash" d="M${pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join('L')}"/>`);
       }
     }
     return paths;
-  }
-  /**
-   * 起点边（第二章）：直边压在不是起点边的外边上，或者起点边所在的格子都填上了、却没有一条起点边压着直边（第 5、7 关能拿
-   * 干扰片顶掉直边片）——都放不进。不拦的话会出现「板面填满了、接缝也都对，却不算过关」，和「填满就是拼对了」对不上。
-   * 起点边本来就标在板上（黑色实线 / 白色虚线），所以这里不算替玩家推理。（待定）
-   */
-  startBad(place, t) {
-    if (!this.B.start) return false;
-    if (E.flatMisplaced(this.ch, this.lv, place, t).length) return true;
-    return this.B.start.every((s) => place[s.slot]) && !E.startCovered(this.ch, this.lv, place);
-  }
-  /** 放不进的原因是起点边时：起点边那几条亮红线（告诉人直边该往哪儿放）。 */
-  startPaths() {
-    return this.B.start.map(({ slot, edge }) => {
-      const vs = this.slotPx[slot].vs, P = vs[edge], Q = vs[(edge + 1) % vs.length];
-      return `<path class="clash" d="M${P.map((v) => v.toFixed(1)).join(',')}L${Q.map((v) => v.toFixed(1)).join(',')}"/>`;
-    });
   }
   /** 亮一下（ms 之后自己收掉）。 */
   flashFx(html, ms) {
@@ -756,9 +733,11 @@ class Game {
   }
   /** 点一下转：顺时针，三角每次 60°，别的形状 360° ÷ 边数（engine.rotStep）。 */
   rotate(id) {
+    this.hideTip();
+    // 小球（第六章）三条边都是圆弧凸，画出来是一个正圆——转了也看不出来，所以点它不转、不算一步（v2 修改说明第四节）。
+    if (this.piece(id).is_ball) return;
     const before = this.snapshot();
     const n = this.piece(id).edges.length;
-    this.hideTip();
     this.pos[id].A += E.rotStep(n);
     buzz(8);
     this.commit(before, { act: 'rotate', piece: id });
@@ -785,7 +764,12 @@ class Game {
     if (t === from) { this.render(); return; }
     const occ = this.fixedSlots.has(t) || Object.keys(this.pos).some((k) => k !== id && this.pos[k].slot === t);
     if (occ) { this.reject(id, t, 'occupied'); return; }
-    const A = this.pos[id].A;
+    let A = this.pos[id].A;
+    // 小球是个正圆、点它不转（rotate），所以它的角度看不出来、玩家也没法调：放进尖朝下的格子时替它对齐到那一格（转多少都看不出来）。
+    // 别的片照旧「放的时候不替玩家转」（站长 12-27）。
+    if (this.piece(id).is_ball && E.rAt(this.B, this.canon, t, A) < 0) {
+      A = E.snapAngle(A, [E.slotAngle(this.B, this.canon, t, E.rFromAngle(this.B, this.canon, t, A))]);
+    }
     const r = E.rAt(this.B, this.canon, t, A);
     if (r < 0) { this.reject(id, t, 'orient'); return; }
     const place = this.place();
@@ -793,7 +777,6 @@ class Game {
     place[t] = { piece: id, r };
     const paths = this.clashPaths(place, t);
     if (paths.length) { this.reject(id, t, 'clash', paths); return; }
-    if (this.startBad(place, t)) { this.reject(id, t, 'start', this.startPaths()); return; }
     const before = this.snapshot();
     this.pos[id] = { slot: t, A };
     buzz(12);
@@ -1052,7 +1035,7 @@ class Game {
     if (a.piece) m.piece = a.piece;
     if ('from' in a) m.from = sid(a.from);
     if ('to' in a) m.to = sid(a.to);
-    if (a.why) m.why = a.why; // 放不进的原因：orient 角度不对 / occupied 格子里有片 / clash 和邻居对不上 / start 直边没放在起点边上
+    if (a.why) m.why = a.why; // 放不进的原因：orient 角度不对 / occupied 格子里有片 / clash 和邻居对不上（直边压在接缝上也是这一种）
     if (a.act === 'place' && this.pos[a.piece].slot != null) m.r = E.rFromAngle(this.B, this.canon, this.pos[a.piece].slot, this.pos[a.piece].A);
     if (a.act === 'undo') this.log.undos++;
     if (a.act === 'redo') this.log.redos++;

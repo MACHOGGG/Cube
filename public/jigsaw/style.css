@@ -106,7 +106,8 @@ body #app { visibility: visible; }
 @keyframes nope { 20% { translate: -5px 0; } 40% { translate: 5px 0; } 60% { translate: -3px 0; } 80% { translate: 3px 0; } }
 
 /* ④ 游戏页 */
-.game { overflow: hidden; touch-action: none; height: 100vh; }
+/* 片所在的这一层不裁（v2 修改说明第五节第 1 条：凸出板面的圆弧被切成一条直线）；不让页面滚动的是 html.in-game 那一句。 */
+.game { touch-action: none; height: 100vh; }
 .boardsvg, .fx { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .boardsvg { z-index: 1; }
 .fx { z-index: 6; }
@@ -115,9 +116,6 @@ body #app { visibility: visible; }
 .boardbg { fill: #fff; }
 .cell { fill: none; stroke: #B9B9B9; stroke-width: 1.5; stroke-dasharray: 6 5; }
 /* 起点边（第二章）：一条 = 黑色实线（直边放这儿）；两条 = 白色虚线（直边在哪一条要自己推）。那一格放上片就收起来。 */
-.startln { stroke: #1E1E1E; stroke-width: 5; stroke-linecap: round; }
-.startln.maybe { stroke: #fff; stroke-width: 4; stroke-dasharray: 9 7; stroke-linecap: butt; }
-.startln.covered { display: none; }
 .hand { position: absolute; background: #fff; border-radius: calc(16 * var(--u)); z-index: 1; }
 .ctl { position: absolute; left: 0; width: 100%; display: flex; justify-content: center; gap: calc(55 * var(--u)); z-index: 2; }
 .sbtn { width: calc(109 * var(--u)); height: calc(56 * var(--u)); border-radius: calc(16 * var(--u)); background: var(--btn); display: flex; align-items: center; justify-content: center; transition: opacity .15s; }
@@ -127,7 +125,7 @@ body #app { visibility: visible; }
 
 .pc { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; transform-origin: 50% 50%; transition: transform .22s cubic-bezier(.3,.7,.3,1); will-change: transform; }
 .pc.onboard { z-index: 2; }
-.pc.drag { transition: none; z-index: 20; }
+.pc.drag { transition: none; z-index: 45; } /* 拖着的片在最上层：压过两颗键、暂停键和提示条（v2 修改说明第五节第 4 条） */
 .still .pc { transition: none; }
 .pc svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .pc .body { pointer-events: visiblePainted; cursor: grab; stroke: rgba(0,0,0,.22); stroke-width: .012; stroke-linejoin: round; }

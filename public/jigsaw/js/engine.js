@@ -4,20 +4,21 @@
  * 浏览器里 main.js 用它，门（scripts/check-jigdrop.mjs）在 node 里直接 import 它——所以这个文件里不许出现
  * document / window / localStorage。以后打包成 App 也原样搬过去。
  *
- * 数据约定照每章的《制作说明》（chapters/chapterN.json 是站长交来的关卡数据原样拷进来，一个字没改）：
+ * 数据约定照第 2 版关卡数据（站长 12-29 交来的《JigDrop_关卡设计_v2》，chapters/chapterN.json 原样拷进来，一个字没改）：
  *   · 板面 = 一组「格子多边形」：顶点按顺时针（数据里 y 轴向上），每条边记着它挨着哪一格的哪一条边（外边是 null）。
- *     第一章全章一张板（data.board）；第二章每关长度不同，板面写在每一关里（level.board）——一关有自己的板就用自己的。
- *   · 起点边（level.board.start_edges，第二章起）：直边只许放在这几条外边上。没有这一项的板（第一章）直边朝外就行。
- *   · 片 = 按顺时针排列的边，每条边 {shape, sign}。
+ *     板面写在每一关里（level.board）——一列的两章（第二、四章）每关长度不同。
+ *   · 片 = 按顺时针排列的边，每条边 {shape, sign}；另带 outline：片「尖朝上 / 正放」时的完整轮廓（边长 = 1）。
+ *     片的边号照数据的 piece_edge_order：三角 edge0 左斜边、edge1 右斜边、edge2 底边；方块 edge0 上、1 右、2 下、3 左（BASE_POLY）。
  *   · rotation = r：格子的第 i 条边放的是片的第 (i + r) mod n 条边。
- *   · 形状怎么画：shape_drawing.shapes 里每种形状在「单位边」上的多边形（u 沿边 0→1，v 指向片外）。12-27 那一版数据（「改改」
- *     和第二章）给的是最终坐标、不再缩放；更早那一版写着 scale: 0.5——写了 scale 就照它缩，没写就是 1。
+ *   · 形状怎么画：第 2 版不再给一张「每种形状画成什么样」的表，每片自己带整片轮廓。所以把轮廓在片的几个顶点处切开，
+ *     切成一条条边（splitOutline），每条边记在「单位边」坐标里（u 沿边 0→1，v 指向片外）——画片、描红线、量凸起都用它。
+ *   · 第 2 版起板上不再标起点边（原来的 start_edges）：直边和任何边都不契合，所以只能朝板面外侧——放哪、朝哪由玩家推。
  *
- * 契合规则只写在 mates() 一处。规则的「种类」不按形状编号写死，而是看数据里这个形状给的是哪一种画法：
- *   · 有 tab_profile          → 凸凹配对：同一种形状、一凸一凹才契合；
- *   · 有 outward_lobe（自配） → 只和同一种形状契合（S 形、斜阶）；
- *   · 两样都没有              → 平的（直边）：不和任何边契合，所以只能朝外。
- * 以后加一种新形状，只要在章节数据里给出它的画法，不用改这里。
+ * 契合规则只写在 mates() 一处。规则的「种类」不按形状编号写死，而是看数据（classify）：
+ *   · sign 是凸 / 凹          → 凸凹配对：同一种形状、一凸一凹才契合；
+ *   · 没有 sign、边是弯的     → 自配：只和同一种形状契合（S 形）；
+ *   · 没有 sign、边是直的     → 直边：不和任何边契合，所以只能朝外。
+ * 以后加一种新形状，只要数据里给出它的轮廓，不用改这里。
  *
  * 坐标：引擎内部一律用屏幕坐标（y 向下），读数据时把 y 翻过来。顺时针的多边形翻过来在屏幕上看仍是顺时针。
  */
@@ -64,51 +65,61 @@ const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
 
 /* ── 形状 ───────────────────────────────────────────────────────────────── */
 
+const SQ3 = Math.sqrt(3) / 2;
 /**
- * 从一个闭合的轮廓多边形里取出「真正凸出 / 凹进去的那一段」，从 u 小的一端走到 u 大的一端。
- * 数据里的多边形都是「沿着曲线走一遍、再沿底边回到起点」，有的还在底边上多一两个点（S 形的 0.5083），
- * 所以不能按下标切：找 v ≠ 0 的最长那一串，两头各接上它旁边那个 v = 0 的点。
+ * 片「尖朝上 / 正放」时的那个多边形（数据坐标，y 向上），第 k 个顶点到第 k+1 个顶点就是片的第 k 条边——照数据的 piece_edge_order：
+ * 三角「edge0 = 左斜边，edge1 = 右斜边，edge2 = 底边（尖朝上时，顺时针）」；方块「edge0 上、edge1 右、edge2 下、edge3 左（顺时针）」。
+ * 数据里每片的 outline 就是在这个多边形上画的（门 ①c 量：每片的轮廓都按顺序经过这几个顶点）。
  */
-export function curveOf(poly) {
-  const pts = poly.slice();
-  if (pts.length > 1) {
-    const a = pts[0], b = pts[pts.length - 1];
-    if (Math.abs(a[0] - b[0]) < EPS && Math.abs(a[1] - b[1]) < EPS) pts.pop();
-  }
-  const n = pts.length;
-  const off = (i) => Math.abs(pts[((i % n) + n) % n][1]) > EPS;
-  let best = null;
-  for (let i = 0; i < n; i++) {
-    if (!off(i) || off(i - 1)) continue; // i 是一串 v≠0 的开头
-    let j = i;
-    while (off(j + 1) && j - i < n) j++;
-    if (!best || j - i > best[1] - best[0]) best = [i, j];
-  }
-  if (!best) return [];
-  const out = [];
-  for (let k = best[0] - 1; k <= best[1] + 1; k++) out.push(pts[((k % n) + n) % n].slice());
-  if (out[0][0] > out[out.length - 1][0]) out.reverse();
-  // 去掉连续重复的点（数据里偶尔有）。
-  return out.filter((p, i) => i === 0 || Math.abs(p[0] - out[i - 1][0]) > EPS || Math.abs(p[1] - out[i - 1][1]) > EPS);
+export const BASE_POLY = { 3: [[0, 0], [0.5, SQ3], [1, 0]], 4: [[0, 1], [1, 1], [1, 0], [0, 0]] };
+
+/**
+ * 一片的整片轮廓 → 每条边一段（单位边坐标：u 沿边 0→1，v 是离开边的距离、朝片外为正，单位是边长；两个端点不算在里面）。
+ * 轮廓不一定从顶点开始（凹口那一片常从凹口中间开始），所以先找每个顶点在轮廓里是第几个点，再按顶点切。
+ * 顶点认 0.02 条边长以内最近的那个点：挨着圆弧凹的那个角，数据把尖削掉了 0.0087（第六章小球四周那几片，v2 修改报告
+ * 「尖角不会过细」）——切的时候那一点当成顶点本身，画出来差不到一个像素。
+ * 找不到顶点、或者顶点的次序不对就抛错——那是数据和 piece_edge_order 对不上，画出来一定是错的，不能静默。
+ */
+export const VERTEX_TOL = 0.02;
+export function splitOutline(outline, n) {
+  const base = BASE_POLY[n];
+  if (!base) throw new Error(`splitOutline：不认识 ${n} 条边的片`);
+  const pts = outline.map(([x, y]) => [x, -y]);
+  if (pts.length > 1 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 1e-6) pts.pop();
+  const vs = base.map(([x, y]) => [x, -y]);
+  const at = vs.map((v) => {
+    let best = -1, bd = VERTEX_TOL;
+    pts.forEach((q, i) => { const d = Math.hypot(q[0] - v[0], q[1] - v[1]); if (d < bd) { bd = d; best = i; } });
+    return best;
+  });
+  if (at.some((i) => i < 0)) throw new Error('splitOutline：轮廓没经过片的某个顶点');
+  const m = pts.length;
+  const steps = at.map((a, k) => (at[(k + 1) % n] - a + m) % m);
+  if (steps.reduce((x, y) => x + y, 0) !== m) throw new Error('splitOutline：顶点在轮廓里的次序不对（不是顺时针？）');
+  return vs.map((P, k) => {
+    const Q = vs[(k + 1) % n], dx = Q[0] - P[0], dy = Q[1] - P[1], L2 = dx * dx + dy * dy;
+    const out = [];
+    for (let s = 1; s < steps[k]; s++) {
+      const [x, y] = pts[(at[k] + s) % m];
+      // edgePoints 的反算：X = P + u·(dx, dy) + v·(dy, −dx)。
+      const u = ((x - P[0]) * dx + (y - P[1]) * dy) / L2, v = ((x - P[0]) * dy - (y - P[1]) * dx) / L2;
+      if (out.length && Math.abs(out[out.length - 1][0] - u) < 1e-9 && Math.abs(out[out.length - 1][1] - v) < 1e-9) continue;
+      out.push([u, v]);
+    }
+    return out;
+  });
 }
 
-/** 章节数据里的 shape_drawing → { 编号: {kind, name, curve} }，kind 是 pair / self / flat。 */
-export function buildShapes(drawing) {
-  const out = {};
-  for (const [k, s] of Object.entries(drawing.shapes || {})) {
-    if (s.tab_profile) out[k] = { kind: 'pair', name: s.name, curve: curveOf(s.tab_profile) };
-    else if (s.outward_lobe && s.inward_lobe) {
-      const a = curveOf(s.outward_lobe), b = curveOf(s.inward_lobe);
-      out[k] = { kind: 'self', name: s.name, curve: a.concat(b.slice(1)) };
-    } else out[k] = { kind: 'flat', name: s.name, curve: [] };
-  }
-  return out;
+/** 一条边的种类：pair（凸凹配对）/ self（自配，S 形）/ flat（直边）。看 sign 和它的轮廓弯不弯（见文件开头）。 */
+export function classify(edge, curve) {
+  if (isIn(edge.sign) || isOut(edge.sign)) return 'pair';
+  return curve.some(([, v]) => Math.abs(v) > 1e-4) ? 'self' : 'flat';
 }
 
-const isIn = (sign) => sign === '凹' || sign === 'in' || sign === '-';
-const isOut = (sign) => sign === '凸' || sign === 'out' || sign === '+';
+function isIn(sign) { return sign === '凹' || sign === 'in' || sign === '-'; }
+function isOut(sign) { return sign === '凸' || sign === 'out' || sign === '+'; }
 
-/** 契合规则：全游戏只有这一处（直边能放在哪条外边上另见 flatMisplaced）。 */
+/** 契合规则：全游戏只有这一处。直边和谁都不契合，所以它压在接缝上就是对不上——「直边只能朝外」不用另写一条。 */
 export function mates(shapes, a, b) {
   if (!a || !b || String(a.shape) !== String(b.shape)) return false;
   const sh = shapes[a.shape];
@@ -118,12 +129,9 @@ export function mates(shapes, a, b) {
 }
 export const isFlat = (shapes, e) => !shapes[e.shape] || shapes[e.shape].kind === 'flat';
 
-/** 一条边在「单位边」坐标里的轮廓点（不含两端点）：已经按 scale 缩放、凹的已经翻到里面。 */
-export function edgeCurve(shapes, edge, scale) {
-  const sh = shapes[edge.shape];
-  if (!sh || sh.kind === 'flat') return [];
-  const sg = sh.kind === 'pair' && isIn(edge.sign) ? -1 : 1;
-  return sh.curve.map(([u, v]) => [0.5 + (u - 0.5) * scale, v * scale * sg]);
+/** 一条边在「单位边」坐标里的轮廓点（不含两端点；凹的已经在里面）：buildChapter 从这一片的整片轮廓里切出来的。 */
+export function edgeCurve(edge) {
+  return edge.curve || [];
 }
 
 /** 沿 P→Q 这条边画一条边：返回 P 之后、到 Q 为止（含 Q）的点。v 的单位是这条边的长度，正向朝多边形外。 */
@@ -136,13 +144,13 @@ export function edgePoints(P, Q, curve) {
 }
 
 /** 片放在多边形 vs 上、旋转 r 时的整片轮廓。 */
-export function pieceOutline(shapes, vs, edges, r, scale) {
+export function pieceOutline(vs, edges, r) {
   const n = vs.length, pts = [];
   for (let i = 0; i < n; i++) {
     const P = vs[i], Q = vs[(i + 1) % n];
     if (i === 0) pts.push([P[0], P[1]]);
     const e = edges[(i + r) % n];
-    pts.push(...edgePoints(P, Q, edgeCurve(shapes, e, scale)));
+    pts.push(...edgePoints(P, Q, edgeCurve(e)));
   }
   pts.pop(); // 最后一个点 = 起点
   return pts;
@@ -155,7 +163,6 @@ export function buildBoard(raw) {
     const vs = s.vertices_clockwise.map(([x, y]) => [x, -y]);
     return {
       id: s.id,
-      orientation: s.orientation || null,
       n: vs.length,
       vs,
       c: centroid(vs),
@@ -164,17 +171,12 @@ export function buildBoard(raw) {
   });
   const index = Object.fromEntries(slots.map((s, i) => [s.id, i]));
   for (const s of slots) s.nb = s.nb.map((x) => (x ? { slot: index[x.slot], edge: x.edge } : null));
-  // 起点边：[{slot: 格子下标, edge}]；没有这一项是 null（直边朝外就行）。画法：一条 = 黑色实线（直边就放这儿），
-  // 两条以上 = 白色虚线（直边在哪一条要自己推）——照第二章制作说明，start_style 那句话只是写给人看的。
-  const start = Array.isArray(raw.start_edges) && raw.start_edges.length
-    ? raw.start_edges.map((e) => ({ slot: index[e.slot], edge: e.edge }))
-    : null;
   // 接缝：每对相邻的边只记一次。
   const seams = [];
   slots.forEach((s, i) => s.nb.forEach((x, e) => { if (x && (x.slot > i || (x.slot === i && x.edge > e))) seams.push({ a: [i, e], b: [x.slot, x.edge] }); }));
   const xs = slots.flatMap((s) => s.vs.map((p) => p[0])), ys = slots.flatMap((s) => s.vs.map((p) => p[1]));
   const bbox = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
-  return { slots, index, seams, bbox, outline: outerOutline(slots), start };
+  return { slots, index, seams, bbox, outline: outerOutline(slots) };
 }
 
 /** 板面最外一圈（所有外边首尾接起来），去掉共线的点。用来画白色的板面底。 */
@@ -200,12 +202,13 @@ export function outerOutline(slots) {
 }
 
 /**
- * 板面连同「片的凸起最远能伸到哪」的外框（板面坐标）：每条外边上，把这一章每一种形状凸出去的那些点都摆一遍，取外框。
- * 方块那一章的凸起深到 0.42 条边长，而且正好从板子左右两条竖边伸出去——照三角那一章的大小摆，会伸出屏幕、压到两颗键（main.js layout()）。
+ * 板面连同「片的凸起最远能伸到哪」的外框（板面坐标）：每条外边上，把这一关每一片每一条边凸出去的那些点都摆一遍，取外框。
+ * 比「这一关所有片摆在答案位置的轮廓」（v2 修改说明第五节第 2 条）只大不小：放错的片、干扰片的凸起也算在里面。
+ * 方块那几章的凸起深到 0.4 条边长左右，而且正好从板子左右两条竖边伸出去——不算它，片会伸出屏幕、压到两颗键（main.js layout()）。
  */
-export function reachBox(board, shapes, scale) {
+export function reachBox(board, pieces) {
   const pts = board.slots.flatMap((s) => s.vs);
-  const bumps = Object.values(shapes).flatMap((sh) => sh.curve.filter(([, v]) => v > 0).map(([u, v]) => [0.5 + (u - 0.5) * scale, v * scale]));
+  const bumps = pieces.flatMap((p) => p.edges.flatMap((e) => edgeCurve(e).filter(([, v]) => v > 0)));
   for (const s of board.slots) s.nb.forEach((x, e) => { if (!x) pts.push(...edgePoints(s.vs[e], s.vs[(e + 1) % s.n], bumps)); });
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
@@ -214,18 +217,19 @@ export function reachBox(board, shapes, scale) {
 /* ── 片的标准摆法、角度 ─────────────────────────────────────────────────── */
 
 /**
- * 每种边数的片在手牌区里的「标准形」：取板面上第一个不是朝下的、边数相同的格子，挪到重心在原点。
- * 三角形就是尖朝上（edge0 = 左斜边、edge1 = 右斜边、edge2 = 底边，和数据里说的一样）。
+ * 每种边数的片在手牌区里的「标准形」：BASE_POLY（片尖朝上 / 正放、边号照 piece_edge_order），挪到重心在原点。转 0° 的片
+ * 就是数据里画的那个样子；放进哪一格要转多少度由 slotAngle 算，和板面上格子朝哪边无关。
+ * （第 1 版拿板面上第一个尖朝上的格子当标准形，靠数据里的 orientation 认朝向；第 2 版数据不再写 orientation，板面也不一定有
+ * 尖朝上的格子——一列的三角朝左右。）
  */
-export function canonicalPolygons(board) {
+export function canonicalPolygons() {
   const out = {};
-  for (const s of board.slots) {
-    if (out[s.n] && s.orientation === 'down') continue;
-    if (!out[s.n] || (out[s.n].fromDown && s.orientation !== 'down')) {
-      out[s.n] = { vs: s.vs.map((p) => [p[0] - s.c[0], p[1] - s.c[1]]), fromDown: s.orientation === 'down' };
-    }
+  for (const [n, poly] of Object.entries(BASE_POLY)) {
+    const vs = poly.map(([x, y]) => [x, -y]);
+    const c = centroid(vs);
+    out[n] = vs.map((p) => [p[0] - c[0], p[1] - c[1]]);
   }
-  return Object.fromEntries(Object.entries(out).map(([n, v]) => [n, v.vs]));
+  return out;
 }
 
 const edgeMidAngle = (vs, i, c = [0, 0]) => {
@@ -284,26 +288,36 @@ export function snapAngle(A, candidates) {
 /* ── 一关的状态：判定、求解 ───────────────────────────────────────── */
 
 /**
- * 一章 → 引擎用的上下文。levels 里每一关：pieces（id、颜色、边、是不是干扰片）、prefilled、answer……，再加上这一关用的
- * board 和 canon（手牌区里片的标准形）——第一章每关都是章里那一张板，第二章每关自己一张。
+ * 一章 → 引擎用的上下文。levels 里每一关：pieces（id、边、是不是干扰片 / 小球……；每条边多一位 curve，从整片轮廓切出来的）、
+ * prefilled、answer……，再加上这一关的 board 和 canon（手牌区里片的标准形）。
+ * shapes：形状编号 → {kind, name}，kind 由 classify 定；同一个编号在哪一片上都得是同一种，不然抛错（数据自相矛盾）。
  */
 export function buildChapter(data) {
-  const shapes = buildShapes(data.shape_drawing || { shapes: {} });
-  const sc = data.shape_drawing && data.shape_drawing.scale;
-  const scale = typeof sc === 'number' && sc > 0 ? sc : 1;
-  const board = data.board ? buildBoard(data.board) : null;
-  const canon = board ? canonicalPolygons(board) : null;
+  const shapes = {};
+  const canon = canonicalPolygons();
   const levels = data.levels.map((L, i) => {
-    const b = L.board ? buildBoard(L.board) : board;
+    const pieces = L.pieces.map((p) => {
+      const curves = splitOutline(p.outline, p.edges.length);
+      const edges = p.edges.map((e, k) => {
+        const kind = classify(e, curves[k]);
+        const prev = shapes[e.shape];
+        if (prev && prev.kind !== kind) throw new Error(`第 ${data.chapter} 章第 ${L.level} 关 ${p.id}：形状 ${e.shape} 一会儿是 ${prev.kind}、一会儿是 ${kind}`);
+        if (!prev) shapes[e.shape] = { kind, name: String(e.label || '').replace(/[凸凹]$/, '') };
+        return { ...e, curve: kind === 'flat' ? [] : curves[k] };
+      });
+      return { ...p, edges };
+    });
+    const b = buildBoard(L.board);
     return {
       ...L,
+      pieces,
       letter: String.fromCharCode(65 + i),
-      pieceIndex: Object.fromEntries(L.pieces.map((p, k) => [p.id, k])),
+      pieceIndex: Object.fromEntries(pieces.map((p, k) => [p.id, k])),
       board: b,
-      canon: L.board ? canonicalPolygons(b) : canon,
+      canon,
     };
   });
-  return { number: data.chapter, name: data.name, board: board || levels[0].board, shapes, scale, canon: canon || levels[0].canon, levels };
+  return { number: data.chapter, name: data.name, shapes, canon, levels };
 }
 
 /** place：长度 = 格子数，每格 null 或 {piece, r}。 */
@@ -324,33 +338,8 @@ export function edgeOf(ch, level, cell, slotIdx, slotEdge) {
   return p.edges[(slotEdge + cell.r) % n];
 }
 /**
- * 第 i 格里那一片的直边放错了地方的那几条边（格子的边号）。板上标了起点边（第二章）：直边只许压在起点边上；没标（第一章）：
- * 直边朝外就行，朝里那种交给 mates()——邻居一放进来就对不上。空着的邻居不管，和放片时一样。
- */
-export function flatMisplaced(ch, level, place, i) {
-  const B = level.board, cell = place[i];
-  if (!cell || !B.start) return [];
-  const out = [];
-  for (let e = 0; e < B.slots[i].n; e++) {
-    if (B.slots[i].nb[e]) continue;
-    if (!isFlat(ch.shapes, edgeOf(ch, level, cell, i, e))) continue;
-    if (!B.start.some((s) => s.slot === i && s.edge === e)) out.push(e);
-  }
-  return out;
-}
-/**
- * 板上标了起点边的：至少一条起点边上压着直边（第二章制作说明的过关判定：「直边在 start_edges 的某一条上」）。少了这一条，
- * 手里多一片干扰片的关（第二章第 5、7 关）会冒出「直边片不用、拿干扰片顶上」的拼法——数据里说这两关只有一种解，算的就是这一条。
- * 没标起点边的板（第一章）不问。
- */
-export function startCovered(ch, level, place) {
-  const B = level.board;
-  if (!B.start) return true;
-  return B.start.some(({ slot, edge }) => place[slot] && isFlat(ch.shapes, edgeOf(ch, level, place[slot], slot, edge)));
-}
-/**
  * 这块板上「放得进某一格」的角度（整数度，0–359），按片的边数分：三角那两章是 60° 的倍数里尖的方向对得上格子的那几个，方块是 0/90/180/270。
- * 开局每一片从里面随机挑一个（站长 12-27：「除了明确了位置和方向的起始片以外，都是随机一个可放置的旋转角度」，main.js initialPos）。
+ * 开局每一片从里面随机挑一个（站长 12-27：「都是随机一个可放置的旋转角度」，main.js initialPos）。
  * 取整：slotAngle 是用 atan2 算的，会出 119.9993 这种数；rAt 认 1° 以内，取整不影响放不放得进。
  */
 export function placeableAngles(board, canon) {
@@ -362,32 +351,9 @@ export function placeableAngles(board, canon) {
   for (const n of Object.keys(by)) out[n] = [...by[n]].sort((a, b) => a - b);
   return out;
 }
-/**
- * 起始片只有一种摆法时，是哪一片、哪一格、旋转值几：板上标了起点边，而按「直边压在起点边上、别的外边上没有直边」能放进起点格的
- * （片 × 旋转值）恰好一种。第二章第 1–5 关是这样；第 6、7 关两条起点边（直边朝哪边要玩家自己推），第一、三章没有起点边，都回 null。
- * 站长 12-27：这种时候起始片一开局就转到能直接放进去的角度（main.js initialPos）。
- */
-export function startPlacement(ch, level) {
-  const B = level.board;
-  if (!B.start) return null;
-  const fixed = new Set((level.prefilled || []).map((f) => f.piece));
-  const found = [];
-  for (const slot of new Set(B.start.map((s) => s.slot))) {
-    for (const p of level.pieces) {
-      if (fixed.has(p.id)) continue;
-      for (let r = 0; r < B.slots[slot].n; r++) {
-        const place = B.slots.map(() => null);
-        place[slot] = { piece: p.id, r };
-        if (!flatMisplaced(ch, level, place, slot).length && startCovered(ch, level, place)) found.push({ piece: p.id, slot, r });
-      }
-    }
-  }
-  return found.length === 1 ? found[0] : null;
-}
+/** 过关：所有格子放满、所有接缝契合（v2 修改说明第三节；直边压在接缝上就是不契合，所以不用另判直边）。 */
 export function isComplete(ch, level, place) {
   if (place.some((c) => !c)) return false;
-  if (place.some((_, i) => flatMisplaced(ch, level, place, i).length)) return false;
-  if (!startCovered(ch, level, place)) return false;
   return seamStatus(ch, level, place).every((s) => s.ok);
 }
 
@@ -397,7 +363,7 @@ export function solve(ch, level, { fixed = level.prefilled || [], limit = 1000 }
   const place = Array(N).fill(null), used = new Set(), sols = [];
   for (const f of fixed) { place[B.index[f.slot]] = { piece: f.piece, r: f.rotation }; used.add(f.piece); }
   const order = slots.map((_, i) => i).filter((i) => !place[i]);
-  const fits = (i) => !flatMisplaced(ch, level, place, i).length && slots[i].nb.every((x, e) => {
+  const fits = (i) => slots[i].nb.every((x, e) => {
     if (!x) return true;
     const o = place[x.slot];
     if (!o) return true;
@@ -405,7 +371,7 @@ export function solve(ch, level, { fixed = level.prefilled || [], limit = 1000 }
   });
   (function go(k) {
     if (sols.length >= limit) return;
-    if (k === order.length) { if (startCovered(ch, level, place)) sols.push(place.map((c) => ({ ...c }))); return; }
+    if (k === order.length) { sols.push(place.map((c) => ({ ...c }))); return; }
     const i = order[k];
     for (const p of level.pieces) {
       if (used.has(p.id) || p.edges.length !== slots[i].n) continue;

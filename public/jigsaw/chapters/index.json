@@ -5,7 +5,9 @@
     { "number": 3, "file": "chapter3.json" },
     { "number": 4, "file": "chapter4.json" },
     { "number": 5, "file": "chapter5.json" },
-    { "number": 6 }
+    { "number": 6, "file": "chapter6.json" },
+    { "number": 7, "file": "chapter7.json" },
+    { "number": 8 }
   ],
-  "paywall": null
+  "paywall": { "chapter": 9, "level": "A" }
 }
