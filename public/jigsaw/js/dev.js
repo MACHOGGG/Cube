@@ -50,7 +50,7 @@ async function open() {
     ${cur}
     <h3>跳关</h3>${jump}
     <h3>进度</h3>
-    <div class="dev-row"><button id="dClear">清空进度</button>${m.paywall ? `<label><input type="checkbox" id="dPaid"${st.purchased ? ' checked' : ''}> 假装已购买</label>` : ''}</div>
+    <div class="dev-row"><button id="dClear">清空进度</button>${m.paywall && m.paywall.enforce ? `<label><input type="checkbox" id="dPaid"${st.purchased ? ' checked' : ''}> 假装已购买</label>` : ''}</div>
     <h3>操作记录（${log.length} 局）</h3>
     <div class="dev-row"><button id="dExport">导出 JSON</button><button id="dCopy">复制</button><button id="dLogClear">清空记录</button></div>
     <p class="dev-note">${log.slice(-5).reverse().map((g) => `${g.chapter}-${g.level} ${g.result} ${fmtTime(g.totalMs)} · 放不进 ${g.rejects ?? 0} 次 · 撤销 ${g.undos} · ${g.moves.length} 步`).join('<br>') || '还没有记录'}</p>`;

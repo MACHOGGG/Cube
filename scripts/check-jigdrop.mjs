@@ -1,29 +1,34 @@
 /**
- * JigDrop（暂名）网页模拟：play-slides.com/jigsaw/（public/jigsaw/）。2026-12-29 起是第 2 版关卡（站长交来的《JigDrop_关卡设计_v2》）：
- * 七章、每章十关（A–J）——三角 4 片、三角一列（5–9 格）、方块 2×2、方块一列（5–8 格）、大三角 1-3-5、大三角 + 红色小球、方块 3×3。
+ * JigDrop（暂名）网页模拟：play-slides.com/jigsaw/（public/jigsaw/）。2026-12-29 起是第 2 版关卡（站长交来的《JigDrop_关卡设计_v2》
+ * 和《第八至十二章》）：十二章、每章十关（A–J）——三角 4 片、三角一列（5–9 格）、方块 2×2、方块一列（5–8 格）、大三角 1-3-5、
+ * 大三角 + 红色小球、方块 3×3、方块 3×3 + 小球、方块 4×4、方块 4×4 + 小球、十字形（每行 2-2-6-2-2 格）、十字形 + 小球。
  *
  *   npm run build
  *   node scripts/dev-server.mjs 8872 dist &
- *   node scripts/check-jigdrop.mjs http://localhost:8872/        # 全跑（约 4 分钟）
- *   node scripts/check-jigdrop.mjs http://localhost:8872/ 1      # 只跑第一半：① ② ③ 第一章 ⑦ ⑧ ⑩ 第二、三章（CI 的 h 片）
- *   node scripts/check-jigdrop.mjs http://localhost:8872/ 2      # 只跑第二半：第四到七章、⑭ ⑱（CI 的 b 片）
+ *   node scripts/check-jigdrop.mjs http://localhost:8872/        # 全跑
+ *   node scripts/check-jigdrop.mjs http://localhost:8872/ 1      # 只跑第一份：① ② ③ 第一章 ⑦ ⑧ ⑩ 第二、三章
+ *   node scripts/check-jigdrop.mjs http://localhost:8872/ 2      # 只跑第二份：第四到七章，第 1–7 章的 ⑭ ⑱
+ *   node scripts/check-jigdrop.mjs http://localhost:8872/ 3      # 只跑第三份：第八到十二章，第 8–12 章的 ⑭ ⑱
+ *   （CI 里三份是 ci-browser.mjs 的三道，分在不同的片里。）
  *
  * 这一页是另一款游戏（以后打包成 App），和 Slides 无关。原来那张拼图测试页挪到了 /jigsaw-old/（check-jigsaw 守着它）。
  *
- *   ① 纯 node：引擎对七章数据——每片的整片轮廓按顺序经过片的顶点、凸凹的方向对；有固定片的关只有 1 种解（同一片转了看起来
+ *   ① 纯 node：引擎对十二章数据——每片的整片轮廓按顺序经过片的顶点、凸凹的方向对；有固定片的关只有 1 种解（同一片转了看起来
  *     一样的不重复算），没固定片的两关（1-B、3-B）= 答案 + 整块板转过的几种；固定片拿掉任何一片答案就不唯一；干扰片用不上；
  *     拼好之后每条接缝两边画出来的那一段重合；同一关不同时有大三角和圆弧；三角片上的圆弧只在第六章小球四周；小球是正圆。
  *   ② 页面文件：相对路径、不连外部网址、没有起点边、片所在的层不裁。
- *   ③ 首页（UI 2.0）：标题条、八条章节条（第 8 章制作中）、点一下就地展开十格、底下三颗圆点钉在屏幕底边，照设计图。
+ *   ③ 首页（UI 2.0）：标题条、十二条章节条（第 7 章起预设付费、网页模拟里照样能玩）、点一下就地展开十格、底下三颗圆点钉在屏幕
+ *     底边，照设计图。
  *   ④⑤⑥ 第一章从首页一路真拖真点玩通十关：固定片拖不走；B 关整块转过 120° 的解也算；放片只有对、错两种（站长 12-27）——角度
  *     不对 / 格子有片 / 和邻居对不上都放不进，场上已有那一片对不上的边亮红线；撤销 / 恢复、暂停菜单、保存、重开；第一次玩跳
  *     「点击旋转拼图」，点一下转 60°。
  *   ⑦ 几种手机尺寸：没有横向滚动、触屏拖得动。⑧ 开发者模式。⑩ 小烟花。
  *   ⑪ 第二章（一列，板在左、手牌区在右）：板上没有起点边；直边压在接缝上放不进、亮红线；直边片放在一列中间（直边朝外）放得进。
  *   ⑫ 第三章（方块 2×2，转 90°）；⑬ 第四章（方块一列，倒着从最上面一格拼）；⑮ 第五章；⑯ 第六章（小球：颜色固定、点它不转、
- *     放进尖朝下的格子也放得进）；⑰ 第七章（方块 3×3）。每章都从首页展开的十格一关关解锁着玩通。
- *   ⑭ 七十关：头一个放的是最后一格的片（不先放直边片），放得进——「先放哪一片都行」（站长 12-28）。
- *   ⑱ 七十关 × 两种屏幕：开局手牌区里每片（连干扰片）都整片在手牌区里、互不相碰；拼好之后连凸起都在屏幕里、在暂停键下面、
+ *     放进尖朝下的格子也放得进）；⑰ 第七章（方块 3×3）；⑲ 第八章（3×3 + 小球）；⑳ 第九章（4×4）；㉑ 第十章（4×4 + 小球）；
+ *     ㉒ 第十一章（十字形）；㉓ 第十二章（十字形 + 小球）。每章都从首页展开的十格一关关解锁着玩通。
+ *   ⑭ 每一关：头一个放的是最后一格的片（不先放直边片），放得进——「先放哪一片都行」（站长 12-28）。
+ *   ⑱ 每一关 × 两种屏幕：开局手牌区里每片（连干扰片）都整片在手牌区里、互不相碰；拼好之后连凸起都在屏幕里、在暂停键下面、
  *     在两颗键上面、（一列那两章）在手牌区左边（v2 修改说明第五节：片被裁、压住按钮、手牌区被屏幕底边切掉）。
  *   ⑨ 控制台没有报错。
  */
@@ -32,7 +37,7 @@ import { readFileSync } from 'node:fs';
 
 const BASE = (process.argv[2] || 'http://localhost:8872/').replace(/\/?$/, '/');
 const PART = process.argv[3] || 'all';
-const ONE = PART !== '2', TWO = PART !== '1';
+const ONE = PART === 'all' || PART === '1', TWO = PART === 'all' || PART === '2', THREE = PART === 'all' || PART === '3';
 const JD = BASE + 'jigsaw/';
 let fail = 0;
 const check = (n, ok, extra = '') => {
@@ -40,48 +45,63 @@ const check = (n, ok, extra = '') => {
   if (!ok) fail++;
 };
 
-// ── ① 引擎 × 七章数据（纯 node）──────────────────────────────────────────────
+// ── ① 引擎 × 十二章数据（纯 node）──────────────────────────────────────────────
 const E = await import(new URL('../public/jigsaw/js/engine.js', import.meta.url));
 const readJSON = (f) => JSON.parse(readFileSync(new URL('../public/jigsaw/chapters/' + f, import.meta.url), 'utf8'));
 const MAN = readJSON('index.json');
-const RAW = [1, 2, 3, 4, 5, 6, 7].map((n) => readJSON(`chapter${n}.json`));
+const NCH = 12;
+const RAW = Array.from({ length: NCH }, (_, i) => readJSON(`chapter${i + 1}.json`));
 const CHS = RAW.map((r) => E.buildChapter(r));
-const [ch, ch2, ch3, ch4, ch5, ch6, ch7] = CHS;
+const [ch, ch2, ch3, ch4, ch5, ch6, ch7, ch8, ch9, ch10, ch11, ch12] = CHS;
+const NLV = CHS.reduce((s, C) => s + C.levels.length, 0);
+const BALL_CHS = [6, 8, 10, 12];
 const same = (a, b) => a.every((c, i) => c.piece === b[i].piece && c.r === b[i].r);
 if (ONE) {
-  check('①a 清单：第 1–7 章指向 chapter1–7.json，第 8 章还没有内容；付费从第 9 章 A 关开始（第 1–8 章免费）',
-    [1, 2, 3, 4, 5, 6, 7].every((n) => MAN.chapters[n - 1].number === n && MAN.chapters[n - 1].file === `chapter${n}.json`) &&
-    MAN.chapters.length === 8 && MAN.chapters[7].number === 8 && !MAN.chapters[7].file &&
-    MAN.paywall && MAN.paywall.chapter === 9 && MAN.paywall.level === 'A');
-  const KINDS = [/^tri2$/, /^strip[5-9]$/, /^sq2$/, /^col[5-8]$/, /^tri3$/, /^tri3$/, /^sq3$/];
-  check('①b 七章各 10 关（A–J），板面照章：三角 4 格、三角一列 5–9 格、方块 2×2、方块一列 5–8 格、大三角 9 格（两章）、方块 3×3',
+  // 付费：站长 12-29「从第七章节就预设是付费章节了，但内容现在可以点开玩」——清单里记着从第 7 章起（enforce: false），网页模拟里不锁。
+  check('①a 清单：第 1–12 章指向 chapter1–12.json；付费预设从第 7 章 A 关起，但网页模拟里不锁（enforce: false）',
+    MAN.chapters.length === NCH && MAN.chapters.every((c, i) => c.number === i + 1 && c.file === `chapter${i + 1}.json`) &&
+    MAN.paywall && MAN.paywall.chapter === 7 && MAN.paywall.level === 'A' && MAN.paywall.enforce === false);
+  check('①a2 每章数据里写的章号就是它在清单里的号', RAW.every((r, i) => r.chapter === i + 1), RAW.map((r) => r.chapter).join());
+  const KINDS = [/^tri2$/, /^strip[5-9]$/, /^sq2$/, /^col[5-8]$/, /^tri3$/, /^tri3$/, /^sq3$/, /^sq3$/, /^sq4$/, /^sq4$/, /^cross$/, /^cross$/];
+  check('①b 十二章各 10 关（A–J），板面照章：三角 4 格、三角一列 5–9 格、方块 2×2、方块一列 5–8 格、大三角 9 格（两章）、方块 3×3（两章）、方块 4×4（两章）、十字形（两章）',
     CHS.every((C, i) => C.levels.length === 10 && C.levels.map((L) => L.letter).join('') === 'ABCDEFGHIJ' && RAW[i].levels.every((L) => KINDS[i].test(L.board.kind))),
     CHS.map((C) => C.levels.length).join());
   check('①b2 第 2 版数据里没有起点边（start_edges）；每关至少一片带直边的片',
     RAW.every((r) => r.levels.every((L) => !('start_edges' in L.board) && L.pieces.some((p) => p.edges.some((e) => e.label === '直边')))));
   // ①c 轮廓：每片都按顺序经过 BASE_POLY 的几个顶点（splitOutline 不抛错）；凸的边真往外凸、凹的真往里凹。
+  // 第 9–12 章有一种「削掉的角」：S 形边挨着圆弧凹的那个角，轮廓在两条曲线的交点（离顶点 0.117）拐过去、不经过顶点（engine.js
+  // splitOutline 上面那段）。那几个角另外量（①c4），不算进 ①c 的最远差。
+  const cutLog = [];
   {
     let worst = 0, signBad = [], n = 0;
-    for (const r of RAW) for (const L of r.levels) for (const p of L.pieces) {
+    RAW.forEach((r, ci) => { for (const L of r.levels) for (const p of L.pieces) {
       const base = E.BASE_POLY[p.edges.length];
-      for (const v of base) worst = Math.max(worst, Math.min(...p.outline.map((q) => Math.hypot(q[0] - v[0], q[1] - v[1]))));
+      base.forEach((v, k) => {
+        const d = Math.min(...p.outline.map((q) => Math.hypot(q[0] - v[0], q[1] - v[1])));
+        if (d >= E.VERTEX_TOL) cutLog.push({ c: ci + 1, tag: `${ci + 1}-${L.level}${p.id}@${k}`, d, labels: [p.edges[(k - 1 + p.edges.length) % p.edges.length].label, p.edges[k].label].sort().join('+') });
+        else worst = Math.max(worst, d);
+      });
       n++;
-    }
+    } });
     CHS.forEach((C) => C.levels.forEach((L) => L.pieces.forEach((p) => p.edges.forEach((e, k) => {
       const vs = e.curve.map(([, v]) => v);
       if (e.sign === '凸' && !(Math.max(...vs) > 0.02)) signBad.push(`${C.number}-${L.letter}${p.id}#${k}`);
       if (e.sign === '凹' && !(Math.min(...vs) < -0.02)) signBad.push(`${C.number}-${L.letter}${p.id}#${k}`);
     }))));
     check(`①c ${n} 片的整片轮廓都按顺序经过片的几个顶点（最远差 ${worst.toFixed(4)} 条边长，挨着圆弧凹的角数据削掉了一点）`, worst <= 0.01);
+    const cutBad = cutLog.filter((x) => x.c < 9 || !(x.d > 0.11 && x.d < 0.125) || x.labels !== 'S形+圆弧凹');
+    check(`①c4 削掉的角（${cutLog.length} 个）只在第 9–12 章、都是 S 形挨着圆弧凹的那个角、离顶点 0.11–0.125；画出来那一片不补回顶点（不长尖刺）`,
+      cutLog.length > 0 && cutBad.length === 0 && CHS.every((C) => C.levels.every((L) => L.pieces.every((p) => p.edges.every((e) => !e.curve.cutEnd || e.curve.length > 0)))),
+      cutBad.slice(0, 4).map((x) => `${x.tag}:${x.d.toFixed(3)} ${x.labels}`).join(' '));
     check('①c2 标着「凸」的边真往外凸、标着「凹」的真往里凹', signBad.length === 0, signBad.join(' '));
     const kinds = CHS.map((C) => Object.entries(C.shapes).map(([k, s]) => `${k}${s.name}:${s.kind}`).join(' '));
-    check('①c3 契合种类由数据推出：直边（8）不和谁契合，S 形（7）自配，其余凸凹配对；七章一致',
+    check('①c3 契合种类由数据推出：直边（8）不和谁契合，S 形（7）自配，其余凸凹配对；十二章一致',
       CHS.every((C) => Object.entries(C.shapes).every(([k, s]) => s.kind === (k === '8' ? 'flat' : k === '7' ? 'self' : 'pair'))), kinds[0]);
   }
   // 解：同一片转一下、边按 (形状, 凸凹) 看还是一模一样的两种摆法，算同一种（第六章的小球、三条边一样的片）。
   const key = (L, s) => s.map((c) => { const p = L.pieces[L.pieceIndex[c.piece]], n = p.edges.length; return c.piece + ':' + Array.from({ length: n }, (_, k) => { const e = p.edges[(k + c.r) % n]; return e.shape + (e.sign || ''); }).join(','); }).join(' ');
   const distinct = (L, sols) => [...new Map(sols.map((s) => [key(L, s), s])).values()];
-  const segAt = (B, place, L, si, ei) => { const s = B.slots[si], P = s.vs[ei], Q = s.vs[(ei + 1) % s.n]; return [P, ...E.edgePoints(P, Q, E.edgeCurve(E.edgeOf(null, L, place[si], si, ei)))]; };
+  const segAt = (B, place, L, si, ei) => { const s = B.slots[si], P = s.vs[ei], Q = s.vs[(ei + 1) % s.n], c = E.edgeCurve(E.edgeOf(null, L, place[si], si, ei)); return { pts: E.edgePath(P, Q, c), cut: [c.cutStart ? P : null, c.cutEnd ? Q : null].filter(Boolean) }; };
   const segD = (q, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy); };
   const toLine = (q, pl) => Math.min(...pl.slice(1).map((r, i) => segD(q, pl[i], r)));
   let geoMax = 0;
@@ -108,8 +128,9 @@ if (ONE) {
     // 两边的点数不一样（各自的轮廓采样），所以量「这一边每个点离那一边的折线多远」，两个方向都量。
     let dev = 0;
     for (const sm of B.seams) {
-      const a = segAt(B, ans, L, ...sm.a), b = segAt(B, ans, L, ...sm.b);
-      dev = Math.max(dev, ...a.map((q) => toLine(q, b)), ...b.map((q) => toLine(q, a)));
+      const a = segAt(B, ans, L, ...sm.a), b = segAt(B, ans, L, ...sm.b), cut = [...a.cut, ...b.cut];
+      const far = (q) => cut.every((v) => Math.hypot(q[0] - v[0], q[1] - v[1]) > E.CUT_TOL);
+      dev = Math.max(dev, ...a.pts.filter(far).map((q) => toLine(q, b.pts)), ...b.pts.filter(far).map((q) => toLine(q, a.pts)));
     }
     geoMax = Math.max(geoMax, dev);
     if (!(dev < 0.005)) bad.geo.push(`${tag}:${dev.toFixed(4)}`);
@@ -138,18 +159,41 @@ if (ONE) {
     }
     check('①j 三角那几章：圆弧只在第六章小球四周（圆弧凸只长在小球上、圆弧凹在答案里都挨着小球）', arcElse.length === 0 && arcNotBall.length === 0, arcElse.concat(arcNotBall).join(' '));
   }
-  // ①k 第六章：每关一个小球（id BALL），三条边都是圆弧凸，画出来正好是外接圆。
+  // ①j2 方块的小球章（第 8、10、12 章，补充说明第三节）：圆弧凸只长在小球上，圆弧凹在答案里都挨着小球；整章不用大三角。
   {
-    const C = CHS[5], bad6 = [];
-    for (const L of C.levels) {
-      const balls = L.pieces.filter((p) => p.is_ball);
-      if (balls.length !== 1 || balls[0].id !== 'BALL' || !balls[0].edges.every((e) => C.shapes[e.shape].name === '圆弧' && e.sign === '凸')) { bad6.push(L.letter + '球'); continue; }
-      const poly = E.pieceOutline(L.canon[3], balls[0].edges, 0), R = 0.5 / Math.sin(Math.PI / 3);
-      const ds = poly.map(([x, y]) => Math.hypot(x, y));
-      if (!ds.every((d) => Math.abs(d - R) < 2e-3)) bad6.push(`${L.letter}:${Math.min(...ds).toFixed(4)}–${Math.max(...ds).toFixed(4)}`);
+    const arcBad = [];
+    for (const C of CHS.filter((x) => [8, 10, 12].includes(x.number))) for (const L of C.levels) {
+      const ans = E.answerPlace(C, L), B = L.board;
+      L.pieces.forEach((p) => p.edges.forEach((e) => { const nm = C.shapes[e.shape].name; if ((nm === '圆弧' && e.sign === '凸' && !p.is_ball) || nm === '大三角') arcBad.push(`${C.number}-${L.letter}${p.id}:${nm}`); }));
+      B.slots.forEach((s, i) => s.nb.forEach((x, e) => {
+        const ed = E.edgeOf(C, L, ans[i], i, e);
+        if (C.shapes[ed.shape].name === '圆弧' && ed.sign === '凹' && !(x && ans[x.slot].piece === 'BALL')) arcBad.push(`${C.number}-${L.letter}${ans[i].piece}#${e}`);
+      }));
     }
-    check('①k 第六章每关一个小球：三条边都是圆弧凸，画出来正好是外接圆（半径 0.5774）', bad6.length === 0, bad6.join(' '));
-    check('①k2 别的章没有小球', CHS.filter((x) => x.number !== 6).every((x) => x.levels.every((L) => L.pieces.every((p) => !p.is_ball))));
+    check('①j2 第 8、10、12 章：圆弧凸只长在小球上、圆弧凹在答案里都挨着小球，不用大三角（补充说明第三节）', arcBad.length === 0, arcBad.slice(0, 6).join(' '));
+  }
+  // ①k 小球章（第 6、8、10、12 章）：每关一个小球（id BALL），每条边都是圆弧凸，画出来正好是外接圆（三角 0.5774、方块 0.7071）。
+  {
+    const badB = [];
+    for (const C of CHS.filter((x) => BALL_CHS.includes(x.number))) for (const L of C.levels) {
+      const balls = L.pieces.filter((p) => p.is_ball);
+      if (balls.length !== 1 || balls[0].id !== 'BALL' || !balls[0].edges.every((e) => C.shapes[e.shape].name === '圆弧' && e.sign === '凸')) { badB.push(`${C.number}-${L.letter}球`); continue; }
+      const n = balls[0].edges.length, poly = E.pieceOutline(L.canon[n], balls[0].edges, 0), R = 0.5 / Math.sin(Math.PI / n);
+      const ds = poly.map(([x, y]) => Math.hypot(x, y));
+      if (!ds.every((d) => Math.abs(d - R) < 2e-3)) badB.push(`${C.number}-${L.letter}:${Math.min(...ds).toFixed(4)}–${Math.max(...ds).toFixed(4)}`);
+    }
+    check('①k 第 6、8、10、12 章每关一个小球：每条边都是圆弧凸，画出来正好是外接圆（三角半径 0.5774、方块 0.7071）', badB.length === 0, badB.join(' '));
+    check('①k2 别的章没有小球', CHS.filter((x) => !BALL_CHS.includes(x.number)).every((x) => x.levels.every((L) => L.pieces.every((p) => !p.is_ball))));
+  }
+  // ①l 十字形（第 11、12 章）：14 格，从上到下每行 2-2-6-2-2，格子编号「行-列」、列号按 6 格宽的整体网格数（补充说明第二节）。
+  {
+    const ids = ['1-3', '1-4', '2-3', '2-4', '3-1', '3-2', '3-3', '3-4', '3-5', '3-6', '4-3', '4-4', '5-3', '5-4'];
+    const bad = [];
+    for (const C of [ch11, ch12]) for (const L of C.levels) {
+      const got = L.board.slots.map((s) => s.id).sort();
+      if (got.join() !== [...ids].sort().join() || L.board.outline.length !== 12) bad.push(`${C.number}-${L.letter}:${got.length}格 外框${L.board.outline.length}角`);
+    }
+    check('①l 十字形：14 格（1-3 1-4 / 2-3 2-4 / 3-1…3-6 / 4-3 4-4 / 5-3 5-4），板的外框 12 个角', bad.length === 0, bad.join(' '));
   }
   check('①m 方块点一下转 90°；三角 60°', E.rotStep(4) === 90 && E.rotStep(3) === 60);
   check('①n 整块板能转的：三角 4 格 120° / 240°，方块 2×2 90° / 180° / 270°',
@@ -300,9 +344,9 @@ if (ONE) {
     near(await rect(p, '.title'), [16, 53, 300, 62]) && ttl[0] === '51' && ttl[1] === '46' && ttl[2] === '39' && /^"?Isometra-Regular"?, "?Isometra"?/.test(ttl[3]), ttl.join(' | '));
   check('③b 右上角 i 键：56 × 56，右边和章节条对齐（387）、竖着对着标题条的中线', near(await rect(p, '#infoBtn'), [331, 53 + 61.86 / 2 - 28, 56, 56]), JSON.stringify(await rect(p, '#infoBtn')));
   const bars = await p.$$eval('.chap', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }));
-  check('③c 八条章节条（第 1–8 章）：371 × 61.86、左 16、从 127.23 开始每条隔 12.37（设计图）', bars.length === 8 && bars.every((b, i) => near(b, [16, 127.23 + 74.23 * i, 371, 61.86])), JSON.stringify(bars.slice(0, 2)));
+  check(`③c ${NCH} 条章节条（第 1–${NCH} 章）：371 × 61.86、左 16、从 127.23 开始每条隔 12.37（设计图）`, bars.length === NCH && bars.every((b, i) => near(b, [16, 127.23 + 74.23 * i, 371, 61.86])), JSON.stringify(bars.slice(0, 2)));
   const kinds = await p.$$eval('.chap', (els) => els.map((e) => e.dataset.kind));
-  check('③d 还没玩过：第 1–7 章灰条，第 8 章没有内容是深灰条', kinds.slice(0, 7).every((k) => k === 'none') && kinds[7] === 'soon', kinds.join());
+  check('③d 还没玩过：十二章都是灰条（第 7 章起预设付费，网页模拟里不锁，不画成深灰）', kinds.length === NCH && kinds.every((k) => k === 'none'), kinds.join());
   const num = await p.$eval('.chap text', (e) => [e.getAttribute('x'), +e.getAttribute('y') - e.closest('svg').viewBox.baseVal.y, e.getAttribute('font-size'), getComputedStyle(e).fontFamily]);
   check('③e 章节号：50 号 Chalkboard SE，基线照设计图（x 32、条顶下 48）', num[0] === '32' && Math.abs(num[1] - 48) < 0.01 && num[2] === '50' && /Chalkboard SE/.test(num[3]), num.join(' | '));
   // 平滑圆角：和设计图那条路径（第 1 章条，在 y 124）的右上角逐个数比
@@ -315,10 +359,13 @@ if (ONE) {
   const foot = await rect(p, '#moreBtn');
   const fs = await p.$eval('.foot', (e) => { const c = getComputedStyle(e), m = getComputedStyle(e.querySelector('.more')); return [c.position, c.backgroundImage, e.getBoundingClientRect().top, m.bottom, e.classList.contains('end'), m.opacity]; });
   check('③g 底下三颗圆点：162 × 32、左 120、离底 59（设计图 y 783），钉在屏幕底边；上面一段渐变淡没（不一刀切断）', near([foot[0], foot[2], foot[3]], [120, 162, 32]) && fs[3] === '59px' && fs[0] === 'fixed' && /linear-gradient/.test(fs[1]) && Math.abs(fs[2] - (783 - 12.37 - 48)) < 0.5, JSON.stringify([foot, fs]));
-  check('③g2 八条都放得下、下面没有更多：三颗圆点藏着（站长 12-29）', fs[4] === true, JSON.stringify(fs));
-  await p.click('.chap[data-n="8"]');
-  await p.waitForTimeout(200);
-  check('③h 第 8 章还没有内容：点了不展开，提示「制作中」', (await p.$$('.tile')).length === 0 && (await p.$eval('.toast', (e) => e.textContent)) === '制作中');
+  check(`③g2 ${NCH} 条放不下、下面还有：三颗圆点露着`, fs[4] === false && fs[5] === '1', JSON.stringify(fs));
+  await p.click('.chap[data-n="7"]');
+  await p.waitForSelector('.tile[data-n="7"]');
+  const t7s = await p.$$eval('.tile[data-n="7"]', (els) => els.map((e) => e.dataset.state));
+  check('③h 第 7 章（预设付费）：点了照样展开十格，A 能玩、其余没解锁（站长 12-29：网页模拟里可以点开玩）', t7s.length === 10 && t7s[0] === 'open' && t7s.slice(1).every((x) => x === 'locked'), t7s.join());
+  await p.click('.chap[data-n="7"]');
+  await p.waitForTimeout(100);
   await p.click('.chap[data-n="1"]');
   await p.waitForSelector('.tile');
   const tl = await p.$$eval('.tile', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.state, r.left, r.top, r.width, r.height, e.querySelectorAll('circle').length]; }));
@@ -349,14 +396,14 @@ if (ONE) {
   for (let i = 0; i < 3; i++) await p.click('#row-lang');
   await p.click('#bigI');
   await p.waitForSelector('.home');
-  check('③q 信息页回到首页', (await p.$$('.chap')).length === 8);
+  check('③q 信息页回到首页', (await p.$$('.chap')).length === NCH);
   // 从一关退出来回到的是 #/c/N：那一章展开着；在下面、被底栏挡住时滚过去
   await p.goto(JD + '#/c/7', { waitUntil: 'load' });
   await p.reload({ waitUntil: 'load' });
   await p.waitForSelector('.tile[data-n="7"]');
   const t7 = await p.$eval('.tile[data-n="7"][data-i="9"]', (e) => e.getBoundingClientRect().bottom);
   check('③r 打开 #/c/7：第 7 章展开着、十格滚到渐变上面看得见', t7 <= 722.63 + 0.5 && t7 > 127, String(t7));
-  // 三颗圆点：点一下往下滑一屏列表那么高（标题条下面到渐变上面：874 − 155.37 − 127.23 = 591.4）；一直点到底，到底了圆点藏起来
+  // 三颗圆点：点一下往下滑一屏列表那么高（标题条下面到渐变上面：722.63 − 127.23 = 595.4；原先写成 591.4，算错了——那时候八条章节页面短，一直取的是「滑到底」那一支，没露出来）；一直点到底，到底了圆点藏起来
   await p.evaluate(() => window.scrollTo(0, 0));
   await p.click('.chap[data-n="1"]');
   await p.click('.chap[data-n="2"]');
@@ -366,8 +413,8 @@ if (ONE) {
   const y1 = await p.evaluate(() => window.scrollY);
   for (let i = 0; i < 8 && !(await p.$eval('.foot', (e) => e.classList.contains('end'))); i++) { await p.click('#moreBtn'); await p.waitForTimeout(500); }
   const y2 = await p.evaluate(() => [window.scrollY, document.documentElement.scrollHeight - window.innerHeight]);
-  const lastBar = await p.$eval('.chap[data-n="8"]', (e) => e.getBoundingClientRect().bottom);
-  check('③s 点三颗圆点：下面的内容滑上来一屏（591，页面没那么长就滑到底）；一直点到底，最后一条停在渐变上面', Math.abs(y1 - Math.min(591.4, y2[1])) < 2 && y1 > 300 && Math.abs(y2[0] - y2[1]) < 1 && lastBar <= 722.63 + 0.5, JSON.stringify([y1, y2, lastBar]));
+  const lastBar = await p.$eval(`.chap[data-n="${NCH}"]`, (e) => e.getBoundingClientRect().bottom);
+  check('③s 点三颗圆点：下面的内容滑上来一屏（595.4，页面没那么长就滑到底）；一直点到底，最后一条停在渐变上面', Math.abs(y1 - Math.min(595.4, y2[1])) < 2 && y1 > 300 && Math.abs(y2[0] - y2[1]) < 1 && lastBar <= 722.63 + 0.5, JSON.stringify([y1, y2, lastBar]));
   const endOp = await p.$eval('#moreBtn', (e) => [e.closest('.foot').classList.contains('end'), getComputedStyle(e).pointerEvents]);
   check('③t 下面没有更多了：三颗圆点藏起来（站长 12-29）', endOp[0] && endOp[1] === 'none', endOp.join());
   await p.evaluate(() => window.scrollTo(0, 0));
@@ -609,7 +656,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   check('⑧a ?dev=1：左下角有 DEV 键', true);
   await p.click('#devBtn');
   await p.waitForSelector('.dev-panel #dSolve');
-  check('⑧b 开发者面板：跳关（第 1–7 章各 A–J，七十个）、看推理', (await p.$$eval('.dev-panel [data-go]', (e) => e.length)) === 70 && (await p.$$eval('.dev-reason li', (e) => e.length)) === ch.levels[0].intended_reasoning.length);
+  check(`⑧b 开发者面板：跳关（第 1–${NCH} 章各 A–J，${NLV} 个）、看推理；付费不锁，所以没有「假装已购买」`, (await p.$$eval('.dev-panel [data-go]', (e) => e.length)) === NLV && (await p.$$eval('.dev-reason li', (e) => e.length)) === ch.levels[0].intended_reasoning.length && (await p.$('#dPaid')) === null);
   await p.click('#dSolve');
   check('⑧c 一键摆好：过关', await won(p));
   const log = await p.evaluate(() => JSON.parse(localStorage.getItem('jigdrop.devlog') || '[]'));
@@ -870,12 +917,89 @@ if (TWO) {
   await ctx.close();
 }
 
-// ⑭ 七十关：一开局头一个放的是最后那一格的片（不是直边片），放得进。和 ⑬ 一起守着「第一片放哪一片都行」。
+}
+
+if (THREE) {
+/** 小球章：小球是固定的红色、别的片不发这个红；i === 0 时再量点它不转、不算一步。 */
+async function ballChecks(p, C, Lv, i, tag) {
+  const fill = await p.$eval('.pc[data-id="BALL"] .body', (e) => e.style.fill);
+  if (!/229, 57, 53|e53935/i.test(fill)) check(`${tag}e ${C.number}-${Lv.letter}：小球是固定的红色（#E53935）`, false, fill);
+  if (i !== 0) return;
+  const others = await p.$$eval('.pc:not([data-id="BALL"]) .body', (els) => els.map((e) => e.style.fill));
+  check(`${tag}e 第 ${C.number} 章小球是固定的红色（#E53935）、别的片不发这个红`, /229, 57, 53|e53935/i.test(fill) && others.every((f) => !/229, 57, 53|e53935/i.test(f)), fill);
+  const b0 = await G(p, (g) => ({ A: g.pos.BALL.A, h: g.hist.length }));
+  await tapPiece(p, 'BALL');
+  const b1 = await G(p, (g) => ({ A: g.pos.BALL.A, h: g.hist.length }));
+  check(`${tag}f 第 ${C.number} 章点小球：不转、不算一步`, b1.A === b0.A && b1.h === b0.h, JSON.stringify([b0, b1]));
+}
+/** 开局：板面几格、几边形、板在上手牌在下，手牌区里是除了固定片以外的每一片（4×4 带干扰片有 17 片）。 */
+async function boardShape(p, C, Lv, tag, n, what) {
+  const a0 = await p.evaluate(() => { const g = window.__jd.game; return { col: g.col, slots: g.slotPx.length, sides: g.slotPx.every((x) => x.vs.length === 4), hand: g.handIds.length }; });
+  check(`${tag}g ${C.number}-${Lv.letter}：${what}、板在上手牌在下，手牌区 ${Lv.pieces.length - Lv.prefilled.length} 片`, !a0.col && a0.slots === n && a0.sides && a0.hand === Lv.pieces.length - Lv.prefilled.length, JSON.stringify(a0));
+}
+// ⑲ 第八章：方块 3×3 加一个红色小球
+{
+  const ctx = await ctxOf(PHONE, freshLS);
+  const p = watch(await ctx.newPage(), '第八章');
+  await playChapter(p, ch8, '⑲', { each: async (Lv, i) => { await ballChecks(p, ch8, Lv, i, '⑲'); if (!i) await boardShape(p, ch8, Lv, '⑲', 9, '3×3 九个方格'); } });
+  await ctx.close();
+}
+// ⑳ 第九章：方块 4×4
+{
+  const ctx = await ctxOf(PHONE, freshLS);
+  const p = watch(await ctx.newPage(), '第九章');
+  await playChapter(p, ch9, '⑳', {
+    each: async (Lv, i) => {
+      if (i) return;
+      await boardShape(p, ch9, Lv, '⑳', 16, '4×4 十六个方格');
+      // 配色 12-29 扩到 13 种（那几章答案图里用的）：17 片的关，13 种都发出去了，同色的最多两片
+      const fills = await p.$$eval('.pc .body', (els) => els.map((e) => e.style.fill));
+      const cnt = Object.values(fills.reduce((m, f) => ((m[f] = (m[f] || 0) + 1), m), {}));
+      check(`⑳h 9-A（${fills.length} 片）：13 种颜色都发出去了，同一种最多两片`, fills.length === 17 && cnt.length === 13 && Math.max(...cnt) <= 2, cnt.join());
+    },
+  });
+  await ctx.close();
+}
+// ㉑ 第十章：方块 4×4 加小球
+{
+  const ctx = await ctxOf(PHONE, freshLS);
+  const p = watch(await ctx.newPage(), '第十章');
+  await playChapter(p, ch10, '㉑', { each: async (Lv, i) => { await ballChecks(p, ch10, Lv, i, '㉑'); if (!i) await boardShape(p, ch10, Lv, '㉑', 16, '4×4 十六个方格'); } });
+  await ctx.close();
+}
+// ㉒ 第十一章：十字形（每行 2-2-6-2-2）。板面的白底往里拐的那四个角，圆角要反着画（main.js drawBoard），不然鼓到板外面。
+{
+  const ctx = await ctxOf(PHONE, freshLS);
+  const p = watch(await ctx.newPage(), '第十一章');
+  await playChapter(p, ch11, '㉒', {
+    each: async (Lv, i) => {
+      if (i) return;
+      await boardShape(p, ch11, Lv, '㉒', 14, '十字形十四个方格');
+      const sweeps = await p.$eval('.boardbg', (e) => (e.getAttribute('d').match(/A[^A-Z]*/g) || []).map((a) => a.trim().split(/[\s,]+/)[4]));
+      check('㉒h 十字形的白底：12 个角，8 个往外拐的圆角、4 个往里拐的反着画', sweeps.length === 12 && sweeps.filter((x) => x === '1').length === 8 && sweeps.filter((x) => x === '0').length === 4, sweeps.join(''));
+    },
+  });
+  await ctx.close();
+}
+// ㉓ 第十二章：十字形加小球
+{
+  const ctx = await ctxOf(PHONE, freshLS);
+  const p = watch(await ctx.newPage(), '第十二章');
+  await playChapter(p, ch12, '㉓', { each: async (Lv, i) => { await ballChecks(p, ch12, Lv, i, '㉓'); if (!i) await boardShape(p, ch12, Lv, '㉓', 14, '十字形十四个方格'); } });
+  await ctx.close();
+}
+}
+
+if (TWO || THREE) {
+// ⑭ ⑱ 量哪几章：第二份第 1–7 章，第三份第 8–12 章（全跑就是十二章）。
+const LCHS = CHS.filter((C) => (TWO && C.number <= 7) || (THREE && C.number >= 8));
+const LTAG = `第 ${LCHS[0].number}–${LCHS[LCHS.length - 1].number} 章 ${LCHS.reduce((s, C) => s + C.levels.length, 0)} 关`;
+// ⑭ 每一关：一开局头一个放的是最后那一格的片（不是直边片），放得进。和 ⑬ 一起守着「第一片放哪一片都行」。
 {
   const ctx = await ctxOf(PHONE, freshLS);
   const p = watch(await ctx.newPage(), '先放哪一片都行');
   const bad = [];
-  for (const C of CHS) for (const Lv of C.levels) {
+  for (const C of LCHS) for (const Lv of C.levels) {
     await p.goto(JD + `?dev=1#/p/${C.number}/${Lv.letter}`, { waitUntil: 'load' }); // 只换 # 后面：同一页里 route() 换一关
     await inLevel(p, Lv.letter, C.number);
     const ans = E.answerPlace(C, Lv);
@@ -884,11 +1008,11 @@ if (TWO) {
     while (k > 0 && fixed.includes(ans[k].piece)) k--;
     if (!(await putPiece(p, ans[k].piece, k, ans[k].r))) bad.push(`${C.number}-${Lv.letter}`);
   }
-  check(`⑭ ${CHS.length} 章 ${CHS.reduce((s, C) => s + C.levels.length, 0)} 关：头一个放最后那一格的片（不先放直边片）都放得进`, bad.length === 0, bad.join(' '));
+  check(`⑭ ${LTAG}：头一个放最后那一格的片（不先放直边片）都放得进`, bad.length === 0, bad.join(' '));
   await ctx.close();
 }
 
-// ⑱ 七十关 × 两种屏幕：开局手牌区里每片（连干扰片）整片都在手牌区里、互不相碰；拼好之后连凸起都在屏幕里、在暂停键下面、
+// ⑱ 每一关 × 两种屏幕：开局手牌区里每片（连干扰片）整片都在手牌区里、互不相碰；拼好之后连凸起都在屏幕里、在暂停键下面、
 // 在两颗键上面、一列那两章在手牌区左边。v2 修改说明第五节：凸起被裁、板压住按钮、手牌区被屏幕底边切掉、干扰片看不全。
 // 量的是片的真实轮廓（沿 path 取点），不是外框：三角片转 60° 时外框比片大一圈，方块的凸起从左右竖边伸出去。
 {
@@ -900,7 +1024,7 @@ if (TWO) {
     const p = watch(await ctx.newPage(), `布局 ${w}×${h}`);
     const handBad = [], boardBad = [], tiny = [];
     let minSide = Infinity;
-    for (const C of CHS) for (const Lv of C.levels) {
+    for (const C of LCHS) for (const Lv of C.levels) {
       const tag = `${C.number}-${Lv.letter}`;
       await p.goto(JD + `?dev=1#/p/${C.number}/${Lv.letter}`, { waitUntil: 'load' });
       await inLevel(p, Lv.letter, C.number);
@@ -921,14 +1045,18 @@ if (TWO) {
       const bb = boxOf(on.flatMap((o) => o.pts));
       if (on.length !== Lv.board.slots.length || bb.x0 < -0.5 || bb.x1 > lim.W + 0.5 || bb.y0 < lim.pause - 0.5 || bb.y1 > lim.keys + 0.5 || (lim.col && bb.x1 > lim.hand + 0.5))
         boardBad.push(`${tag}:${JSON.stringify({ n: on.length, ...Object.fromEntries(Object.entries(bb).map(([k, v]) => [k, Math.round(v)])), ...lim })}`);
-      // 格子的边长（三角 = 边长；方块 = 边长）：太小手指点不中
+      // 格子的边长（三角 = 边长；方块 = 边长）：太小手指点不中。十字形一行 6 格、两头还有凸起，402 宽的屏幕上连凸起放下最多
+      // 394 / 6.84 ≈ 58，到不了 70——那几关要的是「宽度上已经放到最大」（layout() 里 (W − 2·4) / reachBox 的宽）。360 × 640 那种矮屏上
+      // 十字形先碰到高度（5 行），每格 47：那几关的下限放到 44（苹果《人机界面指南》建议的最小点按尺寸 44 pt），不为它改别的章的布局。
       const side = await G(p, (g) => { const v = g.slotPx[0].vs; return Math.hypot(v[1][0] - v[0][0], v[1][1] - v[0][1]); });
+      const ex = E.reachBox(Lv.board, Lv.pieces), wideMax = (394 * (w / 402)) / (ex.x1 - ex.x0);
+      const need = Math.min(w < 380 ? (Lv.board.bbox.w >= 6 ? 44 : 50) : 70, wideMax);
       minSide = Math.min(minSide, side);
-      if (side < (w < 380 ? 50 : 70)) tiny.push(`${tag}:${Math.round(side)}`);
+      if (side < need - 0.5) tiny.push(`${tag}:${Math.round(side)}`);
     }
-    check(`⑱a ${w}×${h}：七十关开局，手牌区里每片（连干扰片）整片在手牌区里、互不相碰，手牌区在屏幕里`, handBad.length === 0, handBad.slice(0, 6).join(' / '));
-    check(`⑱b ${w}×${h}：七十关拼好，连凸起都在屏幕里、暂停键下面、两颗键上面（一列那两章在手牌区左边）`, boardBad.length === 0, boardBad.slice(0, 4).join(' / '));
-    check(`⑱c ${w}×${h}：每关格子边长 ≥ ${w < 380 ? 50 : 70}（最小 ${Math.round(minSide)}）`, tiny.length === 0, tiny.join(' '));
+    check(`⑱a ${w}×${h}：${LTAG}开局，手牌区里每片（连干扰片）整片在手牌区里、互不相碰，手牌区在屏幕里`, handBad.length === 0, handBad.slice(0, 6).join(' / '));
+    check(`⑱b ${w}×${h}：${LTAG}拼好，连凸起都在屏幕里、暂停键下面、两颗键上面（一列那两章在手牌区左边）`, boardBad.length === 0, boardBad.slice(0, 4).join(' / '));
+    check(`⑱c ${w}×${h}：${LTAG}格子边长 ≥ ${w < 380 ? 50 : 70}；十字形一行 6 格放不下，${w < 380 ? '≥ 44' : '放到宽度允许的最大'}（最小 ${Math.round(minSide)}）`, tiny.length === 0, tiny.join(' '));
     await ctx.close();
   }
 }

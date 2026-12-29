@@ -58,16 +58,18 @@ function safeInsets() {
 // 片的颜色（12-27「改改」那一版制作说明）：沿用原来那张拼图页（/jigsaw-old/）那一套，数据里每片的 color 只是默认值，每次打开
 // 一关从这一套里随机重新发（Game.dealColors）。这十种就是两章数据里出现过的那十种（= 原来那一页九色那一套，再加十六色里的橄榄
 // 绿；第二章第 7 关十片，九种不够发）。颜色不是规则，只用来区分片。
-const BASE = ['#1431A3', '#20880F', '#A93C3B', '#343030', '#C16318', '#5173ED', '#7D1199', '#9A9A9A', '#89640F', '#536A1B'];
+// 第 9–12 章（12-29）一关最多 17 片，十种要撞好几对：照那几章答案图里用的，再加三种（#D44D19、#DE5E7C、#E8B46E，原来那一页
+// 十六色里那三种的近色），共 13 种。17 片的关还是会有几片同色——答案图上也是这样。
+const BASE = ['#1431A3', '#20880F', '#A93C3B', '#343030', '#C16318', '#5173ED', '#7D1199', '#9A9A9A', '#89640F', '#536A1B', '#D44D19', '#DE5E7C', '#E8B46E'];
 // 更多配色有哪几套（待定）：先放两套，和上面一格一格对应（发到第几种，换了配色还是第几种）。
 const PALETTES = [
   BASE,
-  ['#3E8EDE', '#43B05C', '#E5534B', '#4A4A4A', '#F2994A', '#7FB3FF', '#B57EDC', '#B4B4B4', '#D4A72C', '#8DB33A'],
-  ['#7A8CAB', '#7F9C82', '#B98584', '#6B6767', '#BC9A80', '#97A9D6', '#9D8AA8', '#ABABAB', '#B39E6E', '#97A37A'],
+  ['#3E8EDE', '#43B05C', '#E5534B', '#4A4A4A', '#F2994A', '#7FB3FF', '#B57EDC', '#B4B4B4', '#D4A72C', '#8DB33A', '#2BB3A3', '#E86A92', '#8E5A3C'],
+  ['#7A8CAB', '#7F9C82', '#B98584', '#6B6767', '#BC9A80', '#97A9D6', '#9D8AA8', '#ABABAB', '#B39E6E', '#97A37A', '#8FA9A3', '#C4A6A0', '#A39171'],
 ];
-// 色盲友好（待定）：Okabe–Ito 八色（对各种色觉都分得开）再补两种；十片的关总有两片只能靠明暗分。片上不写字母（站长 12-27：
+// 色盲友好（待定）：Okabe–Ito 八色（对各种色觉都分得开）再补两种，第 9–12 章再补三种 Paul Tol 那一套里的；十片以上的关总有几片只能靠明暗分。片上不写字母（站长 12-27：
 // 「色盲友好模式中板块不需要加字母」），红线另加虚线（style.css 的 .cb .clash），不靠颜色也认得出。
-const CB_COLORS = ['#0072B2', '#009E73', '#D55E00', '#000000', '#E69F00', '#56B4E9', '#CC79A7', '#9A9A9A', '#F0E442', '#5D3A9B'];
+const CB_COLORS = ['#0072B2', '#009E73', '#D55E00', '#000000', '#E69F00', '#56B4E9', '#CC79A7', '#9A9A9A', '#F0E442', '#5D3A9B', '#882255', '#44AA99', '#DDCC77'];
 const BALL_COLOR = '#E53935';
 const colorAt = (i) => (st.cb ? CB_COLORS : PALETTES[st.palette] || BASE)[i % BASE.length];
 
@@ -192,10 +194,15 @@ function levelState(ch, i) {
   if (DEV || i === 0 || isDone(ch.number, ch.levels[i - 1].letter)) return 'open';
   return 'locked';
 }
-/** 付费从哪一关开始（待定）：清单里 paywall = {"chapter": 2, "level": "A"}；现在是 null，所以全部免费。 */
+/**
+ * 付费从哪一关开始：清单里 paywall = {"chapter": 7, "level": "A", "enforce": false}——站长 12-29 定的：第 1–6 章免费，第 7 章起预设
+ * 是付费章节（交来的《设计要求总览》写「第 9 章起」，以站长这句为准），但**网页模拟里照样点开就能玩**，所以 enforce 是 false、这里
+ * 一律回 false。做成 App 的时候：点付费章跳出购买界面；没买也能进去看每章第一关的内容，但不能玩（那时候再实现，见《JigDrop上手指南》）。
+ * enforce 改成 true，网页模拟里就按旧的占位锁起来（深灰条、点了说「付费」，开发者面板能「假装已购买」）。
+ */
 function isPaid(n, i) {
   const pw = manifest && manifest.paywall;
-  if (!pw || st.purchased) return false;
+  if (!pw || !pw.enforce || st.purchased) return false;
   const li = typeof pw.level === 'string' ? pw.level.charCodeAt(0) - 65 : (pw.level || 1) - 1;
   return n > pw.chapter || (n === pw.chapter && i >= li);
 }
@@ -741,6 +748,8 @@ class Game {
     // 白色板面（圆角 7，设计图上那张三角）+ 每一格的虚线轮廓。
     const out = this.B.outline.map((p) => this.toPx(p));
     const rr = 7 * U;
+    // 十字形（第 11、12 章）有往里拐的角：那几个角的圆弧要反着画（sweep 0），不然圆角鼓到板外面去。原先的板全是凸的，一律 1。
+    const area = out.reduce((s, P, i) => { const Q = out[(i + 1) % out.length]; return s + P[0] * Q[1] - Q[0] * P[1]; }, 0);
     let d = '';
     out.forEach((V, i) => {
       const A = out[(i - 1 + out.length) % out.length], B = out[(i + 1) % out.length];
@@ -751,7 +760,8 @@ class Game {
       const P1 = [V[0] + (ua[0] / la) * tl, V[1] + (ua[1] / la) * tl];
       const P2 = [V[0] + (ub[0] / lb) * tl, V[1] + (ub[1] / lb) * tl];
       const r = tl * Math.tan(th / 2);
-      d += `${i ? 'L' : 'M'}${P1[0]},${P1[1]}A${r},${r} 0 0 1 ${P2[0]},${P2[1]}`;
+      const turn = (V[0] - A[0]) * (B[1] - V[1]) - (V[1] - A[1]) * (B[0] - V[0]);
+      d += `${i ? 'L' : 'M'}${P1[0]},${P1[1]}A${r},${r} 0 0 ${turn * area > 0 ? 1 : 0} ${P2[0]},${P2[1]}`;
     });
     const cells = this.slotPx.map((s) => `<path class="cell" d="M${s.vs.map((p) => p.join(',')).join('L')}Z"/>`).join('');
     // 板上不标起点边（v2 修改说明第二节：「删掉旧版的黑色实线起点边、白色虚线起点边」）——直边片放哪、朝哪由玩家推。
@@ -814,7 +824,7 @@ class Game {
         const s = this.slotPx[si], n = s.vs.length;
         const P = s.vs[ei], Q = s.vs[(ei + 1) % n];
         const e = E.edgeOf(this.ch, this.lv, place[si], si, ei);
-        const pts = [P, ...E.edgePoints(P, Q, E.edgeCurve(e))];
+        const pts = E.edgePath(P, Q, E.edgeCurve(e));
         paths.push(`<path class="clash" d="M${pts.map((p) => p.map((v) => v.toFixed(1)).join(',')).join('L')}"/>`);
       }
     }

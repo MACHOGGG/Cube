@@ -78,18 +78,25 @@ export const BASE_POLY = { 3: [[0, 0], [0.5, SQ3], [1, 0]], 4: [[0, 1], [1, 1], 
  * 轮廓不一定从顶点开始（凹口那一片常从凹口中间开始），所以先找每个顶点在轮廓里是第几个点，再按顶点切。
  * 顶点认 0.02 条边长以内最近的那个点：挨着圆弧凹的那个角，数据把尖削掉了 0.0087（第六章小球四周那几片，v2 修改报告
  * 「尖角不会过细」）——切的时候那一点当成顶点本身，画出来差不到一个像素。
+ * 削掉的角（第 9–12 章，12-29）：S 形边挨着圆弧凹的那个角，两条曲线在离顶点 0.117 条边长的地方交叉，数据在交点处拐过去，
+ * 轮廓不经过顶点（交点外面那一小块不是这一片的；数据就是这么给的，原样照画）。0.02 以内
+ * 找不到点时，在 CUT_TOL 以内找最近的那一点当这个角：前一条边的曲线最后一点就是它（curve.cutEnd），后一条边记下它
+ * （curve.cutStart，画单条边时从这里起笔），画整片时那个顶点不补回去——补回去就是一根尖刺。CUT_TOL 以内也找不到才抛错。
  * 找不到顶点、或者顶点的次序不对就抛错——那是数据和 piece_edge_order 对不上，画出来一定是错的，不能静默。
  */
 export const VERTEX_TOL = 0.02;
+export const CUT_TOL = 0.15;
 export function splitOutline(outline, n) {
   const base = BASE_POLY[n];
   if (!base) throw new Error(`splitOutline：不认识 ${n} 条边的片`);
   const pts = outline.map(([x, y]) => [x, -y]);
   if (pts.length > 1 && Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 1e-6) pts.pop();
   const vs = base.map(([x, y]) => [x, -y]);
-  const at = vs.map((v) => {
-    let best = -1, bd = VERTEX_TOL;
+  const cut = vs.map(() => false);
+  const at = vs.map((v, k) => {
+    let best = -1, bd = CUT_TOL;
     pts.forEach((q, i) => { const d = Math.hypot(q[0] - v[0], q[1] - v[1]); if (d < bd) { bd = d; best = i; } });
+    cut[k] = best >= 0 && bd >= VERTEX_TOL;
     return best;
   });
   if (at.some((i) => i < 0)) throw new Error('splitOutline：轮廓没经过片的某个顶点');
@@ -98,14 +105,17 @@ export function splitOutline(outline, n) {
   if (steps.reduce((x, y) => x + y, 0) !== m) throw new Error('splitOutline：顶点在轮廓里的次序不对（不是顺时针？）');
   return vs.map((P, k) => {
     const Q = vs[(k + 1) % n], dx = Q[0] - P[0], dy = Q[1] - P[1], L2 = dx * dx + dy * dy;
+    // edgePoints 的反算：X = P + u·(dx, dy) + v·(dy, −dx)。
+    const uv = ([x, y]) => [((x - P[0]) * dx + (y - P[1]) * dy) / L2, ((x - P[0]) * dy - (y - P[1]) * dx) / L2];
     const out = [];
-    for (let s = 1; s < steps[k]; s++) {
-      const [x, y] = pts[(at[k] + s) % m];
-      // edgePoints 的反算：X = P + u·(dx, dy) + v·(dy, −dx)。
-      const u = ((x - P[0]) * dx + (y - P[1]) * dy) / L2, v = ((x - P[0]) * dy - (y - P[1]) * dx) / L2;
+    const endCut = cut[(k + 1) % n];
+    for (let s = 1; s < steps[k] + (endCut ? 1 : 0); s++) {
+      const [u, v] = uv(pts[(at[k] + s) % m]);
       if (out.length && Math.abs(out[out.length - 1][0] - u) < 1e-9 && Math.abs(out[out.length - 1][1] - v) < 1e-9) continue;
       out.push([u, v]);
     }
+    if (endCut) out.cutEnd = true;
+    if (cut[k]) out.cutStart = uv(pts[at[k]]);
     return out;
   });
 }
@@ -139,8 +149,13 @@ export function edgePoints(P, Q, curve) {
   const dx = Q[0] - P[0], dy = Q[1] - P[1];
   // 顺时针多边形（屏幕坐标）的外法向 × 边长 = (dy, -dx)。
   const out = curve.map(([u, v]) => [P[0] + u * dx + v * dy, P[1] + u * dy - v * dx]);
-  out.push([Q[0], Q[1]]);
+  if (!curve.cutEnd) out.push([Q[0], Q[1]]); // 削掉的角：曲线最后一点就是那个角，不补顶点
   return out;
+}
+/** 单独一条边从头到尾（描红线用）：起点是 P，起点那个角削掉了就从交点起笔。 */
+export function edgePath(P, Q, curve) {
+  const head = curve.cutStart ? edgePoints(P, Q, Object.assign([curve.cutStart], { cutEnd: true })) : [[P[0], P[1]]];
+  return [...head, ...edgePoints(P, Q, curve)];
 }
 
 /** 片放在多边形 vs 上、旋转 r 时的整片轮廓。 */
@@ -148,11 +163,12 @@ export function pieceOutline(vs, edges, r) {
   const n = vs.length, pts = [];
   for (let i = 0; i < n; i++) {
     const P = vs[i], Q = vs[(i + 1) % n];
-    if (i === 0) pts.push([P[0], P[1]]);
     const e = edges[(i + r) % n];
+    if (i === 0 && !edgeCurve(e).cutStart) pts.push([P[0], P[1]]);
     pts.push(...edgePoints(P, Q, edgeCurve(e)));
   }
-  pts.pop(); // 最后一个点 = 起点
+  // 最后一个点 = 起点（起点那个角削掉了的话两头都没补顶点，不用去掉）
+  if (!edgeCurve(edges[(n - 1 + r) % n]).cutEnd) pts.pop();
   return pts;
 }
 
@@ -299,11 +315,12 @@ export function buildChapter(data) {
     const pieces = L.pieces.map((p) => {
       const curves = splitOutline(p.outline, p.edges.length);
       const edges = p.edges.map((e, k) => {
-        const kind = classify(e, curves[k]);
+        const c = curves[k], core = c.cutEnd ? c.slice(0, -1) : c;
+        const kind = classify(e, core);
         const prev = shapes[e.shape];
         if (prev && prev.kind !== kind) throw new Error(`第 ${data.chapter} 章第 ${L.level} 关 ${p.id}：形状 ${e.shape} 一会儿是 ${prev.kind}、一会儿是 ${kind}`);
         if (!prev) shapes[e.shape] = { kind, name: String(e.label || '').replace(/[凸凹]$/, '') };
-        return { ...e, curve: kind === 'flat' ? [] : curves[k] };
+        return { ...e, curve: kind === 'flat' ? Object.assign(c.cutEnd ? [c[c.length - 1]] : [], { cutEnd: c.cutEnd, cutStart: c.cutStart }) : c };
       });
       return { ...p, edges };
     });
