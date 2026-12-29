@@ -1,9 +1,10 @@
 /**
  * JigDrop（暂名）网页模拟：界面和流程。
  *
- * 四屏，照站长的 UI 1.0 设计图（iPhone 17 Pro，402 × 874）：
- *   ① 首页：章节条  #/         ② 信息页  #/info
- *   ③ 章节页：A–J   #/c/1      ④ 游戏页  #/p/1/A（暂停菜单、过关是游戏页上的浮层）
+ * 三屏，照站长的设计图（iPhone 17 Pro，402 × 874；首页 12-29 换成 UI 2.0，信息页、游戏页还是 UI 1.0）：
+ *   ① 首页：章节条，点一下就地展开这一章的十关  #/（#/c/1 = 首页、把第 1 章展开）
+ *   ② 信息页  #/info      ③ 游戏页  #/p/1/A（暂停菜单、过关是游戏页上的浮层）
+ * UI 1.0 里单独的章节页（A–J 十条）12-29 并进了首页。
  *
  * 尺寸一律写「设计图上的像素」，乘 --u（= 屏幕宽 / 402，电脑上封顶 1）。章节条、关卡条里的数字和字母用 SVG 文字画，
  * 基线和设计图逐像素对得上（设计图本身就是 SVG，tspan 的 y 就是基线）。
@@ -86,12 +87,53 @@ const ICON = {
 const icon = (k, size = 24, sw = 2.3) =>
   `<svg class="ic" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="#fff" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
-// 右上角那颗：设计图上的 54 × 54 圆，#555，白色的 i（圆点 + 圆头竖条）。
-const I_BTN = '<svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="27" class="f-btn"/><circle cx="26.5" cy="15.5" r="9.5" fill="#fff"/><rect x="22" y="27" width="10" height="20" rx="5" fill="#fff"/></svg>';
+// UI 2.0 首页右上角那颗：56 × 56（设计图 r28），里面的 i 照设计图（圆点 r9.5、竖条 10 × 20 圆头），设计图上圆点往左偏了 0.52，收回到正中。
+const I_BTN2 = '<svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="28" class="f-btn"/><circle cx="28" cy="15.5" r="9.5" fill="#fff"/><rect x="23" y="29" width="10" height="20" rx="5" fill="#fff"/></svg>';
 const PAUSE_BTN = '<svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="27" class="f-btn"/><rect x="14" y="17" width="10" height="20" rx="5" fill="#fff"/><rect x="30" y="17" width="10" height="20" rx="5" fill="#fff"/></svg>';
 const roundBtn = (k) => `<svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="27" class="f-btn"/><g transform="translate(14 14) scale(1.0833)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</g></svg>`;
-// 章节条右边的播放三角：设计图上那一条路径原样搬过来（圆角三角，转 90°）。
-const PLAY_D = 'M355.087736,120.040749 L375.370554,158.790013 C377.419523,162.704462 375.907253,167.538767 371.992805,169.587736 C370.847967,170.186987 369.575008,170.5 368.282818,170.5 L327.717182,170.5 C323.298904,170.5 319.717182,166.918278 319.717182,162.5 C319.717182,161.20781 320.030195,159.934851 320.629446,158.790013 L340.912264,120.040749 C342.961233,116.126301 347.795538,114.614031 351.709987,116.663 C353.15362,117.418652 354.332084,118.597116 355.087736,120.040749 Z';
+
+/* ── UI 2.0 首页的形状（照 JigDrop UI 2.0 那三张 SVG） ─────────────────────── */
+
+// 设计图的圆角不是圆弧，是 Sketch 的「平滑圆角」：每个角三段贝塞尔，从边上离角 E 的地方弯进去。下面这一组是从章节条那条路径
+// （371 × 61.86，E = 25.45）量出来、除以 E 的；关卡格（E 16.67）、用时牌（E 15.38）照同一组缩放——和设计图里各自那条路径差不到
+// 0.12 像素。CSS 的 border-radius 只有圆弧，画不出这个形状，所以这几样都用 SVG 路径画。
+const SQ = [[0.658566, 0, 0.527074, 0.036473, 0.402006, 0.104962], [0.273947, 0.173451, 0.173451, 0.273947, 0.104962, 0.402006], [0.036473, 0.527074, 0, 0.658566, 0, 1]];
+function rrPath(x, y, w, h, E0) {
+  const e = Math.min(E0, w / 2, h / 2), f = (v) => +v.toFixed(3);
+  // 一个角：K 是角上那一点，a 指回来时那条边、b 指出去那条边（单位向量）；每个点 = K + a·SQ[k]·e + b·SQ[k+1]·e。
+  const corner = (K, a, b) => SQ.map((c) => 'C' + [0, 2, 4].map((k) => `${f(K[0] + (a[0] * c[k] + b[0] * c[k + 1]) * e)},${f(K[1] + (a[1] * c[k] + b[1] * c[k + 1]) * e)}`).join(' ')).join(' ');
+  return `M${f(x + e)},${f(y)} L${f(x + w - e)},${f(y)} ${corner([x + w, y], [-1, 0], [0, 1])}`
+    + ` L${f(x + w)},${f(y + h - e)} ${corner([x + w, y + h], [0, -1], [-1, 0])}`
+    + ` L${f(x + e)},${f(y + h)} ${corner([x, y + h], [1, 0], [0, -1])}`
+    + ` L${f(x)},${f(y + e)} ${corner([x, y], [0, 1], [1, 0])} Z`;
+}
+// 章节条右边那颗朝下的圆角三角：设计图上那条路径原样搬来（尖朝上画的，设计图转了 180°），挪到外框中心在原点。
+const TRI_D = 'M367.346759,154.447576 C368.075073,154.826651 368.669091,155.420669 369.048166,156.148983 L376.661213,170.775883 C377.681149,172.735481 376.919403,175.150871 374.959805,176.170808 C374.389479,176.467652 373.756,176.622642 373.113047,176.622642 L357.886953,176.622642 C355.677814,176.622642 353.886953,174.831781 353.886953,172.622642 C353.886953,171.979688 354.041942,171.346209 354.338787,170.775883 L361.951834,156.148983 C362.971771,154.189385 365.387161,153.427639 367.346759,154.447576 Z';
+const TRI_C = [365.784, 165.025];
+// 尺寸（设计图像素）：章节条 371 × 61.86；条与条之间 12.37；关卡格 49.67 × 49.78，横着隔 12.41、竖着隔 12.44（设计图就是这几个数）。
+const BAR = { w: 371, h: 61.86, e: 25.451, gap: 12.37 };
+const TILE = { w: 49.67, h: 49.78, e: 16.665, gx: 12.41, gy: 12.44 };
+// 骰子点（相对格子中心）。设计图上每一颗都往右下偏了 0.62，收回到正中（站长 12-29：没对齐的按居中）；两点一排、四点、五点
+// 的格距 9.31 / 9.33 统一成 9.32，三列那几种照设计图 13.66 / 12.44（六点两排 ±6.22）。三点、七点、八点的摆法照设计图。
+const PIPS = (() => {
+  const a = 9.32, X = 13.66, Y = 12.44, y6 = 6.22;
+  const row = (y, xs) => xs.map((x) => [x, y]);
+  return [
+    [[0, 0]],
+    row(0, [-a, a]),
+    [[-a, -a], [a, -a], [a, a]],
+    [[-a, -a], [a, -a], [-a, a], [a, a]],
+    [[-a, -a], [a, -a], [0, 0], [-a, a], [a, a]],
+    [...row(-y6, [-X, 0, X]), ...row(y6, [-X, 0, X])],
+    [...row(-Y, [-X, 0, X]), ...row(0, [-X, 0, X]), ...row(Y, [-X])],
+    [...row(-Y, [-X, 0, X]), ...row(0, [-X, 0, X]), ...row(Y, [-X, 0])],
+    [...row(-Y, [-X, 0, X]), ...row(0, [-X, 0, X]), ...row(Y, [-X, 0, X])],
+  ];
+})();
+const PIP_R = 5.59, PIP10_R = 14.28; // 第十关是一颗大圆点
+// 每一章的颜色（UI 2.0）：第 1–3 章照设计图；第 4 章起设计图上还没有（待定，先配五种看得清白字的）。没有的章节轮着用。
+const CHAP_COLORS = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)', 'var(--c7)', 'var(--c8)'];
+const chapColor = (n) => CHAP_COLORS[(n - 1) % CHAP_COLORS.length];
 
 /* ── 小工具 ─────────────────────────────────────────────────────────────── */
 
@@ -157,7 +199,6 @@ function isPaid(n, i) {
   const li = typeof pw.level === 'string' ? pw.level.charCodeAt(0) - 65 : (pw.level || 1) - 1;
   return n > pw.chapter || (n === pw.chapter && i >= li);
 }
-function chapterDone(ch) { return ch.levels.every((lv) => isDone(ch.number, lv.letter)); }
 
 /* ── 路由 ───────────────────────────────────────────────────────────────── */
 
@@ -178,51 +219,222 @@ async function route() {
   const [a, b, c] = h.split('/');
   await loadManifest();
   if (a === 'info') return renderInfo();
-  if (a === 'c' && b) return renderChapter(+b);
+  if (a === 'c' && b) return renderHome(+b);
   if (a === 'p' && b && c) return renderPlay(+b, c);
   return renderHome();
 }
 window.addEventListener('hashchange', route);
 
-/* ── ① 首页 ─────────────────────────────────────────────────────────────── */
+/* ── ① 首页（UI 2.0）：章节条，点一下就地展开这一章的十关 ──────────────────── */
 
-async function currentChapter() {
-  const m = await loadManifest();
-  let cur = null;
-  for (const c of m.chapters) {
-    if (!c.file) continue;
-    const ch = await loadChapter(c.number);
-    cur = c.number;
-    if (!chapterDone(ch)) break;
-  }
-  return cur;
+// 哪几章展开着：只记在这一次打开的页面里（不存档）。从一关里出来回到 #/c/N，那一章照样展开着。设计图第三张两章同时展开，
+// 所以是一组，不是「只开一个」。
+const openChaps = new Set();
+// 纵向尺寸（设计图像素）：标题条顶 53、高 61.86；章节条从标题条下面隔 12.37 开始，条与条之间也是 12.37（设计图第一张前六条
+// 隔 12.37、后三条隔 9.14，统一成 12.37）。展开的十格上下各留 24.69（设计图第三张 24.91 / 24.46，第二张 25.14 / 30.23，取第三张
+// 的平均）。底下三颗圆点在最后一条下面 25（圆心再往下 16）。
+const HEAD_Y = 53, PAD_T = 24.69;
+function chapInfo(c, ch) {
+  if (!c.file || !ch) return { kind: 'soon', done: 0 };
+  if (isPaid(c.number, 0)) return { kind: 'paid', done: 0 };
+  const done = ch.levels.filter((lv) => isDone(c.number, lv.letter)).length;
+  const total = ch.levels.reduce((t, lv) => t + ((store.done[keyOf(c.number, lv.letter)] || {}).best || 0), 0);
+  return { kind: done === ch.levels.length ? 'full' : done ? 'part' : 'none', done, total, n: ch.levels.length };
 }
-async function renderHome() {
-  window.scrollTo(0, 0);
+function barSVG(c, info, y, open) {
+  const X = 16, W = BAR.w, H = BAR.h, col = chapColor(c.number);
+  let body;
+  // 四种样子（设计图第一张）：做完 = 整条章节色 + 用时牌（这一章十关最佳用时之和，待定）；做了一部分 = 白条 + 章节色那一段
+  // （宽 = 圆角 + 其余 × 做完几关 / 十，第 2 章 4 关 164、第 3 章 6 关 232，两处都对得上）；还没做 = 灰条；没内容 / 付费 = 深灰条，
+  // 三角描蓝边（灰条以上描深灰边）。
+  if (info.kind === 'full') body = `<path d="${rrPath(X, y, W, H, BAR.e)}" style="fill:${col}"/>`;
+  else if (info.kind === 'part') body = `<path d="${rrPath(X, y, W, H, BAR.e)}" fill="#fff"/><path d="${rrPath(X, y, BAR.e + (W - BAR.e) * info.done / info.n, H, BAR.e)}" style="fill:${col}"/>`;
+  else body = `<path d="${rrPath(X, y, W, H, BAR.e)}" class="${info.kind === 'none' ? 'f-gray' : 'f-dark'}"/>`;
+  const badge = info.kind === 'full' ? `<path d="${rrPath(254, y + 8.93, 86, 44, 15.38)}" class="f-btn"/><text x="297" y="${y + 38}" text-anchor="middle" class="num" font-size="23" fill="#fff">${fmtTime(info.total)}</text>` : '';
+  const dark = info.kind === 'soon' || info.kind === 'paid';
+  // 三角：设计图上那条路径转 180°（尖朝下），转的中心（三角的重心）对着条的竖直中线，横着离条的右端 21.5。展开着的那一章不转
+  // （尖朝上，站长 12-29）。
+  const tri = `<g class="tri" data-tx="${X + 349.5}" data-ty="${y + H / 2}" transform="${triAt(X + 349.5, y + H / 2, open ? 0 : 180)}"><path d="${TRI_D}" fill="#fff" stroke-width="4" class="${dark ? 's-blue' : 's-dark'}"/></g>`;
+  return body + `<text x="32" y="${y + 48}" class="num" font-size="50" fill="#fff">${c.number}</text>` + badge + tri;
+}
+const triAt = (tx, ty, deg) => `translate(${tx} ${ty}) rotate(${+deg.toFixed(2)}) translate(${-TRI_C[0]} ${-TRI_C[1]})`;
+/** 三角转个方向：SVG 里的 <g> 用 CSS transform 转不准中心（transform-origin 认的是整张 svg 的原点），所以逐帧改它的 transform。 */
+function turnTri(g, from, to, ms) {
+  const tx = +g.dataset.tx, ty = +g.dataset.ty, t0 = performance.now();
+  // 回弹：末尾冲过去一点再回来（easeOutBack）。
+  const ease = (t) => { const c = 1.9; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2; };
+  const step = (now) => {
+    const t = Math.min(1, (now - t0) / ms);
+    g.setAttribute('transform', triAt(tx, ty, from + (to - from) * ease(t)));
+    if (t < 1 && g.isConnected) requestAnimationFrame(step);
+  };
+  g.setAttribute('transform', triAt(tx, ty, from));
+  requestAnimationFrame(step);
+}
+function tileSVG(x, y, i, done, col) {
+  const cx = x + TILE.w / 2, cy = y + TILE.h / 2;
+  const bg = done ? `style="fill:${col}"` : 'fill="#fff"', dot = done ? 'fill="#fff"' : `style="fill:${col}"`;
+  const pips = i === 9 ? `<circle cx="${cx}" cy="${cy}" r="${PIP10_R}" ${dot}/>` : PIPS[i].map(([dx, dy]) => `<circle cx="${+(cx + dx).toFixed(2)}" cy="${+(cy + dy).toFixed(2)}" r="${PIP_R}" ${dot}/>`).join('');
+  return `<path d="${rrPath(x, y, TILE.w, TILE.h, TILE.e)}" ${bg}/>${pips}`;
+}
+const homeScroll = {};
+async function renderHome(expand) {
+  if (expand) openChaps.add(expand);
+  const keepY = renderHome.again ? window.scrollY : 0;
+  renderHome.again = false;
   const m = await loadManifest();
-  const cur = await currentChapter();
-  const bars = m.chapters.map((c) => `
-    <button class="chap" data-n="${c.number}" aria-label="${esc(L().chapter(c.number))}${c.file ? '' : ' · ' + esc(L().soon)}">
-      <svg viewBox="0 0 367 125" aria-hidden="true">
-        <rect width="367" height="125" rx="16" class="${c.number === cur ? 'f-blue' : 'f-gray'}"/>
-        <text x="24" y="92" class="num" font-size="95" fill="#fff">${c.number}</text>
-        <path d="${PLAY_D}" fill="#fff" transform="translate(-17 -76) translate(348 138.5) rotate(90) translate(-348 -138.5)"/>
-      </svg>
-    </button>`).join('');
-  app.innerHTML = `<main class="screen home">
-    <button class="cbtn r" id="infoBtn" aria-label="${esc(L().info)}">${I_BTN}</button>
-    <div class="chaps">${bars}</div>
+  const T = L();
+  const rows = [];
+  let y = HEAD_Y + BAR.h + BAR.gap;
+  for (const c of m.chapters) {
+    const ch = c.file ? await loadChapter(c.number) : null;
+    const info = chapInfo(c, ch);
+    const open = !!ch && info.kind !== 'paid' && openChaps.has(c.number);
+    const label = T.chapter(c.number) + (info.kind === 'soon' ? ' · ' + T.soon : info.kind === 'paid' ? ' · ' + T.paid : info.kind === 'full' ? ' · ' + fmtTime(info.total) : ` · ${info.done}/${info.n}`);
+    rows.push(`<button class="chap" data-n="${c.number}" data-kind="${info.kind}" style="top:${px(y)}" aria-label="${esc(label)}"${ch && info.kind !== 'paid' ? ` aria-expanded="${open}"` : ''}>
+      <svg viewBox="16 ${y} ${BAR.w} ${BAR.h}" aria-hidden="true">${barSVG(c, info, y, open)}</svg></button>`);
+    y += BAR.h;
+    if (open) {
+      y += PAD_T;
+      const x0 = 201 - (5 * TILE.w + 4 * TILE.gx) / 2;
+      ch.levels.forEach((lv, i) => {
+        const s = levelState(ch, i), tx = x0 + (i % 5) * (TILE.w + TILE.gx), ty = y + Math.floor(i / 5) * (TILE.h + TILE.gy);
+        const rec = store.done[keyOf(c.number, lv.letter)];
+        rows.push(`<button class="tile" data-n="${c.number}" data-i="${i}" data-state="${s}" style="left:${px(tx)};top:${px(ty)}" aria-label="${esc(T.level(c.number, lv.letter))}${rec ? ' · ' + fmtTime(rec.best) : s === 'locked' ? ' · ' + esc(T.locked) : ''}"${s === 'locked' || s === 'paid' ? ' aria-disabled="true"' : ''}>
+          <svg viewBox="${tx} ${ty} ${TILE.w} ${TILE.h}" aria-hidden="true">${tileSVG(tx, ty, i, s === 'done', chapColor(c.number))}</svg></button>`);
+      });
+      y += Math.ceil(ch.levels.length / 5) * (TILE.h + TILE.gy) - TILE.gy + PAD_T;
+    }
+    y += BAR.gap;
+  }
+  // 底下那三颗圆点：三张设计图里都在 y 799，展开之后列表变长也不动——它钉在屏幕底边（离底 59），列表在它上面滚。站长 12-29：
+  // 下面不要一刀切断，渐变淡没；三颗点的意思是「下面还有」，点一下把下面的内容滑上来（和手指往上滑一样）。
+  // 底栏：圆点上面 12.37 起是实心底色，再往上 48 是渐变（从透明到底色）。列表最后一条滚到底时停在渐变上面。
+  const FADE = 48, FOOT = 874 - (783 - BAR.gap) + FADE;
+  const dots = `<div class="foot" style="height:calc(${FOOT} * var(--u) + env(safe-area-inset-bottom, 0px));--fade:calc(${FADE} * var(--u))"><button class="more" id="moreBtn" aria-label="${esc(T.more)}"><svg viewBox="120 783 162 32" aria-hidden="true">${[152, 201, 250].map((x) => `<circle cx="${x}" cy="799" r="16" class="f-dark"/>`).join('')}</svg></button></div>`;
+  app.innerHTML = `<main class="screen home" style="height:${px(y + FOOT)}">
+    <h1 class="title" style="top:${px(HEAD_Y)}"><svg viewBox="0 0 300 62" aria-hidden="true"><path d="${rrPath(0, 0, 300, 61.86, BAR.e)}" class="f-title"/><text x="51" y="46" class="brand" font-size="39" fill="#fff">JigDrop</text></svg><span class="sr">JigDrop</span></h1>
+    <button class="ibtn" id="infoBtn" style="top:${px(HEAD_Y + BAR.h / 2 - 28)}" aria-label="${esc(T.info)}">${I_BTN2}</button>
+    ${rows.join('')}${dots}
   </main>`;
+  window.scrollTo(0, keepY);
+  // 从一关退出来（#/c/N）：那一章的十格要是被底栏挡住，滚到它的章节条排在标题条下面那个位置。
+  if (expand && !keepY) {
+    const tiles = app.querySelectorAll(`.tile[data-n="${expand}"]`), bar = app.querySelector(`.chap[data-n="${expand}"]`);
+    const last = tiles[tiles.length - 1];
+    if (bar && last && last.getBoundingClientRect().bottom > window.innerHeight - FOOT * U) {
+      window.scrollTo(0, bar.getBoundingClientRect().top - (HEAD_Y + BAR.h + BAR.gap) * U);
+    }
+  }
   app.querySelector('#infoBtn').onclick = () => go('/info');
+  // 下面没有更多了，三颗圆点藏起来（站长 12-29）；往回滑、或者展开一章之后下面又有东西了，再出来。
+  const foot = app.querySelector('.foot');
+  const atEnd = () => foot.classList.toggle('end', window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2);
+  atEnd();
+  window.removeEventListener('scroll', homeScroll.fn || atEnd);
+  window.removeEventListener('resize', homeScroll.fn || atEnd);
+  homeScroll.fn = atEnd;
+  window.addEventListener('scroll', atEnd, { passive: true });
+  window.addEventListener('resize', atEnd, { passive: true });
+  cleanup = () => { window.removeEventListener('scroll', atEnd); window.removeEventListener('resize', atEnd); homeScroll.fn = null; };
+  // 点三颗圆点：往下滑一屏列表那么高（标题条下面到渐变上面那一段），和手指往上滑一样。
+  app.querySelector('#moreBtn').onclick = () => {
+    const view = window.innerHeight - (FOOT + HEAD_Y + BAR.h + BAR.gap) * U;
+    window.scrollBy({ top: Math.max(view, 60 * U), behavior: reduced.matches ? 'auto' : 'smooth' });
+  };
   app.querySelectorAll('.chap').forEach((b) => {
     b.onclick = () => {
-      const n = +b.dataset.n;
-      const c = m.chapters.find((x) => x.number === n);
-      // 还没有内容的章节怎么显示（待定）：先照设计图画成灰条，点了说「制作中」。
-      if (!c.file) { nope(b); toast(L().soon); return; }
-      go('/c/' + n);
+      const n = +b.dataset.n, k = b.dataset.kind;
+      // 还没有内容的章节：点了说「制作中」（待定）；付费的说付费（占位）。
+      if (k === 'soon') { nope(b); toast(T.soon); return; }
+      if (k === 'paid') { nope(b); toast(T.paid); return; }
+      if (homeBusy) return;
+      toggleChap(n);
     };
   });
+  app.querySelectorAll('.tile').forEach((b) => {
+    b.onclick = async () => {
+      const n = +b.dataset.n, i = +b.dataset.i, s = b.dataset.state;
+      if (s === 'locked') { nope(b); toast(T.locked); return; }
+      if (s === 'paid') { nope(b); toast(T.paid); return; }
+      const ch = await loadChapter(n);
+      // 先把地址换成 #/c/N（不进历史），从这一关退出来 history.back() 回到的就是「这一章展开着」的首页。
+      history.replaceState(null, '', '#/c/' + n);
+      navStack[navStack.length - 1] = 'c/' + n;
+      go(`/p/${n}/${ch.levels[i].letter}`);
+    };
+  });
+}
+
+/*
+ * 展开、收起的动画（站长 12-29：尽量有动感）。
+ *   展开：先照新的样子整页重画，再把每一样从它原来的位置「放回」新位置（FLIP）——下面的章节条往下让开，带一点回弹；十格从
+ *         章节条底下依次弹出来（一格晚 28 毫秒，放大带回弹）；三角转成朝上。
+ *   收起：十格倒着依次很快缩回去，紧跟着下面的章节条往上合拢（同一段回弹，盖在缩回的格子上面）；动完才整页重画，那时候每一样已经在新位置上，不跳。
+ * 减弱动态效果时不动，直接重画。动的时候再点章节条不理（homeBusy），免得两段动画叠在一起。
+ */
+let homeBusy = false;
+const SPRING = 'cubic-bezier(.34, 1.45, .55, 1)';
+async function toggleChap(n) {
+  const opening = !openChaps.has(n);
+  const redraw = async () => {
+    if (opening) openChaps.add(n); else openChaps.delete(n);
+    renderHome.again = true;
+    await renderHome();
+  };
+  if (reduced.matches || !app.querySelector('.home')) { await redraw(); return; }
+  homeBusy = true;
+  try {
+    const bar = app.querySelector(`.chap[data-n="${n}"]`);
+    if (opening) {
+      const before = new Map();
+      app.querySelectorAll('.home > .chap, .home > .tile').forEach((e) => before.set(e.className + e.dataset.n + '-' + (e.dataset.i || ''), e.getBoundingClientRect().top));
+      await redraw();
+      const anims = [];
+      app.querySelectorAll('.home > .chap, .home > .tile').forEach((e) => {
+        const old = before.get(e.className + e.dataset.n + '-' + (e.dataset.i || ''));
+        if (old == null) return;
+        const dy = old - e.getBoundingClientRect().top;
+        if (Math.abs(dy) > 0.5) anims.push(e.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 460, easing: SPRING }));
+      });
+      const nb = app.querySelector(`.chap[data-n="${n}"]`);
+      const top = nb.getBoundingClientRect().bottom;
+      app.querySelectorAll(`.tile[data-n="${n}"]`).forEach((e, i) => {
+        const lift = top - e.getBoundingClientRect().top; // 从章节条底下冒出来
+        anims.push(e.animate([
+          { opacity: 0, transform: `translateY(${lift * 0.6}px) scale(.3)` },
+          { opacity: 1, offset: 0.55 },
+          { opacity: 1, transform: 'none' },
+        ], { duration: 520, delay: 60 + i * 28, easing: SPRING, fill: 'backwards' }));
+      });
+      const g = nb.querySelector('.tri');
+      if (g) turnTri(g, 180, 0, 420);
+      await Promise.all(anims.map((a) => a.finished.catch(() => {})));
+    } else {
+      const tiles = [...app.querySelectorAll(`.tile[data-n="${n}"]`)];
+      const last = tiles[tiles.length - 1];
+      const gap = last ? last.getBoundingClientRect().bottom + PAD_T * U - bar.getBoundingClientRect().bottom : 0;
+      const barTop = bar.getBoundingClientRect().top;
+      const anims = [];
+      tiles.forEach((e, i) => {
+        anims.push(e.animate([
+          { opacity: 1, transform: 'none' },
+          { opacity: 0, transform: `translateY(${(bar.getBoundingClientRect().bottom - e.getBoundingClientRect().top) * 0.6}px) scale(.3)` },
+        ], { duration: 180, delay: (tiles.length - 1 - i) * 14, easing: 'cubic-bezier(.3, 0, .8, .6)', fill: 'forwards' }));
+      });
+      app.querySelectorAll('.home > .chap, .home > .tile').forEach((e) => {
+        if (e.dataset.n === String(n) && e.classList.contains('tile')) return;
+        if (e.getBoundingClientRect().top <= barTop + 1) return;
+        anims.push(e.animate([{ transform: 'none' }, { transform: `translateY(${-gap}px)` }], { duration: 460, delay: 110, easing: SPRING, fill: 'forwards' }));
+      });
+      const g = bar.querySelector('.tri');
+      if (g) turnTri(g, 0, 180, 420);
+      await Promise.all(anims.map((a) => a.finished.catch(() => {})));
+      await redraw();
+    }
+  } finally {
+    homeBusy = false;
+  }
 }
 
 /* ── ② 信息页 ───────────────────────────────────────────────────────────── */
@@ -266,48 +478,7 @@ function renderInfo() {
   };
 }
 
-/* ── ③ 章节页 ───────────────────────────────────────────────────────────── */
-
-async function renderChapter(n) {
-  window.scrollTo(0, 0);
-  const ch = await loadChapter(n);
-  if (!ch) { location.replace('#/'); return; }
-  const T = L();
-  const H = 126 + ch.levels.length * 87 - 13 + 40;
-  // 关卡条三种样子（待定，按执行说明里的理解）：做完 = 白底 + 绿色用时（最佳用时）；能玩还没做完 = 浅灰；没解锁 = 深一点的灰。
-  const rows = ch.levels.map((lv, i) => {
-    const s = levelState(ch, i);
-    const rec = store.done[keyOf(n, lv.letter)];
-    const fill = s === 'done' ? '#fff' : s === 'open' ? 'var(--lgray)' : 'var(--lvgray)';
-    const badge = rec ? `<rect x="220" y="9" width="109" height="56" rx="16" class="f-green"/><text x="274.5" y="45" text-anchor="middle" class="num" font-size="27" fill="#fff">${fmtTime(rec.best)}</text>` : '';
-    const lock = s === 'paid' ? `<g transform="translate(290 22) scale(1.25)" fill="none" stroke="#3C4D8B" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${ICON.lock}</g>` : '';
-    return `<button class="lvl" data-i="${i}" data-state="${s}" style="top:${px(126 + i * 87)}" aria-label="${esc(T.level(n, lv.letter))}${rec ? ' · ' + fmtTime(rec.best) : ''}"${s === 'locked' || s === 'paid' ? ' aria-disabled="true"' : ''}>
-      <svg viewBox="0 0 346 74" aria-hidden="true"><rect width="346" height="74" rx="16" style="fill:${fill}"/>
-        <text x="28" y="61" class="num f-blue" font-size="70">${lv.letter}</text>${badge}${lock}</svg>
-    </button>`;
-  }).join('');
-  app.innerHTML = `<main class="screen chapter">
-    <button class="cbtn l" id="backBtn" aria-label="${esc(T.back)}">${roundBtn('back')}</button>
-    <button class="cbtn r" id="infoBtn" aria-label="${esc(T.info)}">${I_BTN}</button>
-    <div class="cpanel" style="height:${px(H)}">
-      <svg class="chead" viewBox="0 0 367 126" aria-hidden="true"><text x="183.5" y="86" text-anchor="middle" class="num" font-size="95" fill="#fff">${n}</text></svg>
-      <h1 class="sr">${esc(T.chapter(n))}</h1>
-      ${rows}
-    </div>
-  </main>`;
-  app.querySelector('#backBtn').onclick = () => back('/');
-  app.querySelector('#infoBtn').onclick = () => go('/info');
-  app.querySelectorAll('.lvl').forEach((b) => {
-    b.onclick = () => {
-      const s = b.dataset.state;
-      if (s === 'locked') { nope(b); toast(T.locked); return; }
-      if (s === 'paid') { nope(b); toast(T.paid); return; }
-      go(`/p/${n}/${ch.levels[+b.dataset.i].letter}`);
-    };
-  });
-}
-
-/* ── ④ 游戏页 ───────────────────────────────────────────────────────────── */
+/* ── ③ 游戏页 ───────────────────────────────────────────────────────────── */
 
 async function renderPlay(n, letter) {
   const ch = await loadChapter(n);
@@ -943,7 +1114,7 @@ class Game {
     // 暂停菜单照设计图：顶上用时（195 × 100），白卡（367 × 350）里三颗键（323 宽；设计图上 85 / 92 / 81 高，统一成 86，
     // 间距 19，上下边和设计图一样），底下一颗 93 的圆键。圆键设计图上写的是「返回」，意思是继续游戏（站长 12-27），名字也改成
     // 「继续」。点浮层空白处 / 再按 Esc 也是继续。
-    // 「保存」：存下盘面和用时，回章节页（待定）。圆键改成继续之后，这一关里就只剩它能出去；只存不走的话存了也没用——
+    // 「保存」：存下盘面和用时，回首页、这一章展开着（待定）。圆键改成继续之后，这一关里就只剩它能出去；只存不走的话存了也没用——
     // 不走就接着玩，存档只在离开之后才派得上用场。
     const ov = this.overlay(`
       <div class="tbadge" data-y="37"><svg viewBox="0 0 195 100" aria-hidden="true"><rect width="195" height="100" rx="16" class="f-btn"/><text x="97.5" y="67" text-anchor="middle" class="num" font-size="56" fill="#fff" id="pTime">${fmtTime(this.now())}</text></svg><span class="sr">${fmtTime(this.now())}</span></div>

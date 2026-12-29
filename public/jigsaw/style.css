@@ -14,6 +14,10 @@
   --lvgray: #868A99; /* 关卡条：没解锁 */
   --green: #3D7846;  /* 用时徽章 */
   --stroke: #979797; /* 信息页简介框的描边 */
+  --dark: #424242;   /* UI 2.0 首页：没内容 / 付费的章节条、底下三颗圆点、灰条以上那几条三角的描边 */
+  --title: #4A60B2;  /* UI 2.0 首页：标题条、深灰条上三角的描边 */
+  /* 每一章的颜色（UI 2.0）：1–3 照设计图（绿、紫红、橙）；4–8 设计图上还没有，先配的（待定）。 */
+  --c1: #3D7846; --c2: #873F54; --c3: #D37738; --c4: #287E8E; --c5: #6B4D9E; --c6: #335496; --c7: #6B7D33; --c8: #8D5E3C;
   --clash: #FF3B30;  /* 对不上的边：呼吸红光 */
   --round: "Chalkboard SE", "ChalkboardSE-Bold", "JD Round", "Comic Sans MS", cursive;
   --cjk: "PingFang SC", "PingFang TC", "STHeiti", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
@@ -28,6 +32,16 @@
     --lvgray: color(display-p3 0.525 0.541 0.600);
     --green: color(display-p3 0.238 0.472 0.274);
     --stroke: color(display-p3 0.592 0.592 0.592);
+    --dark: color(display-p3 0.259 0.259 0.259);
+    --title: color(display-p3 0.290 0.376 0.698);
+    --c1: color(display-p3 0.239 0.471 0.275);
+    --c2: color(display-p3 0.529 0.248 0.331);
+    --c3: color(display-p3 0.828 0.466 0.218);
+    --c4: color(display-p3 0.157 0.494 0.557);
+    --c5: color(display-p3 0.420 0.302 0.620);
+    --c6: color(display-p3 0.200 0.329 0.588);
+    --c7: color(display-p3 0.420 0.490 0.200);
+    --c8: color(display-p3 0.553 0.369 0.235);
   }
 }
 /* Chalkboard SE 是苹果的系统字体（iPhone、Mac 自带），网页上不能随附。别的系统上退到 Comic Neue（开源 OFL，fonts/OFL.txt）。 */
@@ -62,6 +76,10 @@ body #app { visibility: visible; }
 .f-blue { fill: var(--blue); }
 .f-gray { fill: var(--gray); }
 .f-green { fill: var(--green); }
+.f-dark { fill: var(--dark); }
+.f-title { fill: var(--title); }
+.s-dark { stroke: var(--dark); }
+.s-blue { stroke: var(--title); }
 .err { color: #333; text-align: center; padding: 40px; }
 
 /* 角上的圆键：54 × 54，离顶 13、离边 30（设计图上右上角那颗在 318,13）。 */
@@ -70,10 +88,22 @@ body #app { visibility: visible; }
 .cbtn.l { left: calc(30 * var(--u)); }
 .cbtn svg { display: block; width: 100%; height: 100%; }
 
-/* ① 首页：章节条 367 × 125，圆角 16，从 76 开始，每条隔 25。 */
-.home { padding: calc(76 * var(--u) + env(safe-area-inset-top, 0px)) 0 calc(40 * var(--u) + env(safe-area-inset-bottom, 0px)); }
-.chap { display: block; width: calc(367 * var(--u)); height: calc(125 * var(--u)); margin: 0 auto calc(25 * var(--u)); border-radius: calc(16 * var(--u)); }
-.chap svg, .lvl svg { display: block; width: 100%; height: 100%; }
+/* ① 首页（UI 2.0）：位置都由 main.js 按设计图像素算好（style="top/left"），这里只给尺寸。标题「JigDrop」用 Isometra（站长 12-29 定）；
+   它不是系统字体、仓库里也没有字体文件，没装的设备退到 Chalkboard SE。 */
+.home { box-sizing: content-box; padding-top: env(safe-area-inset-top, 0px); }
+.home > .title, .home > .ibtn, .home > .chap, .home > .tile { position: absolute; margin: 0; margin-top: env(safe-area-inset-top, 0px); }
+.home > .title { left: calc(16 * var(--u)); width: calc(300 * var(--u)); height: calc(62 * var(--u)); font: inherit; }
+.brand { font-family: "Isometra-Regular", "Isometra", var(--round); }
+.home > .ibtn { left: calc(331 * var(--u)); width: calc(56 * var(--u)); height: calc(56 * var(--u)); border-radius: 50%; }
+.home > .chap { z-index: 2; left: calc(16 * var(--u)); width: calc(371 * var(--u)); height: calc(61.86 * var(--u)); border-radius: calc(25 * var(--u)); }
+.home > .tile { z-index: 1; width: calc(49.67 * var(--u)); height: calc(49.78 * var(--u)); border-radius: calc(16 * var(--u)); }
+.home > .tile[data-state="locked"], .home > .tile[data-state="paid"] { cursor: default; }
+.home > .foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--sand) var(--fade, 48px), var(--sand)); }
+.home > .foot .more { position: absolute; left: 50%; bottom: calc(59 * var(--u) + env(safe-area-inset-bottom, 0px)); width: calc(162 * var(--u)); height: calc(32 * var(--u)); margin-left: calc(-81 * var(--u)); border-radius: 999px; pointer-events: auto; }
+.home > .foot .more { transition: opacity .25s, transform .25s; }
+.home > .foot.end .more { opacity: 0; transform: translateY(calc(8 * var(--u))); pointer-events: none; }
+.home svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
 /* ② 信息页 */
 .info { padding-top: env(safe-area-inset-top, 0px); }
@@ -94,12 +124,6 @@ body #app { visibility: visible; }
 .sw.on { background: var(--green); }
 .sw.on i { transform: translateX(calc(18 * var(--u))); }
 
-/* ③ 章节页：深蓝底板 367 宽、从 76 开始；关卡条 346 × 74，从底板顶下 126 开始，每条隔 13。 */
-.chapter { padding: calc(76 * var(--u) + env(safe-area-inset-top, 0px)) 0 calc(36 * var(--u) + env(safe-area-inset-bottom, 0px)); }
-.cpanel { position: relative; width: calc(367 * var(--u)); margin: 0 auto; background: var(--blue); border-radius: calc(16 * var(--u)); }
-.chead { display: block; width: 100%; height: calc(126 * var(--u)); }
-.lvl { position: absolute; left: calc(10.5 * var(--u)); width: calc(346 * var(--u)); height: calc(74 * var(--u)); border-radius: calc(16 * var(--u)); }
-.lvl[data-state="locked"], .lvl[data-state="paid"] { cursor: default; }
 
 /* 点不了的东西抖一下 */
 .nope { animation: nope .32s ease; }
