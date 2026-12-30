@@ -298,7 +298,7 @@ async function renderHome(expand) {
     const ch = c.file ? await loadChapter(c.number) : null;
     const info = chapInfo(c, ch);
     const open = !!ch && info.kind !== 'paid' && openChaps.has(c.number);
-    const label = T.chapter(c.number) + (info.kind === 'soon' ? ' · ' + T.soon : info.kind === 'paid' ? ' · ' + (shop ? shop.title() : T.paid) : info.kind === 'full' ? ' · ' + fmtTime(info.total) : ` · ${info.done}/${info.n}`);
+    const label = T.chapter(c.number) + (info.kind === 'soon' ? ' · ' + T.soon : info.kind === 'paid' ? ' · ' + (shop ? shop.label() : T.paid) : info.kind === 'full' ? ' · ' + fmtTime(info.total) : ` · ${info.done}/${info.n}`);
     rows.push(`<button class="chap" data-n="${c.number}" data-kind="${info.kind}" style="top:${px(y)}" aria-label="${esc(label)}"${ch && info.kind !== 'paid' ? ` aria-expanded="${open}"` : ''}>
       <svg viewBox="16 ${y} ${BAR.w} ${BAR.h}" aria-hidden="true">${barSVG(c, info, y, open)}</svg></button>`);
     y += BAR.h;
@@ -1267,7 +1267,7 @@ window.addEventListener('resize', () => { measure(); });
     await loadManifest();
     if (manifest.paywall && manifest.paywall.enforce && window.Capacitor && window.Capacitor.isNativePlatform()) {
       shop = await import('./shop.js');
-      shop.boot({ st, persist, manifest, esc, icon, chapColor, L, toast, back, reload: route });
+      shop.boot({ st, persist, manifest, esc, icon, L, toast, back, reload: route });
     }
     if (DEV) { devMod = await import('./dev.js'); devMod.boot({ store, persist, chapters, loadChapter, loadManifest, E, S, fmtTime, go, toast, st, reload: route }); }
     await route();
