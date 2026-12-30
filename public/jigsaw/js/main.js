@@ -246,10 +246,12 @@ window.addEventListener('hashchange', route);
 // 哪几章展开着：只记在这一次打开的页面里（不存档）。从一关里出来回到 #/c/N，那一章照样展开着。设计图第三张两章同时展开，
 // 所以是一组，不是「只开一个」。
 const openChaps = new Set();
-// 纵向尺寸（设计图像素）：标题条顶 53、高 61.86；章节条从标题条下面隔 12.37 开始，条与条之间也是 12.37（设计图第一张前六条
+// 纵向尺寸（设计图像素；站长 12-30 选的 B 排版）：标题条高 80、「今日」条 232 × 46、章节条，一样隔一样 12.37。都从 .home 的 --top 往下
+// 数（style.css）：原先标题条顶是 53，那是设计图上连状态栏一起算的，App 里又加了一遍安全区，顶上空了一大块。条与条之间也是 12.37（设计图第一张前六条
 // 隔 12.37、后三条隔 9.14，统一成 12.37）。展开的十格上下各留 24.69（设计图第三张 24.91 / 24.46，第二张 25.14 / 30.23，取第三张
 // 的平均）。底下三颗圆点在最后一条下面 25（圆心再往下 16）。
-const HEAD_Y = 53, PAD_T = 24.69;
+const TITLE_H = 80, TODAY = { w: 232, h: 46 }, PAD_T = 24.69;
+const TODAY_Y = TITLE_H + BAR.gap, LIST_Y = TODAY_Y + TODAY.h + BAR.gap;
 function chapInfo(c, ch) {
   if (!c.file || !ch) return { kind: 'soon', done: 0 };
   if (isPaid(c.number, 0)) return { kind: 'paid', done: 0 };
@@ -336,7 +338,7 @@ async function renderHome(expand) {
   const m = await loadManifest();
   const T = L();
   const rows = [], grow = [];
-  let y = HEAD_Y + BAR.h + BAR.gap;
+  let y = LIST_Y;
   for (const c of m.chapters) {
     const ch = c.file ? await loadChapter(c.number) : null;
     const info = chapInfo(c, ch);
@@ -360,30 +362,34 @@ async function renderHome(expand) {
     }
     y += BAR.gap;
   }
-  // 底下那三颗圆点：三张设计图里都在 y 799，展开之后列表变长也不动——它钉在屏幕底边（离底 59），列表在它上面滚。站长 12-29：
+  // 底下那三颗圆点：展开之后列表变长也不动——它钉在屏幕底边（离底 --bot，12-30 从 59 往下挪，多露出几章），列表在它上面滚。站长 12-29：
   // 下面不要一刀切断，渐变淡没；三颗点的意思是「下面还有」，点一下把下面的内容滑上来（和手指往上滑一样）。
-  // 底栏：圆点上面 12.37 起是实心底色，再往上 48 是渐变（从透明到底色）。列表最后一条滚到底时停在渐变上面。
-  const FADE = 48, FOOT = 874 - (783 - BAR.gap) + FADE;
-  const dots = `<div class="foot" style="height:calc(${FOOT} * var(--u) + env(safe-area-inset-bottom, 0px));--fade:calc(${FADE} * var(--u))"><button class="more" id="moreBtn" aria-label="${esc(T.more)}"><svg viewBox="120 783 162 32" aria-hidden="true">${[152, 201, 250].map((x) => `<circle cx="${x}" cy="799" r="16" class="f-dark"/>`).join('')}</svg></button></div>`;
-  app.innerHTML = `<main class="screen home" style="height:${px(y + FOOT)}">
-    <h1 class="title" style="top:${px(HEAD_Y)}"><svg viewBox="0 0 300 62" aria-hidden="true"><path d="${rrPath(0, 0, 300, 61.86, BAR.e)}" class="f-title"/><text x="51" y="46" class="brand" font-size="39" fill="#fff">JigDrop</text></svg><span class="sr">JigDrop</span></h1>
-    <button class="ibtn" id="infoBtn" style="top:${px(HEAD_Y + BAR.h / 2 - 28)}" aria-label="${esc(T.info)}">${I_BTN2}</button>
+  // 底栏：圆点（高 32）上面 6 起是实心底色，再往上 32 是渐变（从透明到底色）。列表最后一条滚到底时停在渐变上面。
+  const FADE = 32, FOOT = `calc(${32 + 6 + FADE} * var(--u) + var(--bot))`;
+  const dots = `<div class="foot" style="height:${FOOT};--fade:calc(${FADE} * var(--u))"><button class="more" id="moreBtn" aria-label="${esc(T.more)}"><svg viewBox="120 783 162 32" aria-hidden="true">${[152, 201, 250].map((x) => `<circle cx="${x}" cy="799" r="16" class="f-dark"/>`).join('')}</svg></button></div>`;
+  app.innerHTML = `<main class="screen home" style="height:calc(${y} * var(--u) + ${FOOT})">
+    <h1 class="title" style="top:0"><svg viewBox="0 0 300 ${TITLE_H}" aria-hidden="true"><path d="${rrPath(0, 0, 300, TITLE_H, BAR.e)}" class="f-title"/><text x="28" y="58" class="brand" font-size="50" fill="#fff">JigDrop</text></svg><span class="sr">JigDrop</span></h1>
+    <button class="ibtn" id="infoBtn" style="top:${px(TITLE_H / 2 - 28)}" aria-label="${esc(T.info)}">${I_BTN2}</button>
+    <button class="today" id="todayBtn" style="top:${px(TODAY_Y)};width:${px(TODAY.w)};height:${px(TODAY.h)}">${esc(T.today)}</button>
     ${rows.join('')}${dots}
   </main>`;
   window.scrollTo(0, keepY);
   grown.clear();
   grow.forEach((g) => growBar(...g));
-  // 从一关退出来（#/c/N）：那一章的十格要是被底栏挡住，滚到它的章节条排在标题条下面那个位置。
+  // 从一关退出来（#/c/N）：那一章的十格要是被底栏挡住，滚到它的章节条排在第一条章节条原来那个位置。
+  const foot = app.querySelector('.foot');
+  const listTop = app.querySelector('.chap').getBoundingClientRect().top + window.scrollY;
   if (expand && !keepY) {
     const tiles = app.querySelectorAll(`.tile[data-n="${expand}"]`), bar = app.querySelector(`.chap[data-n="${expand}"]`);
     const last = tiles[tiles.length - 1];
-    if (bar && last && last.getBoundingClientRect().bottom > window.innerHeight - FOOT * U) {
-      window.scrollTo(0, bar.getBoundingClientRect().top - (HEAD_Y + BAR.h + BAR.gap) * U);
+    if (bar && last && last.getBoundingClientRect().bottom > foot.getBoundingClientRect().top) {
+      window.scrollTo(0, bar.getBoundingClientRect().top + window.scrollY - listTop);
     }
   }
   app.querySelector('#infoBtn').onclick = () => go('/info');
+  // 「今日」：以后放每天一次的挑战，不收费（站长 12-30）。现在里面还没有东西，点了说「制作中」。
+  app.querySelector('#todayBtn').onclick = (e) => { nope(e.currentTarget); toast(T.soon); };
   // 下面没有更多了，三颗圆点藏起来（站长 12-29）；往回滑、或者展开一章之后下面又有东西了，再出来。
-  const foot = app.querySelector('.foot');
   const atEnd = () => foot.classList.toggle('end', window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2);
   atEnd();
   window.removeEventListener('scroll', homeScroll.fn || atEnd);
@@ -392,9 +398,9 @@ async function renderHome(expand) {
   window.addEventListener('scroll', atEnd, { passive: true });
   window.addEventListener('resize', atEnd, { passive: true });
   cleanup = () => { window.removeEventListener('scroll', atEnd); window.removeEventListener('resize', atEnd); homeScroll.fn = null; };
-  // 点三颗圆点：往下滑一屏列表那么高（标题条下面到渐变上面那一段），和手指往上滑一样。
+  // 点三颗圆点：往下滑一屏列表那么高（第一条章节条到渐变上面那一段），和手指往上滑一样。
   app.querySelector('#moreBtn').onclick = () => {
-    const view = window.innerHeight - (FOOT + HEAD_Y + BAR.h + BAR.gap) * U;
+    const view = foot.getBoundingClientRect().top - listTop;
     window.scrollBy({ top: Math.max(view, 60 * U), behavior: reduced.matches ? 'auto' : 'smooth' });
   };
   app.querySelectorAll('.chap').forEach((b) => {

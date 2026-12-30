@@ -82,9 +82,12 @@ body #app { visibility: visible; }
 
 /* ① 首页（UI 2.0）：位置都由 main.js 按设计图像素算好（style="top/left"），这里只给尺寸。标题「JigDrop」用 Isometra（站长 12-29 定）；
    它不是系统字体、仓库里也没有字体文件，没装的设备退到 Chalkboard SE。 */
-.home { box-sizing: content-box; padding-top: env(safe-area-inset-top, 0px); }
-.home > .title, .home > .ibtn, .home > .chap, .home > .tile { position: absolute; margin: 0; margin-top: env(safe-area-inset-top, 0px); }
-.home > .title { left: calc(16 * var(--u)); width: calc(300 * var(--u)); height: calc(62 * var(--u)); font: inherit; }
+/* --top：标题条离屏幕顶（有刘海就在安全区下面 4，没有就 16）；--bot：三颗圆点离屏幕底（App 里往安全区里借 6，还在底部横条上面）。 */
+.home { --top: max(calc(16 * var(--u)), calc(env(safe-area-inset-top, 0px) + 4 * var(--u))); --bot: max(calc(16 * var(--u)), calc(env(safe-area-inset-bottom, 0px) - 6 * var(--u)));
+  box-sizing: content-box; padding-top: var(--top); }
+.home > .title, .home > .ibtn, .home > .today, .home > .chap, .home > .tile { position: absolute; margin: 0; margin-top: var(--top); }
+.home > .title { left: calc(16 * var(--u)); width: calc(300 * var(--u)); height: calc(80 * var(--u)); font: inherit; }
+.home > .today { left: 50%; transform: translateX(-50%); border-radius: var(--r); background: #fff; color: var(--title); font-size: calc(21 * var(--u)); font-weight: 500; }
 .brand { font-family: "Isometra-Regular", "Isometra", var(--round); }
 .home > .ibtn { left: calc(331 * var(--u)); width: calc(56 * var(--u)); height: calc(56 * var(--u)); border-radius: var(--r); }
 .home > .chap { z-index: 2; left: calc(16 * var(--u)); width: calc(371 * var(--u)); height: calc(61.86 * var(--u)); border-radius: var(--r); }
@@ -92,7 +95,7 @@ body #app { visibility: visible; }
 .home > .tile[data-state="locked"], .home > .tile[data-state="paid"] { cursor: default; }
 .home > .foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--sand) var(--fade, 48px), var(--sand)); }
-.home > .foot .more { position: absolute; left: 50%; bottom: calc(59 * var(--u) + env(safe-area-inset-bottom, 0px)); width: calc(162 * var(--u)); height: calc(32 * var(--u)); margin-left: calc(-81 * var(--u)); border-radius: 999px; pointer-events: auto; }
+.home > .foot .more { position: absolute; left: 50%; bottom: var(--bot); width: calc(162 * var(--u)); height: calc(32 * var(--u)); margin-left: calc(-81 * var(--u)); border-radius: 999px; pointer-events: auto; }
 .home > .foot .more { transition: opacity .25s, transform .25s; }
 .home > .foot.end .more { opacity: 0; transform: translateY(calc(8 * var(--u))); pointer-events: none; }
 /* 十关都过了：进度长到头，用时牌才出来 */

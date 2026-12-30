@@ -17,7 +17,7 @@
  *     一样的不重复算），没固定片的两关（1-B、3-B）= 答案 + 整块板转过的几种；固定片拿掉任何一片答案就不唯一；干扰片用不上；
  *     拼好之后每条接缝两边画出来的那一段重合；同一关不同时有大三角和圆弧；三角片上的圆弧只在第六章小球四周；小球是正圆。
  *   ② 页面文件：相对路径、不连外部网址、没有起点边、片所在的层不裁。
- *   ③ 首页（UI 2.0）：标题条、十二条章节条（第 7 章起预设付费、网页模拟里照样能玩）、点一下就地展开十格、底下三颗圆点钉在屏幕
+ *   ③ 首页（UI 2.0，12-30 换成 B 排版）：标题条、「今日」条、十二条章节条（第 7 章起预设付费、网页模拟里照样能玩）、点一下就地展开十格、底下三颗圆点钉在屏幕
  *     底边，照设计图。
  *   ④⑤⑥ 第一章从首页一路真拖真点玩通十关：固定片拖不走；B 关整块转过 120° 的解也算；放片只有对、错两种（站长 12-27）——角度
  *     不对 / 格子有片 / 和邻居对不上都放不进，场上已有那一片对不上的边亮红线；撤销 / 恢复、暂停菜单、保存、重开；上方的关卡小框、再次挑战的弹窗和两个时间（12-30）；第一次玩跳
@@ -358,11 +358,15 @@ if (ONE) {
   await p.goto(JD, { waitUntil: 'load' });
   await p.waitForSelector('.chap');
   const ttl = await p.$eval('.title text', (e) => [e.getAttribute('x'), e.getAttribute('y'), e.getAttribute('font-size'), getComputedStyle(e).fontFamily]);
-  check('③a 标题条 300 × 62 在 (16, 53)；「JigDrop」39 号、基线照站长给的标题图（51, 46），字体先认 Isometra（没装退到 Chalkboard SE）',
-    near(await rect(p, '.title'), [16, 53, 300, 62]) && ttl[0] === '51' && ttl[1] === '46' && ttl[2] === '39' && /^"?Isometra-Regular"?, "?Isometra"?/.test(ttl[3]), ttl.join(' | '));
-  check('③b 右上角 i 键：56 × 56，右边和章节条对齐（387）、竖着对着标题条的中线', near(await rect(p, '#infoBtn'), [331, 53 + 61.86 / 2 - 28, 56, 56]), JSON.stringify(await rect(p, '#infoBtn')));
+  check('③a 标题条 300 × 80 在 (16, 16)（站长 12-30 选的 B 排版）；「JigDrop」50 号、基线（28, 58），字体先认 Isometra（没装退到 Chalkboard SE）',
+    near(await rect(p, '.title'), [16, 16, 300, 80]) && ttl[0] === '28' && ttl[1] === '58' && ttl[2] === '50' && /^"?Isometra-Regular"?, "?Isometra"?/.test(ttl[3]), ttl.join(' | '));
+  check('③b 右上角 i 键：56 × 56，右边和章节条对齐（387）、竖着对着标题条的中线', near(await rect(p, '#infoBtn'), [331, 16 + 80 / 2 - 28, 56, 56]), JSON.stringify(await rect(p, '#infoBtn')));
+  // 「今日」条（12-30）：居中、比章节条短，四种语言都装得下；里面还没有东西，点了说「制作中」、不离开首页
+  const td = await p.$eval('#todayBtn', (e) => [e.textContent, getComputedStyle(e).borderRadius, e.scrollWidth <= e.clientWidth].join());
+  await p.click('#todayBtn');
+  check('③b2 「今日」条：232 × 46、左右居中、离标题条 12.37、圆角 12；点了说「制作中」、还在首页', near(await rect(p, '#todayBtn'), [85, 108.37, 232, 46], 0.6) && td === '今日,12px,true' && (await p.$eval('.toast', (e) => e.textContent)) === '制作中' && (await p.$('.home')) !== null, td + JSON.stringify(await rect(p, '#todayBtn')));
   const bars = await p.$$eval('.chap', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }));
-  check(`③c ${NCH} 条章节条（第 1–${NCH} 章）：371 × 61.86、左 16、从 127.23 开始每条隔 12.37（设计图）`, bars.length === NCH && bars.every((b, i) => near(b, [16, 127.23 + 74.23 * i, 371, 61.86])), JSON.stringify(bars.slice(0, 2)));
+  check(`③c ${NCH} 条章节条（第 1–${NCH} 章）：371 × 61.86、左 16、从 166.74 开始每条隔 12.37`, bars.length === NCH && bars.every((b, i) => near(b, [16, 166.74 + 74.23 * i, 371, 61.86])), JSON.stringify(bars.slice(0, 2)));
   const kinds = await p.$$eval('.chap', (els) => els.map((e) => e.dataset.kind));
   check('③d 还没玩过：十二章都是灰条（第 7 章起预设付费，网页模拟里不锁，不画成深灰）', kinds.length === NCH && kinds.every((k) => k === 'none'), kinds.join());
   const num = await p.$eval('.chap text', (e) => [e.getAttribute('x'), +e.getAttribute('y') - e.closest('svg').viewBox.baseVal.y, e.getAttribute('font-size'), getComputedStyle(e).fontFamily]);
@@ -375,7 +379,7 @@ if (ONE) {
   check('③f 章节条的圆角是设计图的平滑圆角、大小统一成 12（右上角那几个控制点差不到 0.12）', err < 0.12, 'max ' + err.toFixed(3));
   const foot = await rect(p, '#moreBtn');
   const fs = await p.$eval('.foot', (e) => { const c = getComputedStyle(e), m = getComputedStyle(e.querySelector('.more')); return [c.position, c.backgroundImage, e.getBoundingClientRect().top, m.bottom, e.classList.contains('end'), m.opacity]; });
-  check('③g 底下三颗圆点：162 × 32、左 120、离底 59（设计图 y 783），钉在屏幕底边；上面一段渐变淡没（不一刀切断）', near([foot[0], foot[2], foot[3]], [120, 162, 32]) && fs[3] === '59px' && fs[0] === 'fixed' && /linear-gradient/.test(fs[1]) && Math.abs(fs[2] - (783 - 12.37 - 48)) < 0.5, JSON.stringify([foot, fs]));
+  check('③g 底下三颗圆点：162 × 32、左 120、离底 16（12-30 往下挪，多露出几章），钉在屏幕底边；上面一段渐变淡没（不一刀切断）', near([foot[0], foot[2], foot[3]], [120, 162, 32]) && fs[3] === '16px' && fs[0] === 'fixed' && /linear-gradient/.test(fs[1]) && Math.abs(fs[2] - (874 - 16 - 32 - 6 - 32)) < 0.5, JSON.stringify([foot, fs]));
   check(`③g2 ${NCH} 条放不下、下面还有：三颗圆点露着`, fs[4] === false && fs[5] === '1', JSON.stringify(fs));
   await p.click('.chap[data-n="7"]');
   await p.waitForSelector('.tile[data-n="7"]');
@@ -386,7 +390,7 @@ if (ONE) {
   await p.click('.chap[data-n="1"]');
   await p.waitForSelector('.tile');
   const tl = await p.$$eval('.tile', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.state, r.left, r.top, r.width, r.height, e.querySelectorAll('circle').length]; }));
-  const x0 = 201 - (5 * 49.67 + 4 * 12.41) / 2, y0 = 127.23 + 61.86 + 24.69;
+  const x0 = 201 - (5 * 49.67 + 4 * 12.41) / 2, y0 = 166.74 + 61.86 + 24.69;
   check('③i 点第 1 章：就地展开十格，49.67 × 49.78、左右居中、横隔 12.41 竖隔 12.44；骰子点 1–9，第十格一颗大点；A 能玩，其余没解锁',
     tl.length === 10 && tl.every((t, i) => near(t.slice(1, 5), [x0 + (i % 5) * 62.08, y0 + Math.floor(i / 5) * 62.22, 49.67, 49.78], 0.3) && t[5] === (i === 9 ? 1 : i + 1)) && tl[0][0] === 'open' && tl.slice(1).every((t) => t[0] === 'locked'),
     JSON.stringify(tl.slice(0, 2)));
@@ -430,8 +434,8 @@ if (ONE) {
   await p.reload({ waitUntil: 'load' });
   await p.waitForSelector('.tile[data-n="7"]');
   const t7 = await p.$eval('.tile[data-n="7"][data-i="9"]', (e) => e.getBoundingClientRect().bottom);
-  check('③r 打开 #/c/7：第 7 章展开着、十格滚到渐变上面看得见', t7 <= 722.63 + 0.5 && t7 > 127, String(t7));
-  // 三颗圆点：点一下往下滑一屏列表那么高（标题条下面到渐变上面：722.63 − 127.23 = 595.4；原先写成 591.4，算错了——那时候八条章节页面短，一直取的是「滑到底」那一支，没露出来）；一直点到底，到底了圆点藏起来
+  check('③r 打开 #/c/7：第 7 章展开着、十格滚到渐变上面看得见', t7 <= 788 + 0.5 && t7 > 166, String(t7));
+  // 三颗圆点：点一下往下滑一屏列表那么高（第一条章节条到渐变上面：788 − 166.74 = 621.26；12-30 换排版之前是 595.4，原先写成 591.4，算错了——那时候八条章节页面短，一直取的是「滑到底」那一支，没露出来）；一直点到底，到底了圆点藏起来
   await p.evaluate(() => window.scrollTo(0, 0));
   await p.click('.chap[data-n="1"]');
   await p.click('.chap[data-n="2"]');
@@ -442,12 +446,32 @@ if (ONE) {
   for (let i = 0; i < 8 && !(await p.$eval('.foot', (e) => e.classList.contains('end'))); i++) { await p.click('#moreBtn'); await p.waitForTimeout(500); }
   const y2 = await p.evaluate(() => [window.scrollY, document.documentElement.scrollHeight - window.innerHeight]);
   const lastBar = await p.$eval(`.chap[data-n="${NCH}"]`, (e) => e.getBoundingClientRect().bottom);
-  check('③s 点三颗圆点：下面的内容滑上来一屏（595.4，页面没那么长就滑到底）；一直点到底，最后一条停在渐变上面', Math.abs(y1 - Math.min(595.4, y2[1])) < 2 && y1 > 300 && Math.abs(y2[0] - y2[1]) < 1 && lastBar <= 722.63 + 0.5, JSON.stringify([y1, y2, lastBar]));
+  check('③s 点三颗圆点：下面的内容滑上来一屏（621.26，页面没那么长就滑到底）；一直点到底，最后一条停在渐变上面', Math.abs(y1 - Math.min(621.26, y2[1])) < 2 && y1 > 300 && Math.abs(y2[0] - y2[1]) < 1 && lastBar <= 788 + 0.5, JSON.stringify([y1, y2, lastBar]));
   const endOp = await p.$eval('#moreBtn', (e) => [e.closest('.foot').classList.contains('end'), getComputedStyle(e).pointerEvents]);
   check('③t 下面没有更多了：三颗圆点藏起来（站长 12-29）', endOp[0] && endOp[1] === 'none', endOp.join());
   await p.evaluate(() => window.scrollTo(0, 0));
   await p.waitForTimeout(400);
   check('③u 往回滑、下面又有内容：圆点再出来', !(await p.$eval('.foot', (e) => e.classList.contains('end'))));
+  // App 里（iPhone 17 Pro：上 62、下 34）：安全区只算一次——原先设计图的 53 已经含状态栏，又加了一遍，标题条掉到 115
+  const cdp = await ctx.newCDPSession(p);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 62, bottom: 34 } });
+  const app17 = [];
+  for (const lang of ['zhHans', 'zhHant', 'en', 'fr']) {
+    await p.evaluate((l) => { const d = JSON.parse(localStorage.getItem('jigdrop.v1') || '{}'); d.settings = { ...d.settings, lang: l }; localStorage.setItem('jigdrop.v1', JSON.stringify(d)); }, lang);
+    await p.goto(JD + '#/', { waitUntil: 'load' });
+    await p.reload({ waitUntil: 'load' });
+    await p.waitForSelector('.chap');
+    app17.push(await p.evaluate(() => {
+      const q = (s) => document.querySelector(s).getBoundingClientRect(), t = document.querySelector('#todayBtn'), f = q('.foot').top;
+      return { today: t.textContent, fits: t.scrollWidth <= t.clientWidth, top: q('.title').top, dots: q('#moreBtn').bottom, fade: f, bars: [...document.querySelectorAll('.chap')].filter((e) => e.getBoundingClientRect().top < f).length };
+    }));
+  }
+  check('③v App 里的安全区（上 62、下 34）只算一次：标题条顶 66、圆点底离屏幕底 28、露出 8 章；「今日」四种语言都装得下',
+    app17.map((a) => a.today).join() === '今日,今日,Today,Aujourd’hui' && app17.every((a) => a.fits && Math.abs(a.top - 66) < 0.5 && Math.abs(a.dots - 846) < 0.5 && a.bars === 8), JSON.stringify(app17));
+  await p.evaluate(() => window.scrollTo(0, 1e6));
+  await p.waitForTimeout(300);
+  const end17 = await p.evaluate(() => [[...document.querySelectorAll('.chap')].at(-1).getBoundingClientRect().bottom, document.querySelector('.foot').getBoundingClientRect().top]);
+  check('③w App 里滑到底：最后一条停在渐变上面', end17[0] <= end17[1] + 0.5, end17.join(' / '));
   await ctx.close();
 }
 
@@ -796,11 +820,11 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   await p.click('.chap[data-n="2"]'); // 动画还没完：不理
   await p.waitForTimeout(1000);
   const opened = [(await p.$$('.tile[data-n="2"]')).length, await rot2(), await top3(), await p.$eval('.tile[data-n="2"][data-i="9"]', (e) => getComputedStyle(e).opacity)];
-  check('⑩d 展开动画：下面的章节条在路上（不是一下跳过去）、动的时候再点不理；动完十格都在、不透明，第 3 章落在 437.07（往下让开 161.38 = 十格 112 + 上下各 24.69），三角朝上', mid > 276 && mid < 437 && opened[0] === 10 && opened[1] === 0 && Math.abs(opened[2] - 437.07) < 0.5 && opened[3] === '1', JSON.stringify([mid, opened]));
+  check('⑩d 展开动画：下面的章节条在路上（不是一下跳过去）、动的时候再点不理；动完十格都在、不透明，第 3 章落在 476.58（往下让开 161.38 = 十格 112 + 上下各 24.69），三角朝上', mid > 316 && mid < 476 && opened[0] === 10 && opened[1] === 0 && Math.abs(opened[2] - 476.58) < 0.5 && opened[3] === '1', JSON.stringify([mid, opened]));
   await p.click('.chap[data-n="2"]');
   await p.waitForTimeout(1000);
   const closed = [(await p.$$('.tile')).length, await rot2(), await top3()];
-  check('⑩e 收起动画：动完十格没了、第 3 章回到 275.69、三角朝下', closed[0] === 0 && closed[1] === 180 && Math.abs(closed[2] - 275.69) < 0.5, JSON.stringify(closed));
+  check('⑩e 收起动画：动完十格没了、第 3 章回到 315.2、三角朝下', closed[0] === 0 && closed[1] === 180 && Math.abs(closed[2] - 315.2) < 0.5, JSON.stringify(closed));
   await p.click('.chap[data-n="2"]');
   await p.waitForTimeout(1000);
   check('⑩f 收起之后再点：照样展开（没有卡在「正在动」）', (await p.$$('.tile[data-n="2"]')).length === 10);
