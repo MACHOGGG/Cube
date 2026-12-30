@@ -215,6 +215,12 @@ if (ONE) {
   const js = ['main.js', 'engine.js', 'dev.js', 'store.js', 'i18n.js'].map((f) => readFileSync(new URL('../public/jigsaw/js/' + f, import.meta.url), 'utf8')).join('\n');
   check('②a 资源一律相对路径（js/main.js、style.css），以后打包成 App 原样搬', /src: 'js\/main\.js'/.test(html) && /href: 'style\.css'/.test(html) && !/(src|href)(="|: ')\//.test(html));
   check('②b 不连外部网址（不拉 Google 字体之类；小图标里那句 SVG 命名空间不算）', !/https?:\/\//.test(html.replace(/xmlns='http:\/\/www\.w3\.org\/2000\/svg'/g, '') + css + js.replace(/\/\/.*$/gm, '')));
+  // 章节色和配色（12-30）：十二章各有一种、互不重复；每套颜色数一样多（少一种，发到那一种的片在那一套里就没有颜色）。
+  const chapHex = Array.from({ length: NCH }, (_, i) => (css.match(new RegExp(`--c${i + 1}: (#[0-9A-F]{6});`)) || [])[1]);
+  check('②c2 十二章各有自己的颜色，互不重复', chapHex.every(Boolean) && new Set(chapHex).size === NCH, chapHex.join());
+  const mainJs = readFileSync(new URL('../public/jigsaw/js/main.js', import.meta.url), 'utf8');
+  const sets = [/const BASE = (\[.*\]);/, /^ {2}2: (\[.*\]),$/m, /const CB_COLORS = (\[.*\]);/].map((re) => (((mainJs.match(re) || [])[1] || '').match(/#[0-9A-F]{6}/g) || []));
+  check('②c3 三套配色各 13 种、同一套里不重复', sets.every((s) => s.length === 13 && new Set(s).size === 13), sets.map((s) => s.length).join());
   check('②c 设计图的六个色号都在样式里', ['#F5C68B', '#555555', '#3C4D8B', '#3D7846', '#C2C2C2', '#868A9A'].every((c) => css.includes(c)));
   check('②d 数字 / 字母用 Chalkboard SE（别的系统退到随附的开源字体）', /--round:\s*"Chalkboard SE"/.test(css) && /fonts\/ComicNeue-Bold\.woff2/.test(css));
   check('②f 板上不再有起点边：样式和脚本里都没有 startln（v2 修改说明第二节）', !/startln|start_edges|startPlacement|flatMisplaced/.test(css + js.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')));
@@ -399,6 +405,18 @@ if (ONE) {
   await p.waitForSelector('.info');
   const rows = await p.$$eval('.panel', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
   check('③o 信息页：简介、色盲友好、触觉反馈、更多配色、语言，自上而下', rows.length === 5 && rows[0][1] === 201 && rows.slice(1).every((r, i) => r[0] > rows[i][0]), JSON.stringify(rows));
+  // 配色（12-30 去掉了「糖果」）：存着糖果（1）的人看到默认那几点；点一下在默认（0）和莫兰迪（2）之间来回。
+  const palNow = () => p.evaluate(() => [JSON.parse(localStorage.getItem('jigdrop.v1') || '{}').settings?.palette ?? 0, [...document.querySelectorAll('#row-palette .dots i')].map((e) => e.style.background).join('|')]);
+  const pal = [await palNow()];
+  for (let i = 0; i < 2; i++) { await p.click('#row-palette'); pal.push(await palNow()); }
+  await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('jigdrop.v1')); d.settings.palette = 1; localStorage.setItem('jigdrop.v1', JSON.stringify(d)); });
+  await p.reload();
+  await p.waitForSelector('.info');
+  pal.push(await palNow());
+  await p.click('#row-palette');
+  pal.push(await palNow());
+  await p.click('#row-palette');
+  check('③o2 更多配色只在默认和莫兰迪之间换；存着「糖果」的人回到默认', pal.map((x) => x[0]).join() === '0,2,0,1,2' && pal[1][1] !== pal[0][1] && pal[3][1] === pal[0][1] && pal[4][1] === pal[1][1], JSON.stringify(pal.map((x) => x[0])));
   await p.click('#row-lang');
   check('③p 语言切到繁體', (await p.$eval('#row-lang .val', (e) => e.textContent)) === '繁體中文' && (await p.evaluate(() => document.documentElement.lang)) === 'zh-Hant');
   for (let i = 0; i < 3; i++) await p.click('#row-lang');
@@ -961,7 +979,7 @@ async function boardShape(p, C, Lv, tag, n, what) {
       if (BALLS9[Lv.letter]) await ballChecks(p, ch9, Lv, i, '⑳', BALLS9[Lv.letter]); // 9-A、9-H 各有一颗小球
       if (i) return;
       await boardShape(p, ch9, Lv, '⑳', 16, '4×4 十六个方格');
-      // 配色 12-29 扩到 13 种（那几章答案图里用的）：17 片的关，13 种都发出去了，同色的最多两片（小球颜色固定、不占这 13 种，不算）
+      // 配色一套 13 种：17 片的关，13 种都发出去了，同色的最多两片（小球颜色固定、不占这 13 种，不算）
       const fills = (await p.$$eval('.pc .body', (els) => els.map((e) => e.style.fill))).filter((f) => !isBallColor(f));
       const cnt = Object.values(fills.reduce((m, f) => ((m[f] = (m[f] || 0) + 1), m), {}));
       check(`⑳h 9-A（小球以外 ${fills.length} 片）：13 种颜色都发出去了，同一种最多两片`, fills.length === 16 && cnt.length === 13 && Math.max(...cnt) <= 2, cnt.join());

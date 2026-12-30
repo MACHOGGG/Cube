@@ -55,21 +55,18 @@ function safeInsets() {
 
 /* ── 颜色 ───────────────────────────────────────────────────────────────── */
 
-// 片的颜色（12-27「改改」那一版制作说明）：沿用原来那张拼图页（/jigsaw-old/）那一套，数据里每片的 color 只是默认值，每次打开
-// 一关从这一套里随机重新发（Game.dealColors）。这十种就是两章数据里出现过的那十种（= 原来那一页九色那一套，再加十六色里的橄榄
-// 绿；第二章第 7 关十片，九种不够发）。颜色不是规则，只用来区分片。
-// 第 9–12 章（12-29）一关最多 17 片，十种要撞好几对：照那几章答案图里用的，再加三种（#D44D19、#DE5E7C、#E8B46E，原来那一页
-// 十六色里那三种的近色），共 13 种。17 片的关还是会有几片同色——答案图上也是这样。
-const BASE = ['#1431A3', '#20880F', '#A93C3B', '#343030', '#C16318', '#5173ED', '#7D1199', '#9A9A9A', '#89640F', '#536A1B', '#D44D19', '#DE5E7C', '#E8B46E'];
-// 更多配色有哪几套（待定）：先放两套，和上面一格一格对应（发到第几种，换了配色还是第几种）。
-const PALETTES = [
-  BASE,
-  ['#3E8EDE', '#43B05C', '#E5534B', '#4A4A4A', '#F2994A', '#7FB3FF', '#B57EDC', '#B4B4B4', '#D4A72C', '#8DB33A', '#2BB3A3', '#E86A92', '#8E5A3C'],
-  ['#7A8CAB', '#7F9C82', '#B98584', '#6B6767', '#BC9A80', '#97A9D6', '#9D8AA8', '#ABABAB', '#B39E6E', '#97A37A', '#8FA9A3', '#C4A6A0', '#A39171'],
-];
-// 色盲友好（待定）：Okabe–Ito 八色（对各种色觉都分得开）再补两种，第 9–12 章再补三种 Paul Tol 那一套里的；十片以上的关总有几片只能靠明暗分。片上不写字母（站长 12-27：
+// 片的颜色：站长 12-30 从一份 40 种的色表里挑的 13 种（原来挑了 14 种，和小球几乎同色的那一种去掉了）。数据里每片的 color 只是默认值，
+// 每次打开一关从这一套里随机重新发（Game.dealColors）。颜色不是规则，只用来区分片。17 片的关还是会有几片同色。
+const BASE = ['#A94044', '#1367A5', '#D1A44F', '#71569A', '#818C40', '#EF8DB3', '#0A6E71', '#154C27', '#054572', '#FD8A89', '#712848', '#372F2A', '#988F89'];
+// 更多配色（站长 12-30：只留默认、色盲友好、莫兰迪三套）。存档里记的是序号：1 原来是「糖果」，去掉了，空着——存着 1 的人回到默认，
+// 存着 2 的人还是莫兰迪。每一套的颜色数都要和 BASE 一样多，不然多出来的那几种在别的套里没有颜色。
+const PALETTES = {
+  0: BASE,
+  2: ['#845454', '#6C9CB4', '#CCC09C', '#6C6C90', '#847854', '#C09090', '#48786C', '#0C3C30', '#24546C', '#90CCC0', '#3C3048', '#483C18', '#B4B4D8'],
+};
+// 色盲友好：13 种彼此、和小球在正常视觉和三种二色觉模拟下都分得开（CIEDE2000 ≥ 20 / 10，Machado 2009）。片上不写字母（站长 12-27：
 // 「色盲友好模式中板块不需要加字母」），红线另加虚线（style.css 的 .cb .clash），不靠颜色也认得出。
-const CB_COLORS = ['#0072B2', '#009E73', '#D55E00', '#000000', '#E69F00', '#56B4E9', '#CC79A7', '#9A9A9A', '#F0E442', '#5D3A9B', '#882255', '#44AA99', '#DDCC77'];
+const CB_COLORS = ['#C01854', '#3C54C0', '#D8CC30', '#18543C', '#0C849C', '#FCB4CC', '#6C480C', '#30D890', '#00183C', '#CC60D8', '#909078', '#A8C0FC', '#3C0000'];
 const BALL_COLOR = '#D37738'; // 站长 2026-12-30 定的橘色；原先是红色 #E53935
 const colorAt = (i) => (st.cb ? CB_COLORS : PALETTES[st.palette] || BASE)[i % BASE.length];
 
@@ -133,9 +130,8 @@ const PIPS = (() => {
   ];
 })();
 const PIP_R = 5.59, PIP10_R = 14.28; // 第十关是一颗大圆点
-// 每一章的颜色（UI 2.0）：第 1–3 章照设计图；第 4 章起设计图上还没有（待定，先配五种看得清白字的）。没有的章节轮着用。
-const CHAP_COLORS = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--c5)', 'var(--c6)', 'var(--c7)', 'var(--c8)'];
-const chapColor = (n) => CHAP_COLORS[(n - 1) % CHAP_COLORS.length];
+// 每一章的颜色在 style.css 的 --c1 … --c12。
+const chapColor = (n) => `var(--c${n})`;
 
 /* ── 小工具 ─────────────────────────────────────────────────────────────── */
 
@@ -477,7 +473,7 @@ function renderInfo() {
     if (st.haptic && !navigator.vibrate) toast(L().hapticNoIOS); else buzz(15);
     renderInfo();
   };
-  app.querySelector('#row-palette').onclick = () => { st.palette = (st.palette + 1) % PALETTES.length; persist(); renderInfo(); toast(L().pal[st.palette]); };
+  app.querySelector('#row-palette').onclick = () => { st.palette = st.palette === 2 ? 0 : 2; persist(); renderInfo(); toast(L().pal[st.palette]); };
   app.querySelector('#row-lang').onclick = () => {
     st.lang = LANGS[(LANGS.indexOf(st.lang) + 1) % LANGS.length]; persist();
     document.documentElement.lang = HTML_LANG[st.lang];
