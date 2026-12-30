@@ -672,6 +672,24 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   await ctx.close();
 }
 
+// ⑦d 手机横过来：原先手牌区整个在屏幕外、又滚不过去，这一关就没法玩
+{
+  const ctx = await ctxOf({ viewport: { width: 402, height: 700 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+  const p = watch(await ctx.newPage(), '横过来');
+  await p.goto(JD + '#/p/11/A', { waitUntil: 'load' });
+  await inLevel(p, 'A', 11);
+  const turn = () => p.evaluate(() => { const g = window.__jd.game; return { shown: getComputedStyle(document.querySelector('.turn')).display !== 'none', running: !!g.since, pos: JSON.stringify(g.pos) }; });
+  const up = await turn();
+  await p.setViewportSize({ width: 740, height: 340 });
+  await p.waitForTimeout(200);
+  const side = await turn();
+  await p.setViewportSize({ width: 402, height: 700 });
+  await p.waitForTimeout(200);
+  const again = await turn();
+  check('⑦d 手机横过来：盖上「转回竖屏」、计时停；转回来就收掉、接着计时，盘面不变', !up.shown && up.running && side.shown && !side.running && !again.shown && again.running && again.pos === up.pos, JSON.stringify([up, side, again].map((x) => [x.shown, x.running])));
+  await ctx.close();
+}
+
 // ⑧ 开发者模式、不带斜杠、旧页面
 {
   const ctx = await ctxOf();
