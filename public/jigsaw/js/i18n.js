@@ -21,6 +21,7 @@ const T = {
     chapter: (n) => `第 ${n} 章`, level: (n, l) => `第 ${n} 章 ${l} 关`,
     done: '完成',
     tipRotate: '点击旋转拼图',
+    turn: '请把手机转回竖屏',
   },
   zhHant: {
     intro: '把拼圖片拖進板面的格子裡。相鄰兩片的邊要扣得上：同一種形狀，一凸一凹。全部放滿、全部扣上，就過關。點一下拼圖片可以轉動。',
@@ -34,6 +35,7 @@ const T = {
     chapter: (n) => `第 ${n} 章`, level: (n, l) => `第 ${n} 章 ${l} 關`,
     done: '完成',
     tipRotate: '點擊旋轉拼圖',
+    turn: '請把手機轉回直向',
   },
   en: {
     intro: 'Drag the pieces into the board. Neighbouring edges must lock: the same shape, one out and one in. Fill every cell with every seam locked to clear the level. Tap a piece to turn it.',
@@ -47,6 +49,7 @@ const T = {
     chapter: (n) => `Chapter ${n}`, level: (n, l) => `Chapter ${n}, level ${l}`,
     done: 'Done',
     tipRotate: 'Tap a piece to rotate it',
+    turn: 'Turn your phone upright to play',
   },
   fr: {
     intro: 'Glissez les pièces dans le plateau. Deux bords voisins doivent s’emboîter : même forme, l’un en relief, l’autre en creux. Remplissez toutes les cases, tous les bords emboîtés, pour finir le niveau. Touchez une pièce pour la tourner.',
@@ -60,6 +63,7 @@ const T = {
     chapter: (n) => `Chapitre ${n}`, level: (n, l) => `Chapitre ${n}, niveau ${l}`,
     done: 'Terminé',
     tipRotate: 'Touchez une pièce pour la tourner',
+    turn: 'Remettez le téléphone à la verticale',
   },
 };
 
