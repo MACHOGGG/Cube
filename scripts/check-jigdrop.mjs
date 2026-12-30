@@ -949,6 +949,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   const p = watch(await ctx.newPage(), '结算动画');
   await solve(p, '6/D');
   await p.waitForSelector('.ov.win .wipe');
+  check('㉔g0 拼好的板不闪光（站长 12-30）', (await p.$$eval('.pc.onboard', (e) => e.flatMap((x) => x.getAnimations({ subtree: true })).filter((a) => a.animationName).length)) === 0);
   // 把每一段动画拨到同一个时刻看，不赌机器快慢
   const at = (ms) => p.evaluate((t) => {
     const w = document.querySelector('.ov.win');

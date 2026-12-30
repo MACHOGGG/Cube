@@ -172,8 +172,6 @@ body #app { visibility: visible; }
 .pc .flat { stroke: #FFE07A; stroke-width: .05; stroke-linecap: butt; }
 /* 固定片：片里面一圈白色虚线（制作说明：「片的内部画一圈虚线」）。 */
 .pc .inner { fill: none; stroke: rgba(255,255,255,.92); stroke-width: .022; stroke-dasharray: .07 .05; stroke-linecap: round; pointer-events: none; }
-.won .pc.onboard svg { animation: won .6s ease-out; }
-@keyframes won { 40% { filter: brightness(1.25) drop-shadow(0 0 8px rgba(255,255,255,.9)); } }
 
 /* 对不上的边：呼吸红光。色盲模式下再加虚线，不全靠颜色。 */
 .clash { fill: none; stroke: var(--clash); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgba(255,59,48,.95)); animation: breathe 1s ease-in-out 3; }
@@ -261,7 +259,7 @@ body #app { visibility: visible; }
   .pc, .sw, .sw i, .toast { transition: none !important; }
   .clash, .ghost, .nofit { animation: none; opacity: .95; }
   .fw { display: none; }
-  .nope, .ov.win > *, .die.fill, .die.fill .wipe, .die.fill .pips circle, .won .pc.onboard svg, .tip { animation: none; }
+  .nope, .ov.win > *, .die.fill, .die.fill .wipe, .die.fill .pips circle, .tip { animation: none; }
   .settled .boardsvg, .settled .layer, .settled .fx { transition: none; }
 }
 
