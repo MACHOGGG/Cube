@@ -13,7 +13,6 @@
   --lgray: #C2C2C2;  /* 关卡条：能玩、还没做完 */
   --lvgray: #868A99; /* 关卡条：没解锁 */
   --green: #3D7846;  /* 用时徽章 */
-  --stroke: #979797; /* 信息页简介框的描边 */
   --dark: #424242;   /* UI 2.0 首页：没内容 / 付费的章节条、底下三颗圆点、灰条以上那几条三角的描边 */
   --title: #4A60B2;  /* UI 2.0 首页：标题条、深灰条上三角的描边 */
   /* 每一章的颜色（12-30）：从站长挑的那套片的颜色里取，不够的用同色系深浅不同的；第 3 章是设计图的橙。和片一样只用十六进制，不写 P3。 */
@@ -32,7 +31,6 @@
     --lgray: color(display-p3 0.760 0.760 0.760);
     --lvgray: color(display-p3 0.525 0.541 0.600);
     --green: color(display-p3 0.238 0.472 0.274);
-    --stroke: color(display-p3 0.592 0.592 0.592);
     --dark: color(display-p3 0.259 0.259 0.259);
     --title: color(display-p3 0.290 0.376 0.698);
   }
@@ -100,18 +98,26 @@ body #app { visibility: visible; }
 
 /* ② 信息页 */
 .info { padding-top: env(safe-area-inset-top, 0px); }
-.big-i { position: absolute; left: calc(170 * var(--u)); top: calc(36 * var(--u)); width: calc(62 * var(--u)); height: calc(154 * var(--u)); }
+.big-i { position: absolute; left: calc(182 * var(--u)); top: calc(24 * var(--u)); width: calc(38 * var(--u)); height: calc(95 * var(--u)); }
 .big-i svg { display: block; width: 100%; height: 100%; }
-.panel { position: absolute; left: calc(17.5 * var(--u)); width: calc(367 * var(--u)); background: var(--btn); border-radius: calc(16 * var(--u)); }
-.panel.intro { border: 1px solid var(--stroke); padding: calc(22 * var(--u)) calc(24 * var(--u)); display: flex; align-items: center; }
-.panel.intro p { margin: 0; font-size: calc(18 * var(--u)); line-height: 1.55; font-weight: 300; }
-.panel.row { display: flex; align-items: center; justify-content: center; font-size: calc(39 * var(--u)); font-weight: 300; }
-.info.latin .panel.row { font-size: calc(28 * var(--u)); }
-.panel.row .lab { pointer-events: none; }
-.panel.row .sw, .panel.row .dots, .panel.row .val { position: absolute; right: calc(20 * var(--u)); top: 50%; transform: translateY(-50%); }
-.panel.row .val { font-size: calc(16 * var(--u)); opacity: .85; }
-.dots { display: flex; gap: calc(5 * var(--u)); }
-.dots i { width: calc(14 * var(--u)); height: calc(14 * var(--u)); border-radius: 50%; box-shadow: 0 0 0 1px rgba(255,255,255,.6); }
+.panel { position: absolute; left: calc(17.5 * var(--u)); width: calc(367 * var(--u)); border-radius: calc(16 * var(--u)); }
+.panel.guide { background: #fff; color: var(--dark); text-align: center; }
+.steps { display: flex; padding: calc(24 * var(--u)) calc(8 * var(--u)) 0; }
+.steps figure { flex: 1; margin: 0; }
+.steps svg { display: block; width: calc(92 * var(--u)); height: calc(92 * var(--u)); margin: 0 auto; overflow: visible; }
+.steps figcaption { font-size: calc(20 * var(--u)); line-height: 1.4; font-weight: 500; white-space: nowrap; }
+.panel.guide p { margin: calc(7 * var(--u)) 0 0; font-size: calc(16 * var(--u)); line-height: 1.4; color: #666; }
+.info.latin .steps figcaption { font-size: calc(18 * var(--u)); }
+.panel.row { height: calc(72 * var(--u)); background: var(--btn); display: flex; align-items: center; padding: 0 calc(15 * var(--u)) 0 calc(24 * var(--u)); gap: calc(16 * var(--u)); font-size: calc(22 * var(--u)); }
+.panel.row > .ic { width: calc(32 * var(--u)); height: calc(32 * var(--u)); flex: none; }
+.panel.row .lab { flex: 1; text-align: left; white-space: nowrap; }
+.panel.row .val { font-size: calc(18 * var(--u)); }
+.chips { display: flex; gap: calc(6 * var(--u)); }
+.chip { width: calc(54 * var(--u)); height: calc(48 * var(--u)); border-radius: calc(14 * var(--u)); background: rgba(255,255,255,.13); display: grid; grid-template-columns: auto auto; place-content: center; gap: calc(4 * var(--u)); }
+.chip.on { background: #fff; }
+.chip i { width: calc(14 * var(--u)); height: calc(14 * var(--u)); border-radius: 50%; justify-self: center; }
+.chip .ic { grid-column: 1 / 3; width: calc(22 * var(--u)); height: calc(20 * var(--u)); justify-self: center; }
+.chip.on .ic { stroke: var(--btn); }
 .sw { display: inline-block; width: calc(46 * var(--u)); height: calc(28 * var(--u)); border-radius: 999px; background: rgba(255,255,255,.22); position: relative; transition: background .2s; flex: none; }
 .sw i { position: absolute; top: calc(3 * var(--u)); left: calc(3 * var(--u)); width: calc(22 * var(--u)); height: calc(22 * var(--u)); border-radius: 50%; background: #fff; transition: transform .2s; }
 .sw.on { background: var(--green); }
@@ -173,12 +179,26 @@ body #app { visibility: visible; }
 .tip.out { opacity: 0; }
 @keyframes tipIn { from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); } }
 
+/* 上方的关卡小框（站长 12-30）：章节数字 + 首页那颗骰子；再次挑战时接着是现在的用时、★ 最优用时。高 54、离顶 13，和暂停键一样。
+   不接手指：片拖到这儿也照样拖得动。 */
+.lvbar { position: absolute; left: calc(30 * var(--u)); height: calc(54 * var(--u)); max-width: calc(280 * var(--u)); z-index: 30; pointer-events: none; display: flex; align-items: center; gap: calc(12 * var(--u)); padding: 0 calc(12 * var(--u)) 0 calc(15 * var(--u)); border-radius: calc(16 * var(--u)); background: var(--btn); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lvbar b { font-size: calc(38 * var(--u)); line-height: 1; }
+.lvbar b[data-long] { font-size: calc(30 * var(--u)); }
+.die { display: block; }
+.lvbar .die { width: calc(42 * var(--u)); height: calc(42 * var(--u)); }
+.lvbar .now { font-size: calc(28 * var(--u)); padding-left: calc(10 * var(--u)); border-left: calc(1.5 * var(--u)) solid rgba(255,255,255,.27); }
+.lvbar .now[data-long] { font-size: calc(19 * var(--u)); }
+.lvbar .best { font-size: calc(19 * var(--u)); color: var(--sand); display: flex; align-items: center; gap: calc(3 * var(--u)); }
+.lvbar .best[data-long] { font-size: calc(15 * var(--u)); }
+.lvbar .ic { width: calc(17 * var(--u)); height: calc(17 * var(--u)); }
+
 /* 浮层：暂停菜单、过关 */
 .ov { position: absolute; inset: 0; z-index: 40; }
 .ov.pause { -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); background: rgba(245,198,139,.12); }
 .ov > [data-y] { position: absolute; }
 .tbadge { left: 50%; transform: translateX(-50%); width: calc(195 * var(--u)); height: calc(100 * var(--u)); }
 .tbadge svg { display: block; width: 100%; height: 100%; }
+/* .pcard、.pbtn 网页版不用了：App 的购买窗口（jigsaw-app/web/shop.js，在另一个 PR 里）还用着，它换成新样式之后再删。 */
 .pcard { left: calc(17.5 * var(--u)); width: calc(367 * var(--u)); height: calc(350 * var(--u)); background: #fff; border-radius: calc(16 * var(--u)); padding: calc(38.5 * var(--u)) calc(22 * var(--u)) 0; display: flex; flex-direction: column; gap: calc(19 * var(--u)); }
 .pbtn { position: relative; height: calc(86 * var(--u)); border-radius: calc(16 * var(--u)); background: var(--btn); display: flex; align-items: center; padding-left: calc(30 * var(--u)); gap: calc(22 * var(--u)); font-size: calc(22 * var(--u)); font-weight: 300; text-align: left; }
 .pbtn .ic { width: calc(36 * var(--u)); height: calc(36 * var(--u)); flex: none; }
@@ -186,6 +206,32 @@ body #app { visibility: visible; }
 .rbtn { width: calc(93 * var(--u)); height: calc(93 * var(--u)); border-radius: 50%; background: var(--btn); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(2 * var(--u)); font-size: calc(13 * var(--u)); font-weight: 300; }
 .rbtn .ic { width: calc(32 * var(--u)); height: calc(32 * var(--u)); }
 .ov.pause .rbtn { left: 50%; transform: translateX(-50%); }
+/* 暂停菜单 */
+.ov.menu, .ov.ask { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ov.menu { gap: calc(16 * var(--u)); padding-bottom: calc(60 * var(--u)); }
+.phead { display: flex; gap: calc(12 * var(--u)); }
+.phead .die { width: calc(100 * var(--u)); height: calc(100 * var(--u)); }
+.pclock { width: calc(195 * var(--u)); height: calc(100 * var(--u)); border-radius: calc(16 * var(--u)); background: var(--btn); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; font-size: calc(52 * var(--u)); }
+.pclock [data-long] { font-size: calc(42 * var(--u)); }
+.pclock small { font-size: calc(19 * var(--u)); color: var(--sand); display: flex; align-items: center; gap: calc(4 * var(--u)); }
+.pclock .ic { width: calc(17 * var(--u)); height: calc(17 * var(--u)); }
+.ptiles { width: calc(367 * var(--u)); padding: calc(16 * var(--u)); border-radius: calc(16 * var(--u)); background: #fff; display: flex; gap: calc(7 * var(--u)); }
+.ptile { flex: 1 1 0; min-width: 0; height: calc(112 * var(--u)); border-radius: calc(16 * var(--u)); background: var(--btn); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(8 * var(--u)); font-size: calc(20 * var(--u)); white-space: nowrap; }
+.ptile .ic { width: calc(38 * var(--u)); height: calc(38 * var(--u)); }
+.latin .ptile { font-size: calc(14 * var(--u)); }
+.ptile[aria-pressed="true"] { background: var(--green); box-shadow: inset 0 0 0 calc(3 * var(--u)) rgba(255,255,255,.85); } /* 开着：不只靠颜色，另加一圈白边 */
+.ov.menu .rbtn { position: relative; left: auto; transform: none; }
+/* 首页上点已经过了的一关：先看记录 */
+.ov.ask { position: fixed; touch-action: none; background: rgba(245,198,139,.3); }
+.acard { position: relative; width: calc(300 * var(--u)); padding: calc(66 * var(--u)) 0 calc(28 * var(--u)); margin-top: calc(45 * var(--u)); border-radius: calc(24 * var(--u)); background: #fff; display: flex; flex-direction: column; align-items: center; }
+.acard .die { position: absolute; top: calc(-45 * var(--u)); width: calc(90 * var(--u)); height: calc(90 * var(--u)); }
+.abest { width: calc(195 * var(--u)); height: calc(84 * var(--u)); border-radius: calc(16 * var(--u)); background: var(--green); display: flex; align-items: center; justify-content: center; gap: calc(8 * var(--u)); font-size: calc(48 * var(--u)); }
+.abest[data-long] { font-size: calc(36 * var(--u)); }
+.abest .ic { width: calc(24 * var(--u)); height: calc(24 * var(--u)); }
+.alast { margin: calc(14 * var(--u)) 0 calc(22 * var(--u)); font-size: calc(17 * var(--u)); color: #666; }
+.arow { display: flex; gap: calc(32 * var(--u)); }
+.ov.ask .rbtn { position: relative; left: auto; transform: none; width: calc(80 * var(--u)); height: calc(80 * var(--u)); }
+.ov.ask .rbtn.go { background: var(--green); }
 .rrow { left: 0; width: 100%; display: flex; justify-content: center; gap: calc(40 * var(--u)); }
 .ov.win .tbadge { animation: pop .35s cubic-bezier(.3,1.5,.5,1); }
 @keyframes pop { from { transform: translateX(-50%) scale(.6); opacity: 0; } }

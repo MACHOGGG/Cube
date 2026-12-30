@@ -1,7 +1,7 @@
 /**
  * JigDrop（暂名）网页模拟：界面和流程。
  *
- * 三屏，照站长的设计图（iPhone 17 Pro，402 × 874；首页 12-29 换成 UI 2.0，信息页、游戏页还是 UI 1.0）：
+ * 三屏，照站长的设计图（iPhone 17 Pro，402 × 874；首页 12-29 换成 UI 2.0；信息页、暂停菜单 12-30 照站长确认的效果图改版；游戏页还是 UI 1.0）：
  *   ① 首页：章节条，点一下就地展开这一章的十关  #/（#/c/1 = 首页、把第 1 章展开）
  *   ② 信息页  #/info      ③ 游戏页  #/p/1/A（暂停菜单、过关是游戏页上的浮层）
  * UI 1.0 里单独的章节页（A–J 十条）12-29 并进了首页。
@@ -82,6 +82,11 @@ const ICON = {
   menu: '<path d="M5 7h14M5 12h14M5 17h14"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   next: '<path d="M8 5.5v13l10.5-6.5z" fill="#fff"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  star: '<path d="m12 3 2.7 5.9 6.3.7-4.7 4.3 1.3 6.3-5.6-3.2-5.6 3.2 1.3-6.3L3 9.6l6.3-.7z" fill="#F5C68B" stroke="#F5C68B"/>',
+  palette: '<path d="M12 3a9 9 0 1 0 0 18c2 0 2-1.6 1.4-2.8-.6-1.3.2-2.7 1.8-2.7H18a3 3 0 0 0 3-3C21 7 17 3 12 3z"/><path d="M7.5 11h.01M11 7.5h.01M15.5 8.5h.01"/>',
+  haptic: '<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9v6M19.5 9v6"/>',
+  lang: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/>',
 };
 const icon = (k, size = 24, sw = 2.3) =>
   `<svg class="ic" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="#fff" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
@@ -141,6 +146,8 @@ export function fmtTime(ms) {
   const p2 = (n) => String(n).padStart(2, '0');
   return h ? `${h}:${p2(m)}:${p2(x)}` : `${p2(m)}:${p2(x)}`;
 }
+/** 满一小时是「1:02:03」，比「00:42」宽一半：标一下，样式里把字缩小。 */
+const longTime = (ms) => (ms >= 3600e3 ? ' data-long' : '');
 function toast(msg) {
   let el = document.querySelector('.toast');
   if (!el) { el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role', 'status'); document.body.appendChild(el); }
@@ -280,6 +287,8 @@ function tileSVG(x, y, i, done, col) {
   const pips = i === 9 ? `<circle cx="${cx}" cy="${cy}" r="${PIP10_R}" ${dot}/>` : PIPS[i].map(([dx, dy]) => `<circle cx="${+(cx + dx).toFixed(2)}" cy="${+(cy + dy).toFixed(2)}" r="${PIP_R}" ${dot}/>`).join('');
   return `<path d="${rrPath(x, y, TILE.w, TILE.h, TILE.e)}" ${bg}/>${pips}`;
 }
+/** 单独一颗骰子（游戏页上方、暂停菜单、再次挑战的弹窗）：和首页那一格同一个画法。 */
+const dieSVG = (n, i, done) => `<svg class="die" viewBox="0 0 ${TILE.w} ${TILE.h}" aria-hidden="true">${tileSVG(0, 0, i, done, chapColor(n))}</svg>`;
 const homeScroll = {};
 async function renderHome(expand) {
   if (expand) openChaps.add(expand);
@@ -356,17 +365,49 @@ async function renderHome(expand) {
     };
   });
   app.querySelectorAll('.tile').forEach((b) => {
-    b.onclick = async () => {
+    b.onclick = () => {
       const n = +b.dataset.n, i = +b.dataset.i, s = b.dataset.state;
       if (s === 'locked') { nope(b); toast(T.locked); return; }
       if (s === 'paid') { nope(b); toast(T.paid); return; }
-      const ch = await loadChapter(n);
-      // 先把地址换成 #/c/N（不进历史），从这一关退出来 history.back() 回到的就是「这一章展开着」的首页。
-      history.replaceState(null, '', '#/c/' + n);
-      navStack[navStack.length - 1] = 'c/' + n;
-      go(`/p/${n}/${ch.levels[i].letter}`);
+      // 已经过了的：先看一眼记录，点了才开始（站长 12-30）。
+      if (s === 'done') askReplay(b, n, i, () => enter(n, i)); else enter(n, i);
     };
   });
+  const enter = async (n, i) => {
+    const ch = await loadChapter(n);
+    // 先把地址换成 #/c/N（不进历史），从这一关退出来 history.back() 回到的就是「这一章展开着」的首页。
+    history.replaceState(null, '', '#/c/' + n);
+    navStack[navStack.length - 1] = 'c/' + n;
+    go(`/p/${n}/${ch.levels[i].letter}`);
+  };
+}
+
+/**
+ * 首页上点一关已经过了的：先弹出记录（大字最优、小字上次），点「再次挑战」才进去、才开始计时（站长 12-30）。
+ * 这一关里还有「保存」过、没打完的盘面时，进去是接着那一盘，所以那颗键写「继续」。
+ * 只在首页上问；过关画面的「下一关」照旧直接进。
+ */
+function askReplay(tile, n, i, start) {
+  const T = L(), key = keyOf(n, chapters[n].levels[i].letter), rec = store.done[key];
+  const goLabel = store.saves[key] ? T.resume : T.again;
+  const ov = document.createElement('div');
+  ov.className = 'ov pause ask';
+  ov.innerHTML = `<div class="acard" role="dialog" aria-modal="true" aria-label="${esc(tile.getAttribute('aria-label'))}">
+      ${dieSVG(n, i, true)}
+      <div class="abest num"${longTime(rec.best)} aria-label="${esc(T.best)} ${fmtTime(rec.best)}">${icon('star', 24)}<span>${fmtTime(rec.best)}</span></div>
+      <p class="alast">${esc(T.last)} <span class="num">${fmtTime(rec.last)}</span></p>
+      <div class="arow">
+        <button class="rbtn" id="aBack">${icon('close', 28)}<span>${esc(T.back)}</span></button>
+        <button class="rbtn go" id="aGo">${icon('next', 30)}<span>${esc(goLabel)}</span></button>
+      </div>
+    </div>`;
+  const close = () => { ov.remove(); tile.focus({ preventScroll: true }); };
+  ov.onclick = (e) => { if (e.target === ov) close(); };
+  ov.onkeydown = (e) => { if (e.key === 'Escape') close(); };
+  app.querySelector('.home').appendChild(ov);
+  ov.querySelector('#aBack').onclick = close;
+  ov.querySelector('#aGo').onclick = start;
+  ov.querySelector('#aGo').focus({ preventScroll: true });
 }
 
 /*
@@ -442,38 +483,54 @@ async function toggleChap(n) {
 
 /* ── ② 信息页 ───────────────────────────────────────────────────────────── */
 
+// 三幅图示（站长 12-30：文字尽量只留一个词、一句话）：拖进格子、点一下转、一凸一凹扣上。片的轮廓取自第 3 章第 4 关。
+const GUIDE = [
+  '<rect x="2" y="2" width="60" height="60" rx="4" fill="none" stroke="#B9B9B9" stroke-width="2" stroke-dasharray="6 5"/><path transform="translate(46 52) scale(.46)" d="M-50-50H-13V-92H13V-50H50L77 0 50 50 0 77-50 50V17L-12 0-50-17Z" fill="#1367A5"/>',
+  '<path transform="translate(46 47) scale(.54)" d="M-50-50H-17L0-12 17-50H50L23 0 50 50 0 77-50 50V17L-12 0-50-17Z" fill="#818C40"/><path d="M11 27a40 40 0 0 1 66-9M78 4v15H63" fill="none" stroke="#424242" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  '<path d="M8 20h33v17l19 10-19 10v17H8z" fill="#712848"/><path d="M48 20h33v54H48V61l19-14-19-14z" fill="#D37738"/>',
+];
 function renderInfo() {
   window.scrollTo(0, 0);
   const T = L();
   const zh = st.lang.startsWith('zh');
   const sw = (on) => `<span class="sw${on ? ' on' : ''}" aria-hidden="true"><i></i></span>`;
-  const pal = PALETTES[st.palette] || BASE;
-  const dots = [0, 4, 6, 1].map((i) => pal[i]).map((c) => `<i style="background:${c}"></i>`).join('');
-  // 位置照设计图（简介 213.5–414.5，下面四条 79 / 79 / 72 / 72 高）；条与条之间设计图上是 9.5 / 9 / 11 / 11，统一成 10。
-  const rows = [
-    { id: 'cb', top: 424.5, h: 79, label: T.cb, right: sw(st.cb), pressed: !!st.cb },
-    { id: 'haptic', top: 513.5, h: 79, label: T.haptic, right: sw(st.haptic), pressed: !!st.haptic },
-    { id: 'palette', top: 602.5, h: 72, label: T.palette, right: `<span class="dots">${dots}</span>` },
-    { id: 'lang', top: 684.5, h: 72, label: T.lang, right: `<span class="val">${esc(LANG_NAME[st.lang])}</span>` },
-  ];
-  app.innerHTML = `<main class="screen info${zh ? '' : ' latin'}" style="height:${px(800)}">
+  // 配色一行三套，点哪套就是哪套（原先「色盲友好」一个开关、「更多配色」一行轮换，两行管的是同一件事）。存档的写法不变：
+  // 色盲那一套还是 settings.cb，和暂停菜单里那颗是同一个；关掉它就回到 settings.palette 记着的那一套。
+  const cur = st.cb ? 'cb' : st.palette === 2 ? 2 : 0;
+  const dot = (c) => `<i style="background:${c}"></i>`;
+  const chips = [0, 'cb', 2].map((k) => {
+    const cb = k === 'cb', on = k === cur;
+    return `<button class="chip${on ? ' on' : ''}" data-pal="${k}" role="radio" aria-checked="${on}" aria-label="${esc(cb ? T.cb : T.pal[k])}">${cb ? icon('eye', 22) + dot(CB_COLORS[2]) + dot(CB_COLORS[4]) : [1, 9, 4, 3].map((i) => dot(PALETTES[k][i])).join('')}</button>`;
+  }).join('');
+  app.innerHTML = `<main class="screen info${zh ? '' : ' latin'}" style="height:${px(620)}">
     <button class="cbtn l" id="backBtn" aria-label="${esc(T.back)}">${roundBtn('back')}</button>
     <button class="big-i" id="bigI" aria-label="${esc(T.back)}">
       <svg viewBox="0 0 62 154" aria-hidden="true"><circle cx="31" cy="31" r="31" fill="#fff"/><rect x="13" y="82" width="36" height="72" rx="18" fill="#fff"/></svg>
     </button>
-    <section class="panel intro" style="top:${px(213.5)};height:${px(201)}"><p>${esc(T.intro)}</p></section>
-    ${rows.map((r) => `<button class="panel row" id="row-${r.id}" style="top:${px(r.top)};height:${px(r.h)}"${r.pressed != null ? ` aria-pressed="${r.pressed}"` : ''}>
-        <span class="lab">${esc(r.label)}</span>${r.right}</button>`).join('')}
+    <section class="panel guide" style="top:${px(146)};height:${px(196)}">
+      <div class="steps">${GUIDE.map((g, i) => `<figure><svg viewBox="0 0 92 92" aria-hidden="true">${g}</svg><figcaption>${esc(T.steps[i])}</figcaption></figure>`).join('')}</div>
+      <p>${esc(T.goal)}</p>
+    </section>
+    <div class="panel row" id="row-palette" role="radiogroup" aria-label="${esc(T.palette)}" style="top:${px(358)}">${icon('palette', 32)}<span class="lab">${esc(T.palette)}</span><span class="chips">${chips}</span></div>
+    <button class="panel row" id="row-haptic" aria-pressed="${!!st.haptic}" style="top:${px(440)}">${icon('haptic', 32)}<span class="lab">${esc(T.haptic)}</span>${sw(st.haptic)}</button>
+    <button class="panel row" id="row-lang" style="top:${px(522)}">${icon('lang', 32)}<span class="lab">${esc(T.lang)}</span><span class="val">${esc(LANG_NAME[st.lang])}</span></button>
   </main>`;
   app.querySelector('#backBtn').onclick = () => back('/');
   app.querySelector('#bigI').onclick = () => back('/');
-  app.querySelector('#row-cb').onclick = () => { st.cb = !st.cb; persist(); renderInfo(); };
+  app.querySelectorAll('.chip').forEach((b) => {
+    b.onclick = () => {
+      const k = b.dataset.pal;
+      st.cb = k === 'cb';
+      if (!st.cb) st.palette = +k;
+      persist(); renderInfo();
+      toast(b.getAttribute('aria-label'));
+    };
+  });
   app.querySelector('#row-haptic').onclick = () => {
     st.haptic = !st.haptic; persist();
     if (st.haptic && !navigator.vibrate) toast(L().hapticNoIOS); else buzz(15);
     renderInfo();
   };
-  app.querySelector('#row-palette').onclick = () => { st.palette = st.palette === 2 ? 0 : 2; persist(); renderInfo(); toast(L().pal[st.palette]); };
   app.querySelector('#row-lang').onclick = () => {
     st.lang = LANGS[(LANGS.indexOf(st.lang) + 1) % LANGS.length]; persist();
     document.documentElement.lang = HTML_LANG[st.lang];
@@ -510,6 +567,7 @@ class Game {
     this.hist = []; this.fut = [];
     this.paused = false; this.done = false;
     this.elapsed = 0; this.since = 0;
+    this.rec = store.done[this.key]; // 进来之前的记录：有就是「再次挑战」，上方显示现在的用时和最优用时
     this.pos = this.initialPos();
     const sv = store.saves[this.key];
     // 暂停菜单里「保存」过：恢复盘面和用时（片数对不上——关卡数据改过——就不认这份存档）。
@@ -563,8 +621,17 @@ class Game {
 
   /* 计时：只在游戏页上、没暂停、没过关、页面在前台时走。 */
   now() { return this.elapsed + (this.since ? performance.now() - this.since : 0); }
-  stopClock() { if (this.since) { this.elapsed += performance.now() - this.since; this.since = 0; } }
-  resume() { if (!this.since && !this.done && !this.paused && !document.hidden) this.since = performance.now(); }
+  stopClock() { if (this.since) { this.elapsed += performance.now() - this.since; this.since = 0; } this.tick(); }
+  resume() { if (!this.since && !this.done && !this.paused && !document.hidden) this.since = performance.now(); this.tick(); }
+  /** 上方那个计时（只有再次挑战才有）：写一次，再约到下一个整秒。没在走（暂停、过关、切到后台）就不约，一次定时器都不占。 */
+  tick() {
+    clearTimeout(this.tickTm);
+    if (!this.nowEl) return;
+    const ms = this.now();
+    this.nowEl.textContent = fmtTime(ms);
+    this.nowEl.toggleAttribute('data-long', ms >= 3600e3);
+    if (this.since) this.tickTm = setTimeout(() => this.tick(), 1000 - (ms % 1000) + 5);
+  }
 
   build() {
     const T = L();
@@ -579,8 +646,10 @@ class Game {
       <svg class="fx" id="fx" aria-hidden="true"></svg>
       <canvas class="fw" id="fw" aria-hidden="true"></canvas>
       <button class="cbtn r" id="pauseBtn" aria-label="${esc(T.pause)}">${PAUSE_BTN}</button>
-      <h1 class="sr">${esc(T.level(this.ch.number, this.lv.letter))}</h1>
+      <div class="lvbar num" id="lvBar" aria-hidden="true"><b${this.ch.number > 9 ? ' data-long' : ''}>${this.ch.number}</b><span id="lvDie">${dieSVG(this.ch.number, this.li, !!this.rec)}</span>${this.rec ? `<span class="now" id="lvNow"></span><span class="best"${longTime(this.rec.best)}>${icon('star', 17)}${fmtTime(this.rec.best)}</span>` : ''}</div>
+      <h1 class="sr">${esc(T.level(this.ch.number, this.lv.letter))}${this.rec ? ` · ${esc(T.best)} ${fmtTime(this.rec.best)}` : ''}</h1>
     </main>`;
+    this.nowEl = app.querySelector('#lvNow');
     this.el = app.querySelector('#game');
     this.boardSvg = app.querySelector('#boardSvg');
     this.fx = app.querySelector('#fx');
@@ -698,7 +767,7 @@ class Game {
       this.ctl.style.top = y + 'px';
     }
     Object.assign(this.handEl.style, { left: this.handArea.x + 'px', top: this.handArea.y + 'px', width: this.handArea.w + 'px', height: this.handArea.h + 'px' });
-    this.el.querySelectorAll('.cbtn').forEach((b) => { b.style.top = top0 + 13 * U + 'px'; });
+    this.el.querySelectorAll('.cbtn, .lvbar').forEach((b) => { b.style.top = top0 + 13 * U + 'px'; });
     this.vy = Math.min(1, total / 874);
     this.top0 = top0;
     this.k = k;
@@ -1042,6 +1111,7 @@ class Game {
     buzz([0, 40, 60, 40, 60, 80]);
     this.endLog('done');
     this.el.classList.add('won');
+    this.el.querySelector('#lvDie').innerHTML = dieSVG(this.ch.number, this.li, true); // 刚打通：骰子跟着换成白点的
     if (this.celebrated) this.fireworks();
     setTimeout(() => { if (!this.dead) this.openWin(ms); }, reduced.matches ? 150 : 650);
   }
@@ -1117,27 +1187,26 @@ class Game {
     this.paused = true;
     this.stopClock();
     const T = L();
-    // 暂停菜单照设计图：顶上用时（195 × 100），白卡（367 × 350）里三颗键（323 宽；设计图上 85 / 92 / 81 高，统一成 86，
-    // 间距 19，上下边和设计图一样），底下一颗 93 的圆键。圆键设计图上写的是「返回」，意思是继续游戏（站长 12-27），名字也改成
-    // 「继续」。点浮层空白处 / 再按 Esc 也是继续。
+    // 暂停菜单（站长 12-30 按效果图定的）：上面骰子 + 用时（再次挑战时下面多一行最优），中间白卡一排三颗同级的键，底下「继续」圆键
+    // 单独突出。整块居中、挨着排，不再按设计图的 y 各摆各的——原先屏幕一矮，用时牌的底边就被白卡压住。
+    // 点浮层空白处 / 再按 Esc 也是继续。
     // 「保存」：存下盘面和用时，回首页、这一章展开着（待定）。圆键改成继续之后，这一关里就只剩它能出去；只存不走的话存了也没用——
     // 不走就接着玩，存档只在离开之后才派得上用场。
+    const ms = this.now();
     const ov = this.overlay(`
-      <div class="tbadge" data-y="37"><svg viewBox="0 0 195 100" aria-hidden="true"><rect width="195" height="100" rx="16" class="f-btn"/><text x="97.5" y="67" text-anchor="middle" class="num" font-size="56" fill="#fff" id="pTime">${fmtTime(this.now())}</text></svg><span class="sr">${fmtTime(this.now())}</span></div>
-      <div class="pcard" data-y="128">
-        <button class="pbtn" id="pRestart">${icon('restart', 34)}<span>${esc(T.restart)}</span></button>
-        <button class="pbtn" id="pCb" aria-pressed="${!!st.cb}">${icon('eye', 34)}<span>${esc(T.cb)}</span><span class="sw${st.cb ? ' on' : ''}" aria-hidden="true"><i></i></span></button>
-        <button class="pbtn" id="pSave">${icon('save', 34)}<span>${esc(T.save)}</span></button>
+      <div class="phead">${dieSVG(this.ch.number, this.li, !!this.rec)}<div class="pclock num"><span id="pTime"${longTime(ms)}>${fmtTime(ms)}</span>${this.rec ? `<small aria-label="${esc(T.best)} ${fmtTime(this.rec.best)}">${icon('star', 17)}${fmtTime(this.rec.best)}</small>` : ''}</div></div>
+      <div class="ptiles">
+        <button class="ptile" id="pRestart">${icon('restart', 38)}<span>${esc(T.restart)}</span></button>
+        <button class="ptile" id="pCb" aria-pressed="${!!st.cb}">${icon('eye', 38)}<span>${esc(T.cb)}</span></button>
+        <button class="ptile" id="pSave">${icon('save', 38)}<span>${esc(T.save)}</span></button>
       </div>
-      <button class="rbtn" id="pResume" data-y="646" aria-label="${esc(T.resume)}">${icon('next', 34)}<span>${esc(T.resume)}</span></button>
-    `, 'pause');
+      <button class="rbtn" id="pResume">${icon('next', 38)}<span>${esc(T.resume)}</span></button>
+    `, 'pause menu' + (st.lang.startsWith('zh') ? '' : ' latin'));
     ov.addEventListener('click', (e) => { if (e.target === ov) this.closePause(); });
     ov.querySelector('#pRestart').onclick = () => this.restart();
     ov.querySelector('#pCb').onclick = (e) => {
       st.cb = !st.cb; persist(); this.paint(); this.drawFx();
-      const b = e.currentTarget;
-      b.setAttribute('aria-pressed', String(!!st.cb));
-      b.querySelector('.sw').classList.toggle('on', !!st.cb);
+      e.currentTarget.setAttribute('aria-pressed', String(!!st.cb));
     };
     ov.querySelector('#pSave').onclick = () => {
       store.saves[this.key] = { pos: this.snapshot(), elapsed: this.now() };
@@ -1235,6 +1304,7 @@ class Game {
     if (this.held) clearTimeout(this.held.tm);
     for (const f of this.flash || []) clearTimeout(f.tm);
     clearTimeout(this.tipTm);
+    clearTimeout(this.tickTm);
     window.removeEventListener('resize', this.onResize);
     document.removeEventListener('visibilitychange', this.onVis);
     window.removeEventListener('keydown', this.onKey);

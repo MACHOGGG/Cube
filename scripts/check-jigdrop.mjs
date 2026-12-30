@@ -20,7 +20,7 @@
  *   ③ 首页（UI 2.0）：标题条、十二条章节条（第 7 章起预设付费、网页模拟里照样能玩）、点一下就地展开十格、底下三颗圆点钉在屏幕
  *     底边，照设计图。
  *   ④⑤⑥ 第一章从首页一路真拖真点玩通十关：固定片拖不走；B 关整块转过 120° 的解也算；放片只有对、错两种（站长 12-27）——角度
- *     不对 / 格子有片 / 和邻居对不上都放不进，场上已有那一片对不上的边亮红线；撤销 / 恢复、暂停菜单、保存、重开；第一次玩跳
+ *     不对 / 格子有片 / 和邻居对不上都放不进，场上已有那一片对不上的边亮红线；撤销 / 恢复、暂停菜单、保存、重开；上方的关卡小框、再次挑战的弹窗和两个时间（12-30）；第一次玩跳
  *     「点击旋转拼图」，点一下转 60°。
  *   ⑦ 几种手机尺寸：没有横向滚动、触屏拖得动。⑧ 开发者模式。⑩ 小烟花。
  *   ⑪ 第二章（一列，板在左、手牌区在右）：板上没有起点边；直边压在接缝上放不进、亮红线；直边片放在一列中间（直边朝外）放得进。
@@ -289,6 +289,8 @@ async function putPiece(p, id, i, r) {
   return !!(pl[i] && pl[i].piece === id && (pl[i].r === r || ball)); // 小球三条边一样，哪个旋转值都是同一种摆法
 }
 /** 放不进那一下：片停一下（650 毫秒）就落回去。 */
+/** 一颗骰子是哪一种：白底章节色点（open）还是章节色底白点（done）。 */
+const dieOf = (p, sel) => p.$eval(sel + ' .die', (e) => (e.querySelector('path').getAttribute('fill') === '#fff' ? 'open' : e.querySelector('circle').getAttribute('fill') === '#fff' ? 'done' : '?'));
 const settled = (p) => p.waitForFunction(() => !window.__jd.game.held, null, { timeout: 3000 });
 /** 照一种解把手牌区的片一片片放上去（固定片跳过）。order：按哪几格的次序放（默认 0, 1, 2, …）。 */
 async function solveWith(p, sol, order = sol.map((_, i) => i)) {
@@ -396,19 +398,18 @@ if (ONE) {
   await p.click('#infoBtn');
   await p.waitForSelector('.info');
   const rows = await p.$$eval('.panel', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
-  check('③o 信息页：简介、色盲友好、触觉反馈、更多配色、语言，自上而下', rows.length === 5 && rows[0][1] === 201 && rows.slice(1).every((r, i) => r[0] > rows[i][0]), JSON.stringify(rows));
-  // 配色（12-30 去掉了「糖果」）：存着糖果（1）的人看到默认那几点；点一下在默认（0）和莫兰迪（2）之间来回。
-  const palNow = () => p.evaluate(() => [JSON.parse(localStorage.getItem('jigdrop.v1') || '{}').settings?.palette ?? 0, [...document.querySelectorAll('#row-palette .dots i')].map((e) => e.style.background).join('|')]);
+  const words = await p.$$eval('.guide figcaption, .guide p, .panel .lab', (els) => els.map((e) => e.textContent));
+  check('③o 信息页（12-30 改版）：三幅图示各一个词、一句话，下面配色、震动、语言三行，都在 667 高的小屏里', rows.length === 4 && rows[0][1] === 196 && rows.slice(1).every((r, i) => r[0] > rows[i][0] && r[1] === 72) && rows[3][0] + rows[3][1] <= 715 && words.join() === '拖入,点转,扣合,填满板面，就过关,配色,震动,语言', JSON.stringify(rows) + words.join());
+  // 配色（12-30 去掉了「糖果」，三套并成一行直接点选）：存着糖果（1）的人看到的是默认；色盲那一套记在 settings.cb，不动 palette。
+  const palNow = () => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('jigdrop.v1') || '{}').settings || {}; return [s.palette ?? 0, !!s.cb, [...document.querySelectorAll('.chip[aria-checked="true"]')].map((e) => e.dataset.pal).join('|')].join(); });
   const pal = [await palNow()];
-  for (let i = 0; i < 2; i++) { await p.click('#row-palette'); pal.push(await palNow()); }
+  for (const k of ['2', 'cb', '0']) { await p.click(`.chip[data-pal="${k}"]`); pal.push(await palNow()); }
   await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('jigdrop.v1')); d.settings.palette = 1; localStorage.setItem('jigdrop.v1', JSON.stringify(d)); });
   await p.reload();
   await p.waitForSelector('.info');
   pal.push(await palNow());
-  await p.click('#row-palette');
-  pal.push(await palNow());
-  await p.click('#row-palette');
-  check('③o2 更多配色只在默认和莫兰迪之间换；存着「糖果」的人回到默认', pal.map((x) => x[0]).join() === '0,2,0,1,2' && pal[1][1] !== pal[0][1] && pal[3][1] === pal[0][1] && pal[4][1] === pal[1][1], JSON.stringify(pal.map((x) => x[0])));
+  await p.click('.chip[data-pal="0"]');
+  check('③o2 配色三套直接点选：默认、色盲友善、莫兰迪；存着「糖果」的人看到默认', pal.join(' ') === '0,false,0 2,false,2 2,true,cb 0,false,0 1,false,0', pal.join(' '));
   await p.click('#row-lang');
   check('③p 语言切到繁體', (await p.$eval('#row-lang .val', (e) => e.textContent)) === '繁體中文' && (await p.evaluate(() => document.documentElement.lang)) === 'zh-Hant');
   for (let i = 0; i < 3; i++) await p.click('#row-lang');
@@ -453,6 +454,8 @@ if (ONE) {
   const tip = await p.$eval('.tip', (e) => e.textContent).catch(() => null);
   check('⑥a 第一次玩：跳出「点击旋转拼图」', tip === '点击旋转拼图', String(tip));
   const hand = await rect(p, '#hand');
+  const lv0 = await p.evaluate(() => [document.querySelector('.lvbar b').textContent, !!document.querySelector('#lvNow, .lvbar .best')]);
+  check('④a2 上方小框：章节数字 1、白底骰子（没过关），不显示计时；离顶 13、高 54', lv0.join() === '1,false' && (await dieOf(p, '.lvbar')) === 'open' && near((await rect(p, '.lvbar')).filter((_, i) => i !== 2), [30, 13, 54]), lv0.join() + JSON.stringify(await rect(p, '.lvbar')));
   check('④a 游戏页：手牌区 367 × 260、在 573（设计图）', near(hand, [17.5, 573, 367, 260]), JSON.stringify(hand));
   check('④b 两颗键 109 × 56、在 499', near(await rect(p, '#undoBtn'), [64, 499, 109, 56], 1.5) && near(await rect(p, '#redoBtn'), [228, 499, 109, 56], 1.5), JSON.stringify([await rect(p, '#undoBtn'), await rect(p, '#redoBtn')]));
   const tri = await G(p, (g) => ({ side: g.k * 2, base: g.slotPx[1].vs[0][1], apex: g.slotPx[0].vs[1][1] }));
@@ -475,6 +478,7 @@ if (ONE) {
   check('④e A 关：照答案在手牌区转好、拖进去', await solveWith(p, ans(A)));
   await won(p);
   const winTxt = await p.$eval('.ov.win .tbadge text', (e) => e.textContent).catch(() => null);
+  check('④f0 刚打通：上方小框的骰子换成白点', (await dieOf(p, '.lvbar')) === 'done');
   check('④f 过关：绿色用时牌', /^\d\d:\d\d$/.test(winTxt || ''), String(winTxt));
   check('④f2 过关画面：左边那颗叫「菜单」', (await p.$eval('#wMenu span', (e) => e.textContent).catch(() => null)) === '菜单');
   await p.click('#wMenu');
@@ -483,6 +487,33 @@ if (ONE) {
   const fillA = await p.$eval('.tile[data-n="1"][data-i="0"] svg path', (e) => e.style.fill);
   const bar1 = await p.$eval('.chap[data-n="1"]', (e) => [e.dataset.kind, e.querySelectorAll('path').length]);
   check('④g 回到首页（第 1 章展开着）：A 那一格换成章节色、B 解锁；章节条是白条 + 一段绿', st[0] === 'done' && st[1] === 'open' && /c1/.test(fillA) && bar1[0] === 'part' && bar1[1] === 3, st.join() + ' ' + fillA + ' ' + bar1);
+
+  // 再次挑战（站长 12-30）：点已经过了的一关，先弹记录，点了才开始；上方有现在的用时和最优用时
+  await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('jigdrop.v1')); d.done['1-A'] = { best: 42000, last: 65000 }; localStorage.setItem('jigdrop.v1', JSON.stringify(d)); });
+  await p.reload();
+  await p.waitForSelector('.tile[data-n="1"]');
+  await p.click('.tile[data-n="1"][data-i="0"]');
+  const ask = await p.$$eval('.acard .abest span, .alast, .acard button', (e) => e.map((x) => x.textContent.trim()));
+  check('④h2 点已过的一关：先弹出最优、上次，还没进去', ask.join() === '00:42,上次 01:05,返回,再次挑战' && (await p.evaluate(() => location.hash)) === '#/c/1' && (await G(p, () => 1)) === null, ask.join());
+  await p.click('#aBack');
+  check('④h3 点「返回」：弹窗收起，留在首页', (await p.$('.ov.ask')) === null && (await p.$$('.tile[data-n="1"]')).length === 10);
+  await p.click('.tile[data-n="1"][data-i="0"]');
+  await p.click('#aGo');
+  await inLevel(p, 'A');
+  await p.waitForTimeout(1300);
+  const now1 = await p.$eval('#lvNow', (e) => e.textContent);
+  check('④h4 点「再次挑战」：白点骰子，上方是现在的用时（在走）和最优 00:42', now1 === '00:01' && (await p.$eval('.lvbar .best', (e) => e.textContent)) === '00:42' && (await dieOf(p, '.lvbar')) === 'done', now1);
+  const lvR = await rect(p, '.lvbar'), paR = await rect(p, '#pauseBtn');
+  check('④h5 小框不碰暂停键', lvR[0] + lvR[2] + 4 <= paR[0], JSON.stringify([lvR, paR]));
+  await p.click('#pauseBtn');
+  const sm = await p.$eval('.pclock small', (e) => e.textContent), held = await p.$eval('#lvNow', (e) => e.textContent);
+  await p.waitForTimeout(1200);
+  check('④h6 暂停：下面有最优用时，上方的计时也停住', sm === '00:42' && (await p.$eval('#lvNow', (e) => e.textContent)) === held, sm);
+  await p.click('#pSave');
+  await p.waitForSelector('.tile[data-n="1"]');
+  await p.click('.tile[data-n="1"][data-i="0"]');
+  check('④h7 有保存过的盘面：那颗键写「继续」', (await p.$eval('#aGo span', (e) => e.textContent)) === '继续');
+  await p.click('#aBack');
 
   // B：没有固定片，整块板转过 120° 的那个解也算（accepts_whole_board_turn）
   await p.click('.tile[data-n="1"][data-i="1"]');
@@ -575,11 +606,22 @@ if (ONE) {
   const putD = await putPiece(p, ansD[iD].piece, iD, ansD[iD].r);
   await p.click('#pauseBtn');
   await p.waitForSelector('.ov.pause');
-  const pb = await p.$$eval('.ov.pause .pbtn span:not(.sw)', (e) => e.map((x) => x.textContent));
-  check('⑤j 暂停菜单：顶上用时，三颗键「重开 / 色盲友好 / 保存」，底下圆键「继续」', /^\d\d:\d\d$/.test(await p.$eval('#pTime', (e) => e.textContent)) && pb.join() === '重开,色盲友好,保存' && (await p.$eval('#pResume span', (e) => e.textContent)) === '继续', pb.join());
+  const pb = await p.$$eval('.ov.pause .ptile span', (e) => e.map((x) => x.textContent));
+  check('⑤j 暂停菜单：顶上用时，骰子是白底的（没过关），三颗键「重开 / 色盲友善 / 保存」，底下圆键「继续」', /^\d\d:\d\d$/.test(await p.$eval('#pTime', (e) => e.textContent)) && pb.join() === '重开,色盲友善,保存' && (await p.$$('.ov.pause .pclock small')).length === 0 && (await dieOf(p, '.phead')) === 'open' && (await p.$eval('#pResume span', (e) => e.textContent)) === '继续', pb.join());
   check('⑤k 暂停时计时停住', await (async () => { const a = await G(p, (g) => g.now()); await p.waitForTimeout(400); return Math.abs((await G(p, (g) => g.now())) - a) < 5; })());
   await p.click('#pResume');
   await p.waitForTimeout(100);
+  const boxes = [];
+  await p.click('#pauseBtn');
+  for (const [w, h] of [[402, 874], [375, 667], [360, 640]]) {
+    await p.setViewportSize({ width: w, height: h });
+    await p.waitForTimeout(80);
+    const y = await p.evaluate(() => ['.phead', '.ptiles', '#pResume'].map((q) => { const b = document.querySelector('.ov.pause ' + q).getBoundingClientRect(); return [b.top, b.bottom, b.left, b.right]; }));
+    boxes.push(y[0][0] >= 0 && y[0][1] < y[1][0] && y[1][1] < y[2][0] && y[2][1] <= h && y.every((b) => b[2] >= 0 && b[3] <= w));
+  }
+  await p.setViewportSize({ width: PHONE.viewport.width, height: PHONE.viewport.height });
+  await p.click('#pResume');
+  check('⑤k2 暂停菜单三样挨着排、互不压住，三种屏幕都整个在屏幕里（原先矮屏上用时牌被白卡压住一截）', boxes.every(Boolean), boxes.join());
   check('⑤l 点「继续」：回到游戏、计时接着走', (await p.$('.ov.pause')) === null && (await G(p, (g) => !g.paused && !!g.since)));
   await p.click('#pauseBtn');
   await p.click('#pCb');
@@ -700,6 +742,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
     await p.goto(JD + '#/c/1', { waitUntil: 'load' });
     await p.waitForSelector('.tile[data-n="1"]');
     await p.click('.tile[data-n="1"][data-i="0"]');
+    if (await p.$('#aGo')) await p.click('#aGo'); // 第二、三回：这一关已经过了，先弹记录
     await inLevel(p, 'A');
     await p.waitForTimeout(waitMs);
     const fixed = A.prefilled.map((f) => A.board.index[f.slot]);
@@ -798,6 +841,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
     await p.goto(JD + '#/c/2', { waitUntil: 'load' });
     await p.waitForSelector('.tile[data-n="2"]');
     await p.click('.tile[data-n="2"][data-i="0"]');
+    if (await p.$('#aGo')) await p.click('#aGo'); // 上面刚玩通，先弹记录
     await inLevel(p, 'A', 2);
     deals.push((await p.$$eval('.pc .body', (els) => els.map((e) => e.style.fill))).join());
   }
