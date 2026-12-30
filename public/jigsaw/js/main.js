@@ -45,6 +45,8 @@ function measure() {
   document.documentElement.style.setProperty('--u', U + 'px');
 }
 measure();
+// 手机横过来：放不下，游戏页盖一层「请转回竖屏」（条件和 style.css 的 .turn 一致），计时也停。
+const sideways = matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
 const px = (n) => `calc(${n} * var(--u))`;
 /** env(safe-area-inset-top / bottom) 的实际像素（打包成 App 后刘海、底部横条要让开；浏览器里通常是 0）。 */
 function safeInsets() {
@@ -525,7 +527,7 @@ class Game {
     this.render(false);
     this.resume();
     this.firstTip();
-    this.onResize = () => { measure(); this.layout(); this.render(false); };
+    this.onResize = () => { measure(); this.layout(); this.render(false); if (sideways.matches) this.stopClock(); else this.resume(); };
     this.onVis = () => (document.hidden ? this.stopClock() : this.resume());
     this.onKey = (e) => this.key_(e);
     window.addEventListener('resize', this.onResize);
@@ -568,7 +570,7 @@ class Game {
   /* 计时：只在游戏页上、没暂停、没过关、页面在前台时走。 */
   now() { return this.elapsed + (this.since ? performance.now() - this.since : 0); }
   stopClock() { if (this.since) { this.elapsed += performance.now() - this.since; this.since = 0; } }
-  resume() { if (!this.since && !this.done && !this.paused && !document.hidden) this.since = performance.now(); }
+  resume() { if (!this.since && !this.done && !this.paused && !document.hidden && !sideways.matches) this.since = performance.now(); }
 
   build() {
     const T = L();
@@ -584,6 +586,7 @@ class Game {
       <canvas class="fw" id="fw" aria-hidden="true"></canvas>
       <button class="cbtn r" id="pauseBtn" aria-label="${esc(T.pause)}">${PAUSE_BTN}</button>
       <h1 class="sr">${esc(T.level(this.ch.number, this.lv.letter))}</h1>
+      <div class="turn" role="status">${esc(T.turn)}</div>
     </main>`;
     this.el = app.querySelector('#game');
     this.boardSvg = app.querySelector('#boardSvg');
