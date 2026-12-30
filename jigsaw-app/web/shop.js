@@ -16,10 +16,10 @@ const T = {
   en: { range: (a, b) => `Chapters ${a}–${b}`, more: ' (more to come)', sub: (n) => `${n} levels now, one payment`, buy: 'Unlock', restore: 'Restore purchase', look: 'Preview', owned: 'Unlocked', pending: 'Waiting for approval', none: 'No purchase to restore', offline: 'Store unavailable', blocked: 'Purchases are not allowed', failed: 'Not completed. Try again.' },
   fr: { range: (a, b) => `Chapitres ${a} à ${b}`, more: ' (d’autres à venir)', sub: (n) => `${n} niveaux actuels, un seul paiement`, buy: 'Débloquer', restore: 'Restaurer l’achat', look: 'Aperçu', owned: 'Débloqué', pending: 'En attente d’accord', none: 'Aucun achat à restaurer', offline: 'Boutique indisponible', blocked: 'Achats non autorisés', failed: 'Échec. Réessayez.' },
 };
-// 样式跟站长 12-30 定的那套弹窗：白卡、绿色主键、底下圆键、章节色、圆体数字。尺寸是设计图像素 × --u。
+// 样式跟站长 12-30 定的那套弹窗：白卡、绿色主键、底下两颗横排键、章节色、圆体数字，圆角一律 --r。尺寸是设计图像素 × --u。
 const CSS = `
-.shop { left: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: calc(30 * var(--u)); }
-.shop-card { width: calc(367 * var(--u)); padding: calc(52 * var(--u)) calc(22 * var(--u)) calc(10 * var(--u)); border-radius: calc(24 * var(--u)); background: #fff; color: var(--dark); text-align: center; animation: shopCard .3s ease-out; }
+.shop { left: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: calc(16 * var(--u)); }
+.shop-card { width: calc(367 * var(--u)); padding: calc(52 * var(--u)) calc(22 * var(--u)) calc(10 * var(--u)); border-radius: var(--r); background: #fff; color: var(--dark); text-align: center; animation: shopCard .3s ease-out; }
 .shop-art { display: block; width: calc(246 * var(--u)); margin: 0 auto calc(34 * var(--u)); overflow: visible; }
 .shop-art .grid { fill: none; stroke: #B9B9B9; stroke-width: 1.5; stroke-dasharray: 6 5; }
 .shop-art .p { stroke: rgba(0,0,0,.2); stroke-width: 1.2; transform-box: fill-box; transform-origin: 50% 50%; animation: shopJoin 6s ease-in-out calc(var(--i) * -25ms) infinite; }
@@ -28,23 +28,23 @@ const CSS = `
 .shop-t { display: block; font-size: calc(21 * var(--u)); line-height: 1.4; font-weight: 500; white-space: nowrap; }
 .shop-t small { font-size: calc(16 * var(--u)); font-weight: 400; }
 .shop-s { font-size: calc(16 * var(--u)); color: #666; }
-.shop-buy { width: 100%; height: calc(72 * var(--u)); margin-top: calc(18 * var(--u)); padding: 0 calc(24 * var(--u)); border-radius: calc(16 * var(--u)); background: var(--green); color: #fff; display: flex; align-items: center; justify-content: space-between; font-size: calc(22 * var(--u)); transition: scale .15s; }
+.shop-buy { width: 100%; height: calc(72 * var(--u)); margin-top: calc(18 * var(--u)); padding: 0 calc(24 * var(--u)); border-radius: var(--r); background: var(--green); color: #fff; display: flex; align-items: center; justify-content: space-between; font-size: calc(22 * var(--u)); transition: scale .15s; }
 .shop-p { font-size: calc(24 * var(--u)); }
 .shop-r { height: calc(48 * var(--u)); min-height: 44px; padding: 0 calc(20 * var(--u)); color: #666; font-size: calc(16 * var(--u)); transition: scale .15s; }
-.shop-rr { display: flex; gap: calc(32 * var(--u)); }
-.ov .shop .rbtn { transform: none; transition: scale .15s; }
+.shop-rr { display: flex; width: calc(367 * var(--u)); gap: calc(12 * var(--u)); }
+.shop .rbtn { flex: 1; transition: scale .15s; }
 .shop button:active { scale: .95; }
 .shop-busy .shop-buy, .shop-busy .shop-r { opacity: .5; pointer-events: none; }
 @keyframes shopCard { from { opacity: 0; transform: translateY(12px); } }
 /* 各自漂着 → 像磁铁：先慢慢靠近、转正，越近越快，贴上时轻轻弹开一点点又吸回去 → 停一会儿 → 慢慢散开。
-   --x --y --r 是散开时的位置和角度，--f 是上下漂多少；六片前后只差一百多毫秒（--i）。不放大。 */
+   --x --y --a 是散开时的位置和角度，--f 是上下漂多少；六片前后只差一百多毫秒（--i）。不放大。 */
 @keyframes shopJoin {
-  0%, 100% { transform: translate(var(--x), var(--y)) rotate(var(--r)); }
-  15% { transform: translate(calc(var(--x) * 1.15), calc(var(--y) + var(--f))) rotate(calc(var(--r) * -.3)); }
-  30% { transform: translate(var(--x), calc(var(--y) - var(--f) * .4)) rotate(calc(var(--r) * .8)); }
-  41% { transform: translate(calc(var(--x) * .85), calc(var(--y) * .85)) rotate(calc(var(--r) * .4)); animation-timing-function: cubic-bezier(.65,0,.9,.55); }
+  0%, 100% { transform: translate(var(--x), var(--y)) rotate(var(--a)); }
+  15% { transform: translate(calc(var(--x) * 1.15), calc(var(--y) + var(--f))) rotate(calc(var(--a) * -.3)); }
+  30% { transform: translate(var(--x), calc(var(--y) - var(--f) * .4)) rotate(calc(var(--a) * .8)); }
+  41% { transform: translate(calc(var(--x) * .85), calc(var(--y) * .85)) rotate(calc(var(--a) * .4)); animation-timing-function: cubic-bezier(.65,0,.9,.55); }
   50% { transform: none; animation-timing-function: ease-out; }
-  52% { transform: translate(calc(var(--x) * .08), calc(var(--y) * .08)) rotate(calc(var(--r) * .06)); animation-timing-function: ease-in; }
+  52% { transform: translate(calc(var(--x) * .08), calc(var(--y) * .08)) rotate(calc(var(--a) * .06)); animation-timing-function: ease-in; }
   54%, 80% { transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .shop, .shop * { animation: none !important; transition: none !important; } }`;
@@ -69,7 +69,7 @@ function edge(x, y, dx, dy, k) {
 }
 const art = () => `<svg class="shop-art" viewBox="0 0 300 200" aria-hidden="true"><path class="grid" d="M0 0H300V200H0ZM100 0V200M200 0V200M0 100H300"/>${ART.map(([col, t, r, b, l, dx, dy, a, f], i) => {
   const x = i % 3 * 100, y = i > 2 ? 100 : 0;
-  return `<path class="p" d="M${x} ${y}${edge(x, y, 1, 0, t)}${edge(x + 100, y, 0, 1, r)}${edge(x + 100, y + 100, -1, 0, b)}${edge(x, y + 100, 0, -1, l)}Z" style="fill:${col};--i:${i};--x:${dx}px;--y:${dy}px;--r:${a}deg;--f:${f}px"/>`;
+  return `<path class="p" d="M${x} ${y}${edge(x, y, 1, 0, t)}${edge(x + 100, y, 0, 1, r)}${edge(x + 100, y + 100, -1, 0, b)}${edge(x, y + 100, 0, -1, l)}Z" style="fill:${col};--i:${i};--x:${dx}px;--y:${dy}px;--a:${a}deg;--f:${f}px"/>`;
 }).join('')}</svg>`;
 
 let api, store, price = '', canBuy = true, busy = false;
@@ -122,8 +122,8 @@ function open(g) {
         <button class="shop-r" id="sRestore">${esc(t.restore)}</button>
       </div>
       <div class="shop-rr">
-        <button class="rbtn" id="sBack">${icon('back', 34)}<span>${esc(L().back)}</span></button>
-        <button class="rbtn" id="sLook">${icon('eye', 34)}<span>${esc(t.look)}</span></button>
+        <button class="rbtn" id="sBack">${icon('back', 24)}<span>${esc(L().back)}</span></button>
+        <button class="rbtn" id="sLook">${icon('eye', 24)}<span>${esc(t.look)}</span></button>
       </div>
     </div>`, 'pause');
   // 价格一律用商店给的那一串（按玩家所在地区写好的），不写死。没问到之前不许买：苹果要求买之前看得见价钱。
