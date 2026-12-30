@@ -7814,7 +7814,7 @@
      "id": "BALL",
      "is_ball": true,
      "is_decoy": false,
-     "color": "#E53935",
+     "color": "#D37738",
      "edges": [
       {
        "shape": 3,
@@ -16706,7 +16706,7 @@
      "id": "BALL",
      "is_ball": true,
      "is_decoy": false,
-     "color": "#E53935",
+     "color": "#D37738",
      "edges": [
       {
        "shape": 3,
@@ -24803,7 +24803,7 @@
      "id": "BALL",
      "is_ball": true,
      "is_decoy": false,
-     "color": "#E53935",
+     "color": "#D37738",
      "edges": [
       {
        "shape": 3,
@@ -34785,7 +34785,7 @@
      "id": "BALL",
      "is_ball": true,
      "is_decoy": false,
-     "color": "#E53935",
+     "color": "#D37738",
      "edges": [
       {
        "shape": 3,
@@ -44250,7 +44250,7 @@
      "id": "BALL",
      "is_ball": true,
      "is_decoy": false,
-     "color": "#E53935",
+     "color": "#D37738",
      "edges": [
       {
        "shape": 3,
@@ -50008,7 +50008,7 @@
      "id": "BALL",
      "is_ball": true,
      "is_decoy": false,
-     "color": "#E53935",
+     "color": "#D37738",
      "edges": [
       {
        "shape": 3,
@@ -55991,7 +55991,7 @@
      "id": "BALL",
      "is_ball": true,
      "is_decoy": false,
-     "color": "#E53935",
+     "color": "#D37738",
      "edges": [
       {
        "shape": 3,
@@ -66215,7 +66215,7 @@
      "id": "BALL",
      "is_ball": true,
      "is_decoy": false,
-     "color": "#E53935",
+     "color": "#D37738",
      "edges": [
       {
        "shape": 3,
@@ -74185,7 +74185,7 @@
      "id": "BALL",
      "is_ball": true,
      "is_decoy": false,
-     "color": "#E53935",
+     "color": "#D37738",
      "edges": [
       {
        "shape": 3,
@@ -81930,7 +81930,7 @@
      "id": "BALL",
      "is_ball": true,
      "is_decoy": false,
-     "color": "#E53935",
+     "color": "#D37738",
      "edges": [
       {
        "shape": 3,
@@ -83006,5 +83006,5 @@
    }
   }
  ],
- "ball": "小球（id = BALL）四条边都是圆弧凸，画出来正好是一个正圆；颜色固定为 #E53935，不参与随机配色。本章圆弧只用在小球四周，也不用大三角"
+ "ball": "小球（id = BALL）四条边都是圆弧凸，画出来正好是一个正圆；颜色固定为 #D37738，不参与随机配色。本章圆弧只用在小球四周，也不用大三角"
 }

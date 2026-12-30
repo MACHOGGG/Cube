@@ -70,7 +70,7 @@ const PALETTES = [
 // 色盲友好（待定）：Okabe–Ito 八色（对各种色觉都分得开）再补两种，第 9–12 章再补三种 Paul Tol 那一套里的；十片以上的关总有几片只能靠明暗分。片上不写字母（站长 12-27：
 // 「色盲友好模式中板块不需要加字母」），红线另加虚线（style.css 的 .cb .clash），不靠颜色也认得出。
 const CB_COLORS = ['#0072B2', '#009E73', '#D55E00', '#000000', '#E69F00', '#56B4E9', '#CC79A7', '#9A9A9A', '#F0E442', '#5D3A9B', '#882255', '#44AA99', '#DDCC77'];
-const BALL_COLOR = '#E53935';
+const BALL_COLOR = '#D37738'; // 站长 2026-12-30 定的橘色；原先是红色 #E53935
 const colorAt = (i) => (st.cb ? CB_COLORS : PALETTES[st.palette] || BASE)[i % BASE.length];
 
 /* ── 图标（设计图上「（xx icon）」的地方，先配上） ──────────────────────── */
@@ -555,7 +555,7 @@ class Game {
     for (let i = ix.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ix[i], ix[j]] = [ix[j], ix[i]]; }
     this.deal = Object.fromEntries(this.lv.pieces.filter((p) => !p.is_ball).map((p, k) => [p.id, ix[k % ix.length]]));
   }
-  // 小球（第六章）颜色固定，不参与随机配色、换配色和色盲模式也不变（v2 修改说明第四节：「颜色固定为 #E53935（先用这个，之后可能再调）」）。
+  // 小球（is_ball）颜色固定，不参与随机配色、换配色和色盲模式也不变（v2 修改说明第四节；色值站长 2026-12-30 改成 #D37738）。
   colorOf(p) { return p.is_ball ? BALL_COLOR : colorAt(this.deal[p.id]); }
   place() {
     const pl = Array(this.N).fill(null);
