@@ -13453,9 +13453,9 @@
     },
     {
      "id": "M",
-     "is_ball": false,
+     "is_ball": true,
      "is_decoy": false,
-     "color": "random",
+     "color": "#D37738",
      "edges": [
       {
        "shape": 3,
@@ -106024,9 +106024,9 @@
     },
     {
      "id": "K",
-     "is_ball": false,
+     "is_ball": true,
      "is_decoy": false,
-     "color": "random",
+     "color": "#D37738",
      "edges": [
       {
        "shape": 3,

@@ -69,7 +69,7 @@ const PALETTES = {
 // 色盲友好：13 种彼此、和小球在正常视觉和三种二色觉模拟下都分得开（CIEDE2000 ≥ 20 / 10，Machado 2009）。片上不写字母（站长 12-27：
 // 「色盲友好模式中板块不需要加字母」），红线另加虚线（style.css 的 .cb .clash），不靠颜色也认得出。
 const CB_COLORS = ['#C01854', '#3C54C0', '#D8CC30', '#18543C', '#0C849C', '#FCB4CC', '#6C480C', '#30D890', '#00183C', '#CC60D8', '#909078', '#A8C0FC', '#3C0000'];
-const BALL_COLOR = '#E53935';
+const BALL_COLOR = '#D37738'; // 站长 2026-12-30 定的橘色；原先是红色 #E53935
 const colorAt = (i) => (st.cb ? CB_COLORS : PALETTES[st.palette] || BASE)[i % BASE.length];
 
 /* ── 图标（设计图上「（xx icon）」的地方，先配上） ──────────────────────── */
@@ -611,7 +611,7 @@ class Game {
     for (let i = ix.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ix[i], ix[j]] = [ix[j], ix[i]]; }
     this.deal = Object.fromEntries(this.lv.pieces.filter((p) => !p.is_ball).map((p, k) => [p.id, ix[k % ix.length]]));
   }
-  // 小球（第六章）颜色固定，不参与随机配色、换配色和色盲模式也不变（v2 修改说明第四节：「颜色固定为 #E53935（先用这个，之后可能再调）」）。
+  // 小球（is_ball）颜色固定，不参与随机配色、换配色和色盲模式也不变（v2 修改说明第四节；色值站长 2026-12-30 改成 #D37738）。
   colorOf(p) { return p.is_ball ? BALL_COLOR : colorAt(this.deal[p.id]); }
   place() {
     const pl = Array(this.N).fill(null);
