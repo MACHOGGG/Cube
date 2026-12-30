@@ -316,15 +316,16 @@ function tileSVG(x, y, i, done, col, e = TILE.e) {
 const dieSVG = (n, i, done, w = TILE.w) => `<svg class="die" viewBox="0 0 ${TILE.w} ${TILE.h}" aria-hidden="true">${tileSVG(0, 0, i, done, chapColor(n), RE * TILE.w / w)}</svg>`;
 /**
  * 结算时那颗骰子（站长 12-30）：白底的骰子从左往右填成章节色，填过一颗点子，那颗点子就变白。三层叠着：白底色点的骰子、只有章节色
- * 的一层（CSS 从左往右揭开）、点子（各等各的时候从章节色变白）。减弱动态效果时没有动画，直接就是过了的样子。
+ * 的一层（CSS 从左往右揭开）、点子（各等各的时候从章节色变白、弹一下），整颗骰子跟着轻轻晃一下。减弱动态效果时没有动画，直接就是过了的样子。
  */
-const FILL_MS = 900;
+const FILL_MS = 500; // 和 style.css 的 wipe 一样长（站长 12-30：再快一点；原先 900）
 function dieFill(n, i, w) {
   const c = chapColor(n), e = RE * TILE.w / w, svg = (cls, html) => `<svg${cls} viewBox="0 0 ${TILE.w} ${TILE.h}">${html}</svg>`;
   const ps = i === 9 ? [[0, 0]] : [...PIPS[i]].sort((a, b) => a[0] - b[0] || a[1] - b[1]), r = i === 9 ? PIP10_R : PIP_R;
   const pips = ps.map(([dx, dy], k) => {
-    const x = TILE.w / 2 + dx, up = ps.slice(0, k).filter((q) => q[0] === dx).length; // 同一列的从上往下一颗晚 70 毫秒
-    return `<circle cx="${x.toFixed(2)}" cy="${(TILE.h / 2 + dy).toFixed(2)}" r="${r}" fill="#fff" style="animation-delay:${Math.round(450 + ((x + r) / TILE.w) * FILL_MS + up * 70)}ms"/>`;
+    // 填色先快后慢（y = 2t − t²），倒过来算「填过这颗点子」是什么时候
+    const x = TILE.w / 2 + dx, at = 1 - Math.sqrt(1 - (x + r) / TILE.w), up = ps.slice(0, k).filter((q) => q[0] === dx).length; // 同一列的从上往下一颗晚 60 毫秒
+    return `<circle cx="${x.toFixed(2)}" cy="${(TILE.h / 2 + dy).toFixed(2)}" r="${r}" fill="#fff" style="animation-delay:${Math.round(300 + at * FILL_MS + up * 60)}ms"/>`;
   }).join('');
   return `<div class="die fill" style="--c:${c}" aria-hidden="true">${svg('', tileSVG(0, 0, i, false, c, e))}${svg(' class="wipe"', `<path d="${rrPath(0, 0, TILE.w, TILE.h, e)}" style="fill:${c}"/>`)}${svg(' class="pips"', pips)}</div>`;
 }

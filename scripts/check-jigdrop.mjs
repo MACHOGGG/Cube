@@ -933,7 +933,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
     return { right: cut ? parseFloat(cut[1].split(' ')[1] || '0') : 0, pips: [...w.querySelectorAll('.pips circle')].map((c) => [+c.getAttribute('cx'), getComputedStyle(c).fill === 'rgb(255, 255, 255)' ? 1 : 0]) };
   }, ms);
   const shots = [];
-  for (const t of [0, 300, 500, 700, 900, 1100, 1300, 1500, 3000]) shots.push(await at(t));
+  for (const t of [0, 300, 400, 500, 600, 640, 700, 800, 3000]) shots.push(await at(t));
   const order = shots.map((x) => x.right), whites = shots.map((x) => x.pips.filter((q) => q[1] > 0.5).length);
   check('㉔g 骰子从左往右填色：右边留的那一截一路变小、填满', order[0] >= 99 && order.at(-1) === 0 && order.every((v, i) => !i || v <= order[i - 1]), order.join());
   check('㉔h 点点跟着逐个变白：左边的先白，最后四颗全白', whites[0] === 0 && whites.at(-1) === 4 && whites.every((v, i) => !i || v >= whites[i - 1]) && shots.some((x) => { const xs = x.pips.map((q) => q[0]), lo = Math.min(...xs); const on = x.pips.filter((q) => q[1] > 0.5); return on.length > 0 && on.length < 4 && on.every((q) => q[0] === lo); }), whites.join());
