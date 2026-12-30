@@ -23,13 +23,19 @@ rmSync(www, { recursive: true, force: true });
 cpSync(src, www, { recursive: true, filter: (p) => p !== join(src, 'js', 'dev.js') });
 
 // 清单里写了的章节文件，一份都不能少。
-const { chapters } = JSON.parse(readFileSync(join(www, 'chapters/index.json'), 'utf8'));
+const manifest = JSON.parse(readFileSync(join(www, 'chapters/index.json'), 'utf8'));
+const { chapters } = manifest;
 const missing = chapters.filter((c) => c.file && !existsSync(join(www, 'chapters', c.file)));
 if (missing.length) throw new Error(`缺章节文件：${missing.map((c) => c.file).join('、')}`);
 
+// 付费章在 App 里锁上（网页版的 enforce 照旧是 false），再放进购买窗口。
+manifest.paywall.enforce = true;
+writeFileSync(join(www, 'chapters/index.json'), JSON.stringify(manifest));
+cpSync(join(app, 'web/shop.js'), join(www, 'js/shop.js'));
+
 // 章节数据的缩进和换行占了六成多（十二章 10.5 MB → 3.9 MB），App 里去掉它们：数据一个不变，网页那一份不动。
-for (const f of ['index.json', ...chapters.filter((c) => c.file).map((c) => c.file)]) {
-  const p = join(www, 'chapters', f);
+for (const c of chapters.filter((x) => x.file)) {
+  const p = join(www, 'chapters', c.file);
   writeFileSync(p, JSON.stringify(JSON.parse(readFileSync(p, 'utf8'))));
 }
 

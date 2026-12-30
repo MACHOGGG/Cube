@@ -26,6 +26,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const HOLD_MS = 650, CLASH_MS = 3000;
 
 let manifest = null;
+let shop = null; // App 里的购买窗口（jigsaw-app/web/shop.js）；网页版没有这个文件，一直是 null
 const chapters = {}; // 章号 → buildChapter() 的结果
 let store = S.load();
 const st = store.settings;
@@ -297,7 +298,7 @@ async function renderHome(expand) {
     const ch = c.file ? await loadChapter(c.number) : null;
     const info = chapInfo(c, ch);
     const open = !!ch && info.kind !== 'paid' && openChaps.has(c.number);
-    const label = T.chapter(c.number) + (info.kind === 'soon' ? ' · ' + T.soon : info.kind === 'paid' ? ' · ' + T.paid : info.kind === 'full' ? ' · ' + fmtTime(info.total) : ` · ${info.done}/${info.n}`);
+    const label = T.chapter(c.number) + (info.kind === 'soon' ? ' · ' + T.soon : info.kind === 'paid' ? ' · ' + (shop ? shop.title() : T.paid) : info.kind === 'full' ? ' · ' + fmtTime(info.total) : ` · ${info.done}/${info.n}`);
     rows.push(`<button class="chap" data-n="${c.number}" data-kind="${info.kind}" style="top:${px(y)}" aria-label="${esc(label)}"${ch && info.kind !== 'paid' ? ` aria-expanded="${open}"` : ''}>
       <svg viewBox="16 ${y} ${BAR.w} ${BAR.h}" aria-hidden="true">${barSVG(c, info, y, open)}</svg></button>`);
     y += BAR.h;
@@ -354,6 +355,7 @@ async function renderHome(expand) {
       const n = +b.dataset.n, k = b.dataset.kind;
       // 还没有内容的章节：点了说「制作中」（待定）；付费的说付费（占位）。
       if (k === 'soon') { nope(b); toast(T.soon); return; }
+      if (k === 'paid' && shop) { go(`/p/${n}/A`); return; } // App：看得见第一关，上面是购买窗口
       if (k === 'paid') { nope(b); toast(T.paid); return; }
       if (homeBusy) return;
       toggleChap(n);
@@ -492,16 +494,19 @@ async function renderPlay(n, letter) {
   const li = ch ? ch.levels.findIndex((l) => l.letter === letter) : -1;
   if (li < 0) { location.replace('#/'); return; }
   const st0 = levelState(ch, li);
-  if (st0 === 'locked' || st0 === 'paid') { location.replace('#/c/' + n); return; }
+  const preview = st0 === 'paid' && li === 0 && !!shop; // App 里没买：第一关只能看
+  if (st0 === 'locked' || (st0 === 'paid' && !preview)) { location.replace('#/c/' + n); return; }
   document.documentElement.classList.add('in-game');
   window.scrollTo(0, 0);
-  const game = new Game(ch, ch.levels[li], li);
+  const game = new Game(ch, ch.levels[li], li, preview);
   cleanup = () => game.destroy();
+  if (preview) shop.preview(game);
   if (DEV) devAttach(game);
 }
 
 class Game {
-  constructor(ch, lv, li) {
+  constructor(ch, lv, li, preview = false) {
+    this.preview = preview;
     this.ch = ch; this.lv = lv; this.li = li; this.key = keyOf(ch.number, lv.letter);
     // 这一关的板面和片的标准形：第一章每关同一张板，第二章每关自己一张（engine.buildChapter）。
     this.B = lv.board; this.canon = lv.canon;
@@ -512,7 +517,7 @@ class Game {
     this.sols = E.solve(ch, lv);
     this.dealColors();
     this.hist = []; this.fut = [];
-    this.paused = false; this.done = false;
+    this.paused = preview; this.done = false; // 只看的时候当作一直暂停着：动不了、不计时
     this.elapsed = 0; this.since = 0;
     this.pos = this.initialPos();
     const sv = store.saves[this.key];
@@ -1004,7 +1009,7 @@ class Game {
    * 之后哪一关都不再出。点一下它、或者开始拖 / 转片，或者 4 秒之后，它自己收起来。
    */
   firstTip() {
-    if (st.tipRotate) return;
+    if (st.tipRotate || this.preview) return;
     st.tipRotate = true;
     persist();
     const el = document.createElement('div');
@@ -1260,6 +1265,10 @@ window.addEventListener('resize', () => { measure(); });
 (async () => {
   try {
     await loadManifest();
+    if (manifest.paywall && manifest.paywall.enforce && window.Capacitor && window.Capacitor.isNativePlatform()) {
+      shop = await import('./shop.js');
+      shop.boot({ st, persist, manifest, esc, icon, L, toast, back, reload: route });
+    }
     if (DEV) { devMod = await import('./dev.js'); devMod.boot({ store, persist, chapters, loadChapter, loadManifest, E, S, fmtTime, go, toast, st, reload: route }); }
     await route();
   } catch (e) {
