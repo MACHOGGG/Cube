@@ -1,0 +1,7 @@
+{
+  "name": "jigsaw-app",
+  "private": true,
+  "license": "UNLICENSED",
+  "version": "0.1.0",
+  "description": "拼图（暂名 JigDrop）· iOS 外壳（网页内容在 ../public/jigsaw/，依赖用仓库根目录那一份）"
+}

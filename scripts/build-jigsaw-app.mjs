@@ -1,0 +1,42 @@
+/**
+ * 拼图独立 App 装的那一份网页：public/jigsaw/ 原样复制成 jigsaw-app/www/。
+ *
+ *   npm run jigsaw:ios:sync   # = 这个脚本 + 在 jigsaw-app/ 里 cap sync ios
+ *
+ * 网页版和 App 用同一份源（public/jigsaw/），www/ 是产物、不进仓库。
+ *
+ * 名字还没定（站长 2026-12-30：先用 JigDrop 待定）。手机桌面上显示的名字只写在一处：
+ * jigsaw-app/capacitor.config.json 的 appName；这个脚本把它抄进 Info.plist。
+ * Bundle ID（com.slides.jigsaw）故意不含暂名。改它要连 Xcode 工程一起改，在 App Store Connect 建 App 之前定下来。
+ */
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const src = join(root, 'public/jigsaw');
+const app = join(root, 'jigsaw-app');
+const www = join(app, 'www');
+
+rmSync(www, { recursive: true, force: true });
+cpSync(src, www, { recursive: true });
+
+// 清单里写了的章节文件，一份都不能少。
+const { chapters } = JSON.parse(readFileSync(join(www, 'chapters/index.json'), 'utf8'));
+const missing = chapters.filter((c) => c.file && !existsSync(join(www, 'chapters', c.file)));
+if (missing.length) throw new Error(`缺章节文件：${missing.map((c) => c.file).join('、')}`);
+
+const { appId, appName } = JSON.parse(readFileSync(join(app, 'capacitor.config.json'), 'utf8'));
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const plistPath = join(app, 'ios/App/App/Info.plist');
+const plist = readFileSync(plistPath, 'utf8');
+const NAME = /(<key>CFBundleDisplayName<\/key>\s*<string>)[^<]*(<\/string>)/;
+if (!NAME.test(plist)) throw new Error('Info.plist 里没有 CFBundleDisplayName');
+const next = plist.replace(NAME, (_, a, b) => a + esc(appName) + b);
+if (next !== plist) writeFileSync(plistPath, next);
+
+const pbx = readFileSync(join(app, 'ios/App/App.xcodeproj/project.pbxproj'), 'utf8');
+const ids = [...pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].map((m) => m[1]);
+if (!ids.length || ids.some((id) => id !== appId)) throw new Error(`Bundle ID 对不上：capacitor.config.json 是 ${appId}，Xcode 工程是 ${ids.join('、')}`);
+
+console.log(`jigsaw-app/www/ 写好了：${chapters.length} 章，显示名「${appName}」，${appId}`);
