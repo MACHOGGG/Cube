@@ -93,16 +93,20 @@ const ICON = {
 const icon = (k, size = 24, sw = 2.3) =>
   `<svg class="ic" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="#fff" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
-// UI 2.0 首页右上角那颗：56 × 56（设计图 r28），里面的 i 照设计图（圆点 r9.5、竖条 10 × 20 圆头），设计图上圆点往左偏了 0.52，收回到正中。
-const I_BTN2 = '<svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="28" class="f-btn"/><circle cx="28" cy="15.5" r="9.5" fill="#fff"/><rect x="23" y="29" width="10" height="20" rx="5" fill="#fff"/></svg>';
+// 全站一个圆角（站长 12-30）：按键、卡片、章节条、骰子都是 12（和 style.css 的 --r 同一个数），只有游戏页那颗暂停键是圆的。
+const R = 12;
+// UI 2.0 首页右上角那颗：56 × 56（设计图是圆的，12-30 改成统一圆角），里面的 i 照设计图（圆点 r9.5、竖条 10 × 20 圆头），设计图上圆点往左偏了 0.52，收回到正中。
+const I_BTN2 = `<svg viewBox="0 0 56 56" aria-hidden="true"><rect width="56" height="56" rx="${R}" class="f-btn"/><circle cx="28" cy="15.5" r="9.5" fill="#fff"/><rect x="23" y="29" width="10" height="20" rx="5" fill="#fff"/></svg>`;
 const PAUSE_BTN = '<svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="27" class="f-btn"/><rect x="14" y="17" width="10" height="20" rx="5" fill="#fff"/><rect x="30" y="17" width="10" height="20" rx="5" fill="#fff"/></svg>';
-const roundBtn = (k) => `<svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="27" class="f-btn"/><g transform="translate(14 14) scale(1.0833)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</g></svg>`;
+const roundBtn = (k) => `<svg viewBox="0 0 54 54" aria-hidden="true"><rect width="54" height="54" rx="${R}" class="f-btn"/><g transform="translate(14 14) scale(1.0833)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</g></svg>`;
 
 /* ── UI 2.0 首页的形状（照 JigDrop UI 2.0 那三张 SVG） ─────────────────────── */
 
 // 设计图的圆角不是圆弧，是 Sketch 的「平滑圆角」：每个角三段贝塞尔，从边上离角 E 的地方弯进去。下面这一组是从章节条那条路径
 // （371 × 61.86，E = 25.45）量出来、除以 E 的；关卡格（E 16.67）、用时牌（E 15.38）照同一组缩放——和设计图里各自那条路径差不到
 // 0.12 像素。CSS 的 border-radius 只有圆弧，画不出这个形状，所以这几样都用 SVG 路径画。
+// 12-30 起 E 不再各用各的：平滑圆角的 E 是看上去一样圆的圆弧半径的 1 / 0.789 倍（两种角都量「角尖到弧线」那一段），一律按 R 折算。
+const RE = R / 0.789;
 const SQ = [[0.658566, 0, 0.527074, 0.036473, 0.402006, 0.104962], [0.273947, 0.173451, 0.173451, 0.273947, 0.104962, 0.402006], [0.036473, 0.527074, 0, 0.658566, 0, 1]];
 function rrPath(x, y, w, h, E0) {
   const e = Math.min(E0, w / 2, h / 2), f = (v) => +v.toFixed(3);
@@ -117,8 +121,8 @@ function rrPath(x, y, w, h, E0) {
 const TRI_D = 'M367.346759,154.447576 C368.075073,154.826651 368.669091,155.420669 369.048166,156.148983 L376.661213,170.775883 C377.681149,172.735481 376.919403,175.150871 374.959805,176.170808 C374.389479,176.467652 373.756,176.622642 373.113047,176.622642 L357.886953,176.622642 C355.677814,176.622642 353.886953,174.831781 353.886953,172.622642 C353.886953,171.979688 354.041942,171.346209 354.338787,170.775883 L361.951834,156.148983 C362.971771,154.189385 365.387161,153.427639 367.346759,154.447576 Z';
 const TRI_C = [365.784, 165.025];
 // 尺寸（设计图像素）：章节条 371 × 61.86；条与条之间 12.37；关卡格 49.67 × 49.78，横着隔 12.41、竖着隔 12.44（设计图就是这几个数）。
-const BAR = { w: 371, h: 61.86, e: 25.451, gap: 12.37 };
-const TILE = { w: 49.67, h: 49.78, e: 16.665, gx: 12.41, gy: 12.44 };
+const BAR = { w: 371, h: 61.86, e: RE, gap: 12.37 };
+const TILE = { w: 49.67, h: 49.78, e: RE, gx: 12.41, gy: 12.44 };
 // 骰子点（相对格子中心）。设计图上每一颗都往右下偏了 0.62，收回到正中（站长 12-29：没对齐的按居中）；两点一排、四点、五点
 // 的格距 9.31 / 9.33 统一成 9.32，三列那几种照设计图 13.66 / 12.44（六点两排 ±6.22）。三点、七点、八点的摆法照设计图。
 const PIPS = (() => {
@@ -253,16 +257,19 @@ function chapInfo(c, ch) {
   const total = ch.levels.reduce((t, lv) => t + ((store.done[keyOf(c.number, lv.letter)] || {}).best || 0), 0);
   return { kind: done === ch.levels.length ? 'full' : done ? 'part' : 'none', done, total, n: ch.levels.length };
 }
-function barSVG(c, info, y, open) {
+/** 进度那一段的路径：f = 做完几关 / 一共几关。 */
+const barFill = (y, f) => rrPath(16, y, BAR.e + (BAR.w - BAR.e) * f, BAR.h, BAR.e);
+/** from：刚从游戏里回来、这一章多过了几关，先画成原来那么长（grow() 再让它长到现在这么长）；平常不给。 */
+function barSVG(c, info, y, open, from) {
   const X = 16, W = BAR.w, H = BAR.h, col = chapColor(c.number);
   let body;
   // 四种样子（设计图第一张）：做完 = 整条章节色 + 用时牌（这一章十关最佳用时之和，待定）；做了一部分 = 白条 + 章节色那一段
   // （宽 = 圆角 + 其余 × 做完几关 / 十，第 2 章 4 关 164、第 3 章 6 关 232，两处都对得上）；还没做 = 灰条；没内容 / 付费 = 深灰条，
   // 三角描蓝边（灰条以上描深灰边）。
-  if (info.kind === 'full') body = `<path d="${rrPath(X, y, W, H, BAR.e)}" style="fill:${col}"/>`;
-  else if (info.kind === 'part') body = `<path d="${rrPath(X, y, W, H, BAR.e)}" fill="#fff"/><path d="${rrPath(X, y, BAR.e + (W - BAR.e) * info.done / info.n, H, BAR.e)}" style="fill:${col}"/>`;
+  if (info.kind === 'part' || (info.kind === 'full' && from != null)) body = `<path d="${rrPath(X, y, W, H, BAR.e)}" fill="#fff"/><path class="prog" data-y="${y}" d="${barFill(y, (from ?? info.done) / info.n)}" style="fill:${col}"/>`;
+  else if (info.kind === 'full') body = `<path d="${rrPath(X, y, W, H, BAR.e)}" style="fill:${col}"/>`;
   else body = `<path d="${rrPath(X, y, W, H, BAR.e)}" class="${info.kind === 'none' ? 'f-gray' : 'f-dark'}"/>`;
-  const badge = info.kind === 'full' ? `<path d="${rrPath(254, y + 8.93, 86, 44, 15.38)}" class="f-btn"/><text x="297" y="${y + 38}" text-anchor="middle" class="num" font-size="23" fill="#fff">${fmtTime(info.total)}</text>` : '';
+  const badge = info.kind === 'full' ? `<g${from != null ? ' class="late"' : ''}><path d="${rrPath(254, y + 8.93, 86, 44, RE)}" class="f-btn"/><text x="297" y="${y + 38}" text-anchor="middle" class="num" font-size="23" fill="#fff">${fmtTime(info.total)}</text></g>` : '';
   const dark = info.kind === 'soon' || info.kind === 'paid';
   // 三角：设计图上那条路径转 180°（尖朝下），转的中心（三角的重心）对着条的竖直中线，横着离条的右端 21.5。展开着的那一章不转
   // （尖朝上，站长 12-29）。
@@ -283,14 +290,45 @@ function turnTri(g, from, to, ms) {
   g.setAttribute('transform', triAt(tx, ty, from));
   requestAnimationFrame(step);
 }
-function tileSVG(x, y, i, done, col) {
+/*
+ * 过了新的一关、回到首页：那一章的进度从原来那么长慢慢长到现在这么长（站长 12-30）。只改一条路径的 d，不锁操作——滑动、点按、
+ * 展开都照常；中途整页重画（展开一章）就停在最后的样子。grown 记「这一章出发时过了几关」，连着过几关再回来就一口气长过去。
+ */
+const grown = new Map();
+function growBar(n, from, to, total) {
+  const e = app.querySelector(`.chap[data-n="${n}"] .prog`);
+  if (!e) return;
+  const t0 = performance.now() + 250, y = +e.dataset.y;
+  const step = (now) => {
+    const t = Math.min(1, Math.max(0, (now - t0) / 900));
+    e.setAttribute('d', barFill(y, (from + (to - from) * (1 - (1 - t) ** 3)) / total));
+    if (t < 1 && e.isConnected) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function tileSVG(x, y, i, done, col, e = TILE.e) {
   const cx = x + TILE.w / 2, cy = y + TILE.h / 2;
   const bg = done ? `style="fill:${col}"` : 'fill="#fff"', dot = done ? 'fill="#fff"' : `style="fill:${col}"`;
   const pips = i === 9 ? `<circle cx="${cx}" cy="${cy}" r="${PIP10_R}" ${dot}/>` : PIPS[i].map(([dx, dy]) => `<circle cx="${+(cx + dx).toFixed(2)}" cy="${+(cy + dy).toFixed(2)}" r="${PIP_R}" ${dot}/>`).join('');
-  return `<path d="${rrPath(x, y, TILE.w, TILE.h, TILE.e)}" ${bg}/>${pips}`;
+  return `<path d="${rrPath(x, y, TILE.w, TILE.h, e)}" ${bg}/>${pips}`;
 }
-/** 单独一颗骰子（游戏页上方、暂停菜单、再次挑战的弹窗）：和首页那一格同一个画法。 */
-const dieSVG = (n, i, done) => `<svg class="die" viewBox="0 0 ${TILE.w} ${TILE.h}" aria-hidden="true">${tileSVG(0, 0, i, done, chapColor(n))}</svg>`;
+/** 单独一颗骰子（游戏页上方、暂停菜单、再次挑战的弹窗）：和首页那一格同一个画法。w = 显示多宽（设计图像素），圆角按它折算成一样大。 */
+const dieSVG = (n, i, done, w = TILE.w) => `<svg class="die" viewBox="0 0 ${TILE.w} ${TILE.h}" aria-hidden="true">${tileSVG(0, 0, i, done, chapColor(n), RE * TILE.w / w)}</svg>`;
+/**
+ * 结算时那颗骰子（站长 12-30）：白底的骰子从左往右填成章节色，填过一颗点子，那颗点子就变白。三层叠着：白底色点的骰子、只有章节色
+ * 的一层（CSS 从左往右揭开）、点子（各等各的时候从章节色变白、弹一下），整颗骰子跟着轻轻晃一下。减弱动态效果时没有动画，直接就是过了的样子。
+ */
+const FILL_MS = 500; // 和 style.css 的 wipe 一样长（站长 12-30：再快一点；原先 900）
+function dieFill(n, i, w) {
+  const c = chapColor(n), e = RE * TILE.w / w, svg = (cls, html) => `<svg${cls} viewBox="0 0 ${TILE.w} ${TILE.h}">${html}</svg>`;
+  const ps = i === 9 ? [[0, 0]] : [...PIPS[i]].sort((a, b) => a[0] - b[0] || a[1] - b[1]), r = i === 9 ? PIP10_R : PIP_R;
+  const pips = ps.map(([dx, dy], k) => {
+    // 填色先快后慢（y = 2t − t²），倒过来算「填过这颗点子」是什么时候
+    const x = TILE.w / 2 + dx, at = 1 - Math.sqrt(1 - (x + r) / TILE.w), up = ps.slice(0, k).filter((q) => q[0] === dx).length; // 同一列的从上往下一颗晚 60 毫秒
+    return `<circle cx="${x.toFixed(2)}" cy="${(TILE.h / 2 + dy).toFixed(2)}" r="${r}" fill="#fff" style="animation-delay:${Math.round(300 + at * FILL_MS + up * 60)}ms"/>`;
+  }).join('');
+  return `<div class="die fill" style="--c:${c}" aria-hidden="true">${svg('', tileSVG(0, 0, i, false, c, e))}${svg(' class="wipe"', `<path d="${rrPath(0, 0, TILE.w, TILE.h, e)}" style="fill:${c}"/>`)}${svg(' class="pips"', pips)}</div>`;
+}
 const homeScroll = {};
 async function renderHome(expand) {
   if (expand) openChaps.add(expand);
@@ -298,15 +336,17 @@ async function renderHome(expand) {
   renderHome.again = false;
   const m = await loadManifest();
   const T = L();
-  const rows = [];
+  const rows = [], grow = [];
   let y = HEAD_Y + BAR.h + BAR.gap;
   for (const c of m.chapters) {
     const ch = c.file ? await loadChapter(c.number) : null;
     const info = chapInfo(c, ch);
     const open = !!ch && info.kind !== 'paid' && openChaps.has(c.number);
+    const from = reduced.matches || info.done <= grown.get(c.number) ? undefined : grown.get(c.number);
+    if (from != null) grow.push([c.number, from, info.done, info.n]);
     const label = T.chapter(c.number) + (info.kind === 'soon' ? ' · ' + T.soon : info.kind === 'paid' ? ' · ' + T.paid : info.kind === 'full' ? ' · ' + fmtTime(info.total) : ` · ${info.done}/${info.n}`);
     rows.push(`<button class="chap" data-n="${c.number}" data-kind="${info.kind}" style="top:${px(y)}" aria-label="${esc(label)}"${ch && info.kind !== 'paid' ? ` aria-expanded="${open}"` : ''}>
-      <svg viewBox="16 ${y} ${BAR.w} ${BAR.h}" aria-hidden="true">${barSVG(c, info, y, open)}</svg></button>`);
+      <svg viewBox="16 ${y} ${BAR.w} ${BAR.h}" aria-hidden="true">${barSVG(c, info, y, open, from)}</svg></button>`);
     y += BAR.h;
     if (open) {
       y += PAD_T;
@@ -332,6 +372,8 @@ async function renderHome(expand) {
     ${rows.join('')}${dots}
   </main>`;
   window.scrollTo(0, keepY);
+  grown.clear();
+  grow.forEach((g) => growBar(...g));
   // 从一关退出来（#/c/N）：那一章的十格要是被底栏挡住，滚到它的章节条排在标题条下面那个位置。
   if (expand && !keepY) {
     const tiles = app.querySelectorAll(`.tile[data-n="${expand}"]`), bar = app.querySelector(`.chap[data-n="${expand}"]`);
@@ -387,7 +429,7 @@ async function renderHome(expand) {
 /**
  * 首页上点一关已经过了的：先弹出记录（大字最优、小字上次），点「再次挑战」才进去、才开始计时（站长 12-30）。
  * 这一关里还有「保存」过、没打完的盘面时，进去是接着那一盘，所以那颗键写「继续」。
- * 只在首页上问；过关画面的「下一关」照旧直接进。
+ * 只在首页上问；结算界面的「下一关」照旧直接进。
  */
 function askReplay(tile, n, i, start) {
   const T = L(), key = keyOf(n, chapters[n].levels[i].letter), rec = store.done[key];
@@ -395,7 +437,7 @@ function askReplay(tile, n, i, start) {
   const ov = document.createElement('div');
   ov.className = 'ov pause ask';
   ov.innerHTML = `<div class="acard" role="dialog" aria-modal="true" aria-label="${esc(tile.getAttribute('aria-label'))}">
-      ${dieSVG(n, i, true)}
+      ${dieSVG(n, i, true, 90)}
       <div class="abest num"${longTime(rec.best)} aria-label="${esc(T.best)} ${fmtTime(rec.best)}">${icon('star', 24)}<span>${fmtTime(rec.best)}</span></div>
       <p class="alast">${esc(T.last)} <span class="num">${fmtTime(rec.last)}</span></p>
       <div class="arow">
@@ -1108,6 +1150,7 @@ class Game {
     // 小烟花（站长 12-27）：头一回过这一关放；过过的关，这一次比最佳用时快才放，没更快就不放。比的是毫秒，不是屏幕上那个
     // 「00:12」——同一秒里快了一点也算更快。
     this.celebrated = !rec || ms < rec.best;
+    if (!rec && !grown.has(this.ch.number)) grown.set(this.ch.number, this.ch.levels.filter((l) => isDone(this.ch.number, l.letter)).length);
     store.done[this.key] = { best: rec ? Math.min(rec.best, ms) : ms, last: ms };
     delete store.saves[this.key];
     persist();
@@ -1179,7 +1222,22 @@ class Game {
   /** 浮层里的东西按设计图的 y 摆（屏幕矮的时候整体等比例往上收）。 */
   placeOverlay() {
     if (!this.ov) return;
+    if (this.ov.classList.contains('win')) this.placeWin();
     this.ov.querySelectorAll('[data-y]').forEach((el) => { el.style.top = this.top0 + (+el.dataset.y) * this.vy * U + 'px'; });
+  }
+  /**
+   * 结算：那一组贴着手牌区 / 两颗键的底边放（屏幕中下部），所有关卡一个位置。拼好的板面留在它上面看得见：放不下（板面在左、
+   * 手牌区在右的那几章，或者屏幕矮）就把板面整个缩小、挪到上面正中。
+   */
+  placeWin() {
+    const h = this.handArea, bot = Math.max(h.y + h.h, parseFloat(this.ctl.style.top) + 56 * U);
+    this.ov.style.paddingBottom = this.el.clientHeight - bot + 'px';
+    const ex = E.reachBox(this.B, this.lv.pieces), k = this.k;
+    const x0 = this.ox + ex.x0 * k, y0 = this.oy + ex.y0 * k, bw = (ex.x1 - ex.x0) * k, bh = (ex.y1 - ex.y0) * k;
+    const top = this.top0 + 75 * U, room = this.ov.firstElementChild.offsetTop - 8 * U - top;
+    const s = Math.min(1, room / bh, (386 * U) / bw);
+    const at = s < 1 || y0 + bh > top + room + 1 ? `translate(${(201 * U - (x0 + bw / 2) * s).toFixed(1)}px, ${(top + room / 2 - (y0 + bh / 2) * s).toFixed(1)}px) scale(${s.toFixed(4)})` : 'none';
+    for (const e of [this.boardSvg, this.layer, this.fx]) e.style.transform = at;
   }
   closeOverlay() { if (this.ov) { this.ov.remove(); this.ov = null; } }
   openPause() {
@@ -1190,20 +1248,20 @@ class Game {
     this.paused = true;
     this.stopClock();
     const T = L();
-    // 暂停菜单（站长 12-30 按效果图定的）：上面骰子 + 用时（再次挑战时下面多一行最优），中间白卡一排三颗同级的键，底下「继续」圆键
+    // 暂停菜单（站长 12-30 按效果图定的）：上面骰子 + 用时（再次挑战时下面多一行最优），中间白卡一排三颗同级的键，底下「继续」
     // 单独突出。整块居中、挨着排，不再按设计图的 y 各摆各的——原先屏幕一矮，用时牌的底边就被白卡压住。
     // 点浮层空白处 / 再按 Esc 也是继续。
-    // 「保存」：存下盘面和用时，回首页、这一章展开着（待定）。圆键改成继续之后，这一关里就只剩它能出去；只存不走的话存了也没用——
+    // 「保存」：存下盘面和用时，回首页、这一章展开着（待定）。「继续」是回到游戏，这一关里就只剩它能出去；只存不走的话存了也没用——
     // 不走就接着玩，存档只在离开之后才派得上用场。
     const ms = this.now();
     const ov = this.overlay(`
-      <div class="phead">${dieSVG(this.ch.number, this.li, !!this.rec)}<div class="pclock num"><span id="pTime"${longTime(ms)}>${fmtTime(ms)}</span>${this.rec ? `<small aria-label="${esc(T.best)} ${fmtTime(this.rec.best)}">${icon('star', 17)}${fmtTime(this.rec.best)}</small>` : ''}</div></div>
+      <div class="phead">${dieSVG(this.ch.number, this.li, !!this.rec, 100)}<div class="pclock num"><span id="pTime"${longTime(ms)}>${fmtTime(ms)}</span>${this.rec ? `<small aria-label="${esc(T.best)} ${fmtTime(this.rec.best)}">${icon('star', 17)}${fmtTime(this.rec.best)}</small>` : ''}</div></div>
       <div class="ptiles">
         <button class="ptile" id="pRestart">${icon('restart', 38)}<span>${esc(T.restart)}</span></button>
         <button class="ptile" id="pCb" aria-pressed="${!!st.cb}">${icon('eye', 38)}<span>${esc(T.cb)}</span></button>
         <button class="ptile" id="pSave">${icon('save', 38)}<span>${esc(T.save)}</span></button>
       </div>
-      <button class="rbtn" id="pResume">${icon('next', 38)}<span>${esc(T.resume)}</span></button>
+      <button class="rbtn" id="pResume">${icon('next', 24)}<span>${esc(T.resume)}</span></button>
     `, 'pause menu' + (st.lang.startsWith('zh') ? '' : ' latin'));
     ov.addEventListener('click', (e) => { if (e.target === ov) this.closePause(); });
     ov.querySelector('#pRestart').onclick = () => this.restart();
@@ -1247,21 +1305,21 @@ class Game {
     const T = L();
     const nx = this.ch.levels[this.li + 1];
     const canNext = nx && levelState(this.ch, this.li + 1) !== 'locked' && levelState(this.ch, this.li + 1) !== 'paid';
-    // 过关画面设计图上没有（待定）：沿用暂停菜单的样子——绿色用时牌（#3D7846）+ 圆键，摆在手牌区里，板面不挡住。
-    const hy = (this.handArea.y - this.top0) / (this.vy * U);
+    // 结算（站长 12-30：照暂停菜单的排版，放在屏幕中下部，所有关卡同一版）：骰子 + 绿底用时（再次挑战时下面多一行最优），中间白卡
+    // 「重开 / 菜单」，底下「下一关」在暂停菜单「继续」那个位置。原先摆在手牌区里：一列的那几章只剩窄窄一栏，用时牌缩小时没对准中线、
+    // 伸出了白卡。手牌区、两颗键、多出来的片这时候都用不上，收起来（.settled）。
+    const best = store.done[this.key].best;
+    this.el.classList.add('settled');
     const ov = this.overlay(`
-      <div class="tbadge win" data-y="${hy + 22}"><svg viewBox="0 0 195 100" aria-hidden="true"><rect width="195" height="100" rx="16" class="f-green"/><text x="97.5" y="67" text-anchor="middle" class="num" font-size="56" fill="#fff">${fmtTime(ms)}</text></svg><span class="sr">${esc(T.done)} ${fmtTime(ms)}</span></div>
-      <div class="rrow" data-y="${hy + 140}">
-        <button class="rbtn" id="wMenu" aria-label="${esc(T.menu)}">${icon('menu', 34, 2.6)}<span>${esc(T.menu)}</span></button>
-        ${canNext ? `<button class="rbtn" id="wNext" aria-label="${esc(T.next)}">${icon('next', 34)}<span>${esc(T.next)}</span></button>` : ''}
-      </div>`, 'win');
-    // 「菜单」（站长 12-27，原来叫「返回」）：回这一章的关卡列表。
-    // 板面在左、手牌区在右：用时牌和两颗键挪到手牌区那一栏里（竖着排、太宽就缩一点），不挡住拼好的那一列。
-    if (this.col) {
-      ov.classList.add('col');
-      ov.style.setProperty('--cx', this.handArea.x + this.handArea.w / 2 + 'px');
-      ov.style.setProperty('--sc', String(Math.min(1, (this.handArea.w - 12 * U) / (195 * U))));
-    }
+      <div class="phead">${dieFill(this.ch.number, this.li, 100)}<div class="pclock num"><span class="sr">${esc(T.done)}</span><span id="wTime"${longTime(ms)}>${fmtTime(ms)}</span>${this.rec ? `<small aria-label="${esc(T.best)} ${fmtTime(best)}">${icon('star', 17)}${fmtTime(best)}</small>` : ''}</div></div>
+      <div class="ptiles">
+        <button class="ptile" id="wAgain">${icon('restart', 38)}<span>${esc(T.restart)}</span></button>
+        <button class="ptile" id="wMenu">${icon('menu', 38)}<span>${esc(T.menu)}</span></button>
+      </div>
+      ${canNext ? `<button class="rbtn" id="wNext">${icon('next', 24)}<span>${esc(T.next)}</span></button>` : ''}
+    `, 'win' + (st.lang.startsWith('zh') ? '' : ' latin'));
+    // 「菜单」（站长 12-27，原来叫「返回」）：回这一章的关卡列表。「重开」：这一关从头再开一局（已经过了，所以是再次挑战）。
+    ov.querySelector('#wAgain').onclick = () => route();
     ov.querySelector('#wMenu').onclick = () => back('/c/' + this.ch.number);
     if (canNext) ov.querySelector('#wNext').onclick = () => location.replace(`#/p/${this.ch.number}/${nx.letter}`);
   }
