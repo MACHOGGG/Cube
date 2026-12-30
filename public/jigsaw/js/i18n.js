@@ -20,6 +20,7 @@ const T = {
     chapter: (n) => `第 ${n} 章`, level: (n, l) => `第 ${n} 章 ${l} 关`,
     done: '完成',
     tipRotate: '点击旋转拼图',
+    turn: '请把手机转回竖屏',
   },
   zhHant: {
     steps: ['拖入', '點轉', '扣合'], goal: '填滿板面，就過關', again: '再次挑戰', best: '最佳', last: '上次',
@@ -33,6 +34,7 @@ const T = {
     chapter: (n) => `第 ${n} 章`, level: (n, l) => `第 ${n} 章 ${l} 關`,
     done: '完成',
     tipRotate: '點擊旋轉拼圖',
+    turn: '請把手機轉回直向',
   },
   en: {
     steps: ['Drag in', 'Tap to turn', 'Lock'], goal: 'Fill the board to win', again: 'Play again', best: 'Best', last: 'Last',
@@ -46,6 +48,7 @@ const T = {
     chapter: (n) => `Chapter ${n}`, level: (n, l) => `Chapter ${n}, level ${l}`,
     done: 'Done',
     tipRotate: 'Tap a piece to rotate it',
+    turn: 'Turn your phone upright to play',
   },
   fr: {
     steps: ['Glisser', 'Tourner', 'Emboîter'], goal: 'Remplissez le plateau pour gagner', again: 'Rejouer', best: 'Record', last: 'Dernier',
@@ -59,6 +62,7 @@ const T = {
     chapter: (n) => `Chapitre ${n}`, level: (n, l) => `Chapitre ${n}, niveau ${l}`,
     done: 'Terminé',
     tipRotate: 'Touchez une pièce pour la tourner',
+    turn: 'Remettez le téléphone à la verticale',
   },
 };
 

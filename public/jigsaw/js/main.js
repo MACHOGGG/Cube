@@ -45,6 +45,8 @@ function measure() {
   document.documentElement.style.setProperty('--u', U + 'px');
 }
 measure();
+// 手机横过来：放不下，游戏页盖一层「请转回竖屏」（条件和 style.css 的 .turn 一致），计时也停。
+const sideways = matchMedia('(orientation: landscape) and (max-height: 500px) and (pointer: coarse)');
 const px = (n) => `calc(${n} * var(--u))`;
 /** env(safe-area-inset-top / bottom) 的实际像素（打包成 App 后刘海、底部横条要让开；浏览器里通常是 0）。 */
 function safeInsets() {
@@ -579,7 +581,7 @@ class Game {
     this.render(false);
     this.resume();
     this.firstTip();
-    this.onResize = () => { measure(); this.layout(); this.render(false); };
+    this.onResize = () => { measure(); this.layout(); this.render(false); if (sideways.matches) this.stopClock(); else this.resume(); };
     this.onVis = () => (document.hidden ? this.stopClock() : this.resume());
     this.onKey = (e) => this.key_(e);
     window.addEventListener('resize', this.onResize);
@@ -622,7 +624,7 @@ class Game {
   /* 计时：只在游戏页上、没暂停、没过关、页面在前台时走。 */
   now() { return this.elapsed + (this.since ? performance.now() - this.since : 0); }
   stopClock() { if (this.since) { this.elapsed += performance.now() - this.since; this.since = 0; } this.tick(); }
-  resume() { if (!this.since && !this.done && !this.paused && !document.hidden) this.since = performance.now(); this.tick(); }
+  resume() { if (!this.since && !this.done && !this.paused && !document.hidden && !sideways.matches) this.since = performance.now(); this.tick(); }
   /** 上方那个计时（只有再次挑战才有）：写一次，再约到下一个整秒。没在走（暂停、过关、切到后台）就不约，一次定时器都不占。 */
   tick() {
     clearTimeout(this.tickTm);
@@ -648,6 +650,7 @@ class Game {
       <button class="cbtn r" id="pauseBtn" aria-label="${esc(T.pause)}">${PAUSE_BTN}</button>
       <div class="lvbar num" id="lvBar" aria-hidden="true"><b${this.ch.number > 9 ? ' data-long' : ''}>${this.ch.number}</b><span id="lvDie">${dieSVG(this.ch.number, this.li, !!this.rec)}</span>${this.rec ? `<span class="now" id="lvNow"></span><span class="best"${longTime(this.rec.best)}>${icon('star', 17)}${fmtTime(this.rec.best)}</span>` : ''}</div>
       <h1 class="sr">${esc(T.level(this.ch.number, this.lv.letter))}${this.rec ? ` · ${esc(T.best)} ${fmtTime(this.rec.best)}` : ''}</h1>
+      <div class="turn" role="status">${esc(T.turn)}</div>
     </main>`;
     this.nowEl = app.querySelector('#lvNow');
     this.el = app.querySelector('#game');

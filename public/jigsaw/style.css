@@ -136,6 +136,11 @@ body #app { visibility: visible; }
 .fx { z-index: 6; }
 /* 过关的小烟花：盖在整屏上、不挡手指（原来那张拼图页的 #fx）。 */
 .fw { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; }
+/* 手机横屏放不下游戏页：盖一层提示（条件和 main.js 的 sideways 一致；电脑、平板不受影响）。 */
+.turn { display: none; }
+@media (orientation: landscape) and (max-height: 500px) and (pointer: coarse) {
+  .turn { display: flex; align-items: center; justify-content: center; position: fixed; inset: 0; z-index: 100; padding: 24px; text-align: center; font-size: 22px; background: var(--btn); touch-action: none; }
+}
 .boardbg { fill: #fff; }
 .cell { fill: none; stroke: #B9B9B9; stroke-width: 1.5; stroke-dasharray: 6 5; }
 /* 起点边（第二章）：一条 = 黑色实线（直边放这儿）；两条 = 白色虚线（直边在哪一条要自己推）。那一格放上片就收起来。 */
@@ -198,11 +203,6 @@ body #app { visibility: visible; }
 .ov > [data-y] { position: absolute; }
 .tbadge { left: 50%; transform: translateX(-50%); width: calc(195 * var(--u)); height: calc(100 * var(--u)); }
 .tbadge svg { display: block; width: 100%; height: 100%; }
-/* .pcard、.pbtn 网页版不用了：App 的购买窗口（jigsaw-app/web/shop.js，在另一个 PR 里）还用着，它换成新样式之后再删。 */
-.pcard { left: calc(17.5 * var(--u)); width: calc(367 * var(--u)); height: calc(350 * var(--u)); background: #fff; border-radius: calc(16 * var(--u)); padding: calc(38.5 * var(--u)) calc(22 * var(--u)) 0; display: flex; flex-direction: column; gap: calc(19 * var(--u)); }
-.pbtn { position: relative; height: calc(86 * var(--u)); border-radius: calc(16 * var(--u)); background: var(--btn); display: flex; align-items: center; padding-left: calc(30 * var(--u)); gap: calc(22 * var(--u)); font-size: calc(22 * var(--u)); font-weight: 300; text-align: left; }
-.pbtn .ic { width: calc(36 * var(--u)); height: calc(36 * var(--u)); flex: none; }
-.pbtn .sw { position: absolute; right: calc(22 * var(--u)); }
 .rbtn { width: calc(93 * var(--u)); height: calc(93 * var(--u)); border-radius: 50%; background: var(--btn); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(2 * var(--u)); font-size: calc(13 * var(--u)); font-weight: 300; }
 .rbtn .ic { width: calc(32 * var(--u)); height: calc(32 * var(--u)); }
 .ov.pause .rbtn { left: 50%; transform: translateX(-50%); }
