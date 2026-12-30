@@ -1,7 +1,7 @@
 /**
  * JigDrop（暂名）网页模拟：play-slides.com/jigsaw/（public/jigsaw/）。2026-12-29 起是第 2 版关卡（站长交来的《JigDrop_关卡设计_v2》
  * 和《第八至十二章》）：十二章、每章十关（A–J）——三角 4 片、三角一列（5–9 格）、方块 2×2、方块一列（5–8 格）、大三角 1-3-5、
- * 大三角 + 红色小球、方块 3×3、方块 3×3 + 小球、方块 4×4、方块 4×4 + 小球、十字形（每行 2-2-6-2-2 格）、十字形 + 小球。
+ * 大三角 + 小球、方块 3×3、方块 3×3 + 小球、方块 4×4、方块 4×4 + 小球、十字形（每行 2-2-6-2-2 格）、十字形 + 小球。
  *
  *   npm run build
  *   node scripts/dev-server.mjs 8872 dist &
@@ -20,7 +20,7 @@
  *   ③ 首页（UI 2.0）：标题条、十二条章节条（第 7 章起预设付费、网页模拟里照样能玩）、点一下就地展开十格、底下三颗圆点钉在屏幕
  *     底边，照设计图。
  *   ④⑤⑥ 第一章从首页一路真拖真点玩通十关：固定片拖不走；B 关整块转过 120° 的解也算；放片只有对、错两种（站长 12-27）——角度
- *     不对 / 格子有片 / 和邻居对不上都放不进，场上已有那一片对不上的边亮红线；撤销 / 恢复、暂停菜单、保存、重开；第一次玩跳
+ *     不对 / 格子有片 / 和邻居对不上都放不进，场上已有那一片对不上的边亮红线；撤销 / 恢复、暂停菜单、保存、重开；上方的关卡小框、再次挑战的弹窗和两个时间（12-30）；第一次玩跳
  *     「点击旋转拼图」，点一下转 60°。
  *   ⑦ 几种手机尺寸：没有横向滚动、触屏拖得动。⑧ 开发者模式。⑩ 小烟花。
  *   ⑪ 第二章（一列，板在左、手牌区在右）：板上没有起点边；直边压在接缝上放不进、亮红线；直边片放在一列中间（直边朝外）放得进。
@@ -55,6 +55,10 @@ const CHS = RAW.map((r) => E.buildChapter(r));
 const [ch, ch2, ch3, ch4, ch5, ch6, ch7, ch8, ch9, ch10, ch11, ch12] = CHS;
 const NLV = CHS.reduce((s, C) => s + C.levels.length, 0);
 const BALL_CHS = [6, 8, 10, 12];
+/** 第九章的两颗小球：9-A 的 M、9-H 的 K。四条边本来就都是圆弧凸、画出来是正圆，却跟着随机发色，像小球又不是；站长 2026-12-30 定成正式小球（片号没改）。 */
+const BALLS9 = { A: 'M', H: 'K' };
+/** 小球的颜色（#D37738，站长 2026-12-30 定；原先是红色 #E53935）。 */
+const isBallColor = (f) => /211, 119, 56|d37738/i.test(f);
 const same = (a, b) => a.every((c, i) => c.piece === b[i].piece && c.r === b[i].r);
 if (ONE) {
   // 付费：站长 12-29「从第七章节就预设是付费章节了，但内容现在可以点开玩」——清单里记着从第 7 章起（enforce: false），网页模拟里不锁。
@@ -183,7 +187,11 @@ if (ONE) {
       if (!ds.every((d) => Math.abs(d - R) < 2e-3)) badB.push(`${C.number}-${L.letter}:${Math.min(...ds).toFixed(4)}–${Math.max(...ds).toFixed(4)}`);
     }
     check('①k 第 6、8、10、12 章每关一个小球：每条边都是圆弧凸，画出来正好是外接圆（三角半径 0.5774、方块 0.7071）', badB.length === 0, badB.join(' '));
-    check('①k2 别的章没有小球', CHS.filter((x) => !BALL_CHS.includes(x.number)).every((x) => x.levels.every((L) => L.pieces.every((p) => !p.is_ball))));
+    const other = CHS.filter((x) => !BALL_CHS.includes(x.number)).flatMap((x) => x.levels.flatMap((L) => L.pieces.filter((p) => p.is_ball).map((p) => `${x.number}-${L.letter}${p.id}`)));
+    check('①k2 别的章只有 9-A 的 M、9-H 的 K 是小球', other.join() === '9-AM,9-HK', other.join());
+    // 正圆 = 小球：每条边都是圆弧凸的片都得标 is_ball，反过来也一样——不然又会有一片「像小球、颜色却随机」的。数据里写的颜色也都是那一个。
+    const odd = CHS.flatMap((C) => C.levels.flatMap((L) => L.pieces.filter((p) => p.is_ball !== p.edges.every((e) => C.shapes[e.shape].name === '圆弧' && e.sign === '凸') || (p.is_ball && !isBallColor(p.color))).map((p) => `${C.number}-${L.letter}${p.id}`)));
+    check('①k3 十二章里正圆的片都是小球、小球都是正圆，数据里的颜色都是 #D37738', odd.length === 0, odd.join(' '));
   }
   // ①l 十字形（第 11、12 章）：14 格，从上到下每行 2-2-6-2-2，格子编号「行-列」、列号按 6 格宽的整体网格数（补充说明第二节）。
   {
@@ -207,6 +215,12 @@ if (ONE) {
   const js = ['main.js', 'engine.js', 'dev.js', 'store.js', 'i18n.js'].map((f) => readFileSync(new URL('../public/jigsaw/js/' + f, import.meta.url), 'utf8')).join('\n');
   check('②a 资源一律相对路径（js/main.js、style.css），以后打包成 App 原样搬', /src: 'js\/main\.js'/.test(html) && /href: 'style\.css'/.test(html) && !/(src|href)(="|: ')\//.test(html));
   check('②b 不连外部网址（不拉 Google 字体之类；小图标里那句 SVG 命名空间不算）', !/https?:\/\//.test(html.replace(/xmlns='http:\/\/www\.w3\.org\/2000\/svg'/g, '') + css + js.replace(/\/\/.*$/gm, '')));
+  // 章节色和配色（12-30）：十二章各有一种、互不重复；每套颜色数一样多（少一种，发到那一种的片在那一套里就没有颜色）。
+  const chapHex = Array.from({ length: NCH }, (_, i) => (css.match(new RegExp(`--c${i + 1}: (#[0-9A-F]{6});`)) || [])[1]);
+  check('②c2 十二章各有自己的颜色，互不重复', chapHex.every(Boolean) && new Set(chapHex).size === NCH, chapHex.join());
+  const mainJs = readFileSync(new URL('../public/jigsaw/js/main.js', import.meta.url), 'utf8');
+  const sets = [/const BASE = (\[.*\]);/, /^ {2}2: (\[.*\]),$/m, /const CB_COLORS = (\[.*\]);/].map((re) => (((mainJs.match(re) || [])[1] || '').match(/#[0-9A-F]{6}/g) || []));
+  check('②c3 三套配色各 13 种、同一套里不重复', sets.every((s) => s.length === 13 && new Set(s).size === 13), sets.map((s) => s.length).join());
   check('②c 设计图的六个色号都在样式里', ['#F5C68B', '#555555', '#3C4D8B', '#3D7846', '#C2C2C2', '#868A9A'].every((c) => css.includes(c)));
   check('②d 数字 / 字母用 Chalkboard SE（别的系统退到随附的开源字体）', /--round:\s*"Chalkboard SE"/.test(css) && /fonts\/ComicNeue-Bold\.woff2/.test(css));
   check('②f 板上不再有起点边：样式和脚本里都没有 startln（v2 修改说明第二节）', !/startln|start_edges|startPlacement|flatMisplaced/.test(css + js.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')));
@@ -283,6 +297,8 @@ async function putPiece(p, id, i, r) {
   return !!(pl[i] && pl[i].piece === id && (pl[i].r === r || ball)); // 小球三条边一样，哪个旋转值都是同一种摆法
 }
 /** 放不进那一下：片停一下（650 毫秒）就落回去。 */
+/** 一颗骰子是哪一种：白底章节色点（open）还是章节色底白点（done）。 */
+const dieOf = (p, sel) => p.$eval(sel + ' .die', (e) => (e.querySelector('path').getAttribute('fill') === '#fff' ? 'open' : e.querySelector('circle').getAttribute('fill') === '#fff' ? 'done' : '?'));
 const settled = (p) => p.waitForFunction(() => !window.__jd.game.held, null, { timeout: 3000 });
 /** 照一种解把手牌区的片一片片放上去（固定片跳过）。order：按哪几格的次序放（默认 0, 1, 2, …）。 */
 async function solveWith(p, sol, order = sol.map((_, i) => i)) {
@@ -390,7 +406,18 @@ if (ONE) {
   await p.click('#infoBtn');
   await p.waitForSelector('.info');
   const rows = await p.$$eval('.panel', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
-  check('③o 信息页：简介、色盲友好、触觉反馈、更多配色、语言，自上而下', rows.length === 5 && rows[0][1] === 201 && rows.slice(1).every((r, i) => r[0] > rows[i][0]), JSON.stringify(rows));
+  const words = await p.$$eval('.guide figcaption, .guide p, .panel .lab', (els) => els.map((e) => e.textContent));
+  check('③o 信息页（12-30 改版）：三幅图示各一个词、一句话，下面配色、震动、语言三行，都在 667 高的小屏里', rows.length === 4 && rows[0][1] === 196 && rows.slice(1).every((r, i) => r[0] > rows[i][0] && r[1] === 72) && rows[3][0] + rows[3][1] <= 715 && words.join() === '拖入,点转,扣合,填满板面，就过关,配色,震动,语言', JSON.stringify(rows) + words.join());
+  // 配色（12-30 去掉了「糖果」，三套并成一行直接点选）：存着糖果（1）的人看到的是默认；色盲那一套记在 settings.cb，不动 palette。
+  const palNow = () => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('jigdrop.v1') || '{}').settings || {}; return [s.palette ?? 0, !!s.cb, [...document.querySelectorAll('.chip[aria-checked="true"]')].map((e) => e.dataset.pal).join('|')].join(); });
+  const pal = [await palNow()];
+  for (const k of ['2', 'cb', '0']) { await p.click(`.chip[data-pal="${k}"]`); pal.push(await palNow()); }
+  await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('jigdrop.v1')); d.settings.palette = 1; localStorage.setItem('jigdrop.v1', JSON.stringify(d)); });
+  await p.reload();
+  await p.waitForSelector('.info');
+  pal.push(await palNow());
+  await p.click('.chip[data-pal="0"]');
+  check('③o2 配色三套直接点选：默认、色盲友善、莫兰迪；存着「糖果」的人看到默认', pal.join(' ') === '0,false,0 2,false,2 2,true,cb 0,false,0 1,false,0', pal.join(' '));
   await p.click('#row-lang');
   check('③p 语言切到繁體', (await p.$eval('#row-lang .val', (e) => e.textContent)) === '繁體中文' && (await p.evaluate(() => document.documentElement.lang)) === 'zh-Hant');
   for (let i = 0; i < 3; i++) await p.click('#row-lang');
@@ -435,6 +462,8 @@ if (ONE) {
   const tip = await p.$eval('.tip', (e) => e.textContent).catch(() => null);
   check('⑥a 第一次玩：跳出「点击旋转拼图」', tip === '点击旋转拼图', String(tip));
   const hand = await rect(p, '#hand');
+  const lv0 = await p.evaluate(() => [document.querySelector('.lvbar b').textContent, !!document.querySelector('#lvNow, .lvbar .best')]);
+  check('④a2 上方小框：章节数字 1、白底骰子（没过关），不显示计时；离顶 13、高 54', lv0.join() === '1,false' && (await dieOf(p, '.lvbar')) === 'open' && near((await rect(p, '.lvbar')).filter((_, i) => i !== 2), [30, 13, 54]), lv0.join() + JSON.stringify(await rect(p, '.lvbar')));
   check('④a 游戏页：手牌区 367 × 260、在 573（设计图）', near(hand, [17.5, 573, 367, 260]), JSON.stringify(hand));
   check('④b 两颗键 109 × 56、在 499', near(await rect(p, '#undoBtn'), [64, 499, 109, 56], 1.5) && near(await rect(p, '#redoBtn'), [228, 499, 109, 56], 1.5), JSON.stringify([await rect(p, '#undoBtn'), await rect(p, '#redoBtn')]));
   const tri = await G(p, (g) => ({ side: g.k * 2, base: g.slotPx[1].vs[0][1], apex: g.slotPx[0].vs[1][1] }));
@@ -457,6 +486,7 @@ if (ONE) {
   check('④e A 关：照答案在手牌区转好、拖进去', await solveWith(p, ans(A)));
   await won(p);
   const winTxt = await p.$eval('.ov.win .tbadge text', (e) => e.textContent).catch(() => null);
+  check('④f0 刚打通：上方小框的骰子换成白点', (await dieOf(p, '.lvbar')) === 'done');
   check('④f 过关：绿色用时牌', /^\d\d:\d\d$/.test(winTxt || ''), String(winTxt));
   check('④f2 过关画面：左边那颗叫「菜单」', (await p.$eval('#wMenu span', (e) => e.textContent).catch(() => null)) === '菜单');
   await p.click('#wMenu');
@@ -465,6 +495,33 @@ if (ONE) {
   const fillA = await p.$eval('.tile[data-n="1"][data-i="0"] svg path', (e) => e.style.fill);
   const bar1 = await p.$eval('.chap[data-n="1"]', (e) => [e.dataset.kind, e.querySelectorAll('path').length]);
   check('④g 回到首页（第 1 章展开着）：A 那一格换成章节色、B 解锁；章节条是白条 + 一段绿', st[0] === 'done' && st[1] === 'open' && /c1/.test(fillA) && bar1[0] === 'part' && bar1[1] === 3, st.join() + ' ' + fillA + ' ' + bar1);
+
+  // 再次挑战（站长 12-30）：点已经过了的一关，先弹记录，点了才开始；上方有现在的用时和最优用时
+  await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('jigdrop.v1')); d.done['1-A'] = { best: 42000, last: 65000 }; localStorage.setItem('jigdrop.v1', JSON.stringify(d)); });
+  await p.reload();
+  await p.waitForSelector('.tile[data-n="1"]');
+  await p.click('.tile[data-n="1"][data-i="0"]');
+  const ask = await p.$$eval('.acard .abest span, .alast, .acard button', (e) => e.map((x) => x.textContent.trim()));
+  check('④h2 点已过的一关：先弹出最优、上次，还没进去', ask.join() === '00:42,上次 01:05,返回,再次挑战' && (await p.evaluate(() => location.hash)) === '#/c/1' && (await G(p, () => 1)) === null, ask.join());
+  await p.click('#aBack');
+  check('④h3 点「返回」：弹窗收起，留在首页', (await p.$('.ov.ask')) === null && (await p.$$('.tile[data-n="1"]')).length === 10);
+  await p.click('.tile[data-n="1"][data-i="0"]');
+  await p.click('#aGo');
+  await inLevel(p, 'A');
+  await p.waitForTimeout(1300);
+  const now1 = await p.$eval('#lvNow', (e) => e.textContent);
+  check('④h4 点「再次挑战」：白点骰子，上方是现在的用时（在走）和最优 00:42', now1 === '00:01' && (await p.$eval('.lvbar .best', (e) => e.textContent)) === '00:42' && (await dieOf(p, '.lvbar')) === 'done', now1);
+  const lvR = await rect(p, '.lvbar'), paR = await rect(p, '#pauseBtn');
+  check('④h5 小框不碰暂停键', lvR[0] + lvR[2] + 4 <= paR[0], JSON.stringify([lvR, paR]));
+  await p.click('#pauseBtn');
+  const sm = await p.$eval('.pclock small', (e) => e.textContent), held = await p.$eval('#lvNow', (e) => e.textContent);
+  await p.waitForTimeout(1200);
+  check('④h6 暂停：下面有最优用时，上方的计时也停住', sm === '00:42' && (await p.$eval('#lvNow', (e) => e.textContent)) === held, sm);
+  await p.click('#pSave');
+  await p.waitForSelector('.tile[data-n="1"]');
+  await p.click('.tile[data-n="1"][data-i="0"]');
+  check('④h7 有保存过的盘面：那颗键写「继续」', (await p.$eval('#aGo span', (e) => e.textContent)) === '继续');
+  await p.click('#aBack');
 
   // B：没有固定片，整块板转过 120° 的那个解也算（accepts_whole_board_turn）
   await p.click('.tile[data-n="1"][data-i="1"]');
@@ -557,11 +614,22 @@ if (ONE) {
   const putD = await putPiece(p, ansD[iD].piece, iD, ansD[iD].r);
   await p.click('#pauseBtn');
   await p.waitForSelector('.ov.pause');
-  const pb = await p.$$eval('.ov.pause .pbtn span:not(.sw)', (e) => e.map((x) => x.textContent));
-  check('⑤j 暂停菜单：顶上用时，三颗键「重开 / 色盲友好 / 保存」，底下圆键「继续」', /^\d\d:\d\d$/.test(await p.$eval('#pTime', (e) => e.textContent)) && pb.join() === '重开,色盲友好,保存' && (await p.$eval('#pResume span', (e) => e.textContent)) === '继续', pb.join());
+  const pb = await p.$$eval('.ov.pause .ptile span', (e) => e.map((x) => x.textContent));
+  check('⑤j 暂停菜单：顶上用时，骰子是白底的（没过关），三颗键「重开 / 色盲友善 / 保存」，底下圆键「继续」', /^\d\d:\d\d$/.test(await p.$eval('#pTime', (e) => e.textContent)) && pb.join() === '重开,色盲友善,保存' && (await p.$$('.ov.pause .pclock small')).length === 0 && (await dieOf(p, '.phead')) === 'open' && (await p.$eval('#pResume span', (e) => e.textContent)) === '继续', pb.join());
   check('⑤k 暂停时计时停住', await (async () => { const a = await G(p, (g) => g.now()); await p.waitForTimeout(400); return Math.abs((await G(p, (g) => g.now())) - a) < 5; })());
   await p.click('#pResume');
   await p.waitForTimeout(100);
+  const boxes = [];
+  await p.click('#pauseBtn');
+  for (const [w, h] of [[402, 874], [375, 667], [360, 640]]) {
+    await p.setViewportSize({ width: w, height: h });
+    await p.waitForTimeout(80);
+    const y = await p.evaluate(() => ['.phead', '.ptiles', '#pResume'].map((q) => { const b = document.querySelector('.ov.pause ' + q).getBoundingClientRect(); return [b.top, b.bottom, b.left, b.right]; }));
+    boxes.push(y[0][0] >= 0 && y[0][1] < y[1][0] && y[1][1] < y[2][0] && y[2][1] <= h && y.every((b) => b[2] >= 0 && b[3] <= w));
+  }
+  await p.setViewportSize({ width: PHONE.viewport.width, height: PHONE.viewport.height });
+  await p.click('#pResume');
+  check('⑤k2 暂停菜单三样挨着排、互不压住，三种屏幕都整个在屏幕里（原先矮屏上用时牌被白卡压住一截）', boxes.every(Boolean), boxes.join());
   check('⑤l 点「继续」：回到游戏、计时接着走', (await p.$('.ov.pause')) === null && (await G(p, (g) => !g.paused && !!g.since)));
   await p.click('#pauseBtn');
   await p.click('#pCb');
@@ -646,6 +714,24 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   await ctx.close();
 }
 
+// ⑦d 手机横过来：原先手牌区整个在屏幕外、又滚不过去，这一关就没法玩
+{
+  const ctx = await ctxOf({ viewport: { width: 402, height: 700 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+  const p = watch(await ctx.newPage(), '横过来');
+  await p.goto(JD + '#/p/11/A', { waitUntil: 'load' });
+  await inLevel(p, 'A', 11);
+  const turn = () => p.evaluate(() => { const g = window.__jd.game; return { shown: getComputedStyle(document.querySelector('.turn')).display !== 'none', running: !!g.since, pos: JSON.stringify(g.pos) }; });
+  const up = await turn();
+  await p.setViewportSize({ width: 740, height: 340 });
+  await p.waitForTimeout(200);
+  const side = await turn();
+  await p.setViewportSize({ width: 402, height: 700 });
+  await p.waitForTimeout(200);
+  const again = await turn();
+  check('⑦d 手机横过来：盖上「转回竖屏」、计时停；转回来就收掉、接着计时，盘面不变', !up.shown && up.running && side.shown && !side.running && !again.shown && again.running && again.pos === up.pos, JSON.stringify([up, side, again].map((x) => [x.shown, x.running])));
+  await ctx.close();
+}
+
 // ⑧ 开发者模式、不带斜杠、旧页面
 {
   const ctx = await ctxOf();
@@ -682,6 +768,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
     await p.goto(JD + '#/c/1', { waitUntil: 'load' });
     await p.waitForSelector('.tile[data-n="1"]');
     await p.click('.tile[data-n="1"][data-i="0"]');
+    if (await p.$('#aGo')) await p.click('#aGo'); // 第二、三回：这一关已经过了，先弹记录
     await inLevel(p, 'A');
     await p.waitForTimeout(waitMs);
     const fixed = A.prefilled.map((f) => A.board.index[f.slot]);
@@ -780,6 +867,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
     await p.goto(JD + '#/c/2', { waitUntil: 'load' });
     await p.waitForSelector('.tile[data-n="2"]');
     await p.click('.tile[data-n="2"][data-i="0"]');
+    if (await p.$('#aGo')) await p.click('#aGo'); // 上面刚玩通，先弹记录
     await inLevel(p, 'A', 2);
     deals.push((await p.$$eval('.pc .body', (els) => els.map((e) => e.style.fill))).join());
   }
@@ -862,18 +950,18 @@ if (TWO) {
   await ctx.close();
 }
 
-// ⑯ 第六章：大三角 1-3-5 加一个红色小球。小球颜色固定、点它不转（转了也看不出来）、放进尖朝下的格子也放得进（替它对齐）。
+// ⑯ 第六章：大三角 1-3-5 加一个小球。小球颜色固定、点它不转（转了也看不出来）、放进尖朝下的格子也放得进（替它对齐）。
 {
   const ctx = await ctxOf(PHONE, freshLS);
   const p = watch(await ctx.newPage(), '第六章');
   await playChapter(p, ch6, '⑯', {
     each: async (Lv, i) => {
       const fill = await p.$eval('.pc[data-id="BALL"] .body', (e) => e.style.fill);
-      if (fill !== 'rgb(229, 57, 53)' && fill !== '#e53935' && fill !== '#E53935') check(`⑯e 6-${Lv.letter}：小球是固定的红色（#E53935）`, false, fill);
+      if (!isBallColor(fill)) check(`⑯e 6-${Lv.letter}：小球是固定的颜色（#D37738）`, false, fill);
       if (i !== 0) return;
-      check('⑯e 小球是固定的红色（#E53935），不跟着随机配色', /229, 57, 53|e53935/i.test(fill), fill);
+      check('⑯e 小球是固定的颜色（#D37738），不跟着随机配色', isBallColor(fill), fill);
       const others = await p.$$eval('.pc:not([data-id="BALL"]) .body', (els) => els.map((e) => e.style.fill));
-      check('⑯f 别的片不发这个红', others.every((f) => !/229, 57, 53|e53935/i.test(f)), others.join(' '));
+      check('⑯f 别的片不发这个颜色', others.every((f) => !isBallColor(f)), others.join(' '));
       const b0 = await G(p, (g) => ({ A: g.pos.BALL.A, h: g.hist.length }));
       await tapPiece(p, 'BALL');
       const b1 = await G(p, (g) => ({ A: g.pos.BALL.A, h: g.hist.length }));
@@ -920,16 +1008,16 @@ if (TWO) {
 }
 
 if (THREE) {
-/** 小球章：小球是固定的红色、别的片不发这个红；i === 0 时再量点它不转、不算一步。 */
-async function ballChecks(p, C, Lv, i, tag) {
-  const fill = await p.$eval('.pc[data-id="BALL"] .body', (e) => e.style.fill);
-  if (!/229, 57, 53|e53935/i.test(fill)) check(`${tag}e ${C.number}-${Lv.letter}：小球是固定的红色（#E53935）`, false, fill);
+/** 小球章：小球是固定的颜色、别的片不发这个颜色；i === 0 时再量点它不转、不算一步。id：小球那一片的片号（第九章的不叫 BALL）。 */
+async function ballChecks(p, C, Lv, i, tag, id = 'BALL') {
+  const fill = await p.$eval(`.pc[data-id="${id}"] .body`, (e) => e.style.fill);
+  if (!isBallColor(fill)) check(`${tag}e ${C.number}-${Lv.letter}：小球是固定的颜色（#D37738）`, false, fill);
   if (i !== 0) return;
-  const others = await p.$$eval('.pc:not([data-id="BALL"]) .body', (els) => els.map((e) => e.style.fill));
-  check(`${tag}e 第 ${C.number} 章小球是固定的红色（#E53935）、别的片不发这个红`, /229, 57, 53|e53935/i.test(fill) && others.every((f) => !/229, 57, 53|e53935/i.test(f)), fill);
-  const b0 = await G(p, (g) => ({ A: g.pos.BALL.A, h: g.hist.length }));
-  await tapPiece(p, 'BALL');
-  const b1 = await G(p, (g) => ({ A: g.pos.BALL.A, h: g.hist.length }));
+  const others = await p.$$eval(`.pc:not([data-id="${id}"]) .body`, (els) => els.map((e) => e.style.fill));
+  check(`${tag}e 第 ${C.number} 章小球是固定的颜色（#D37738）、别的片不发这个颜色`, isBallColor(fill) && others.every((f) => !isBallColor(f)), fill);
+  const b0 = await G(p, (g, id) => ({ A: g.pos[id].A, h: g.hist.length }), id);
+  await tapPiece(p, id);
+  const b1 = await G(p, (g, id) => ({ A: g.pos[id].A, h: g.hist.length }), id);
   check(`${tag}f 第 ${C.number} 章点小球：不转、不算一步`, b1.A === b0.A && b1.h === b0.h, JSON.stringify([b0, b1]));
 }
 /** 开局：板面几格、几边形、板在上手牌在下，手牌区里是除了固定片以外的每一片（4×4 带干扰片有 17 片）。 */
@@ -937,7 +1025,7 @@ async function boardShape(p, C, Lv, tag, n, what) {
   const a0 = await p.evaluate(() => { const g = window.__jd.game; return { col: g.col, slots: g.slotPx.length, sides: g.slotPx.every((x) => x.vs.length === 4), hand: g.handIds.length }; });
   check(`${tag}g ${C.number}-${Lv.letter}：${what}、板在上手牌在下，手牌区 ${Lv.pieces.length - Lv.prefilled.length} 片`, !a0.col && a0.slots === n && a0.sides && a0.hand === Lv.pieces.length - Lv.prefilled.length, JSON.stringify(a0));
 }
-// ⑲ 第八章：方块 3×3 加一个红色小球
+// ⑲ 第八章：方块 3×3 加一个小球
 {
   const ctx = await ctxOf(PHONE, freshLS);
   const p = watch(await ctx.newPage(), '第八章');
@@ -950,12 +1038,13 @@ async function boardShape(p, C, Lv, tag, n, what) {
   const p = watch(await ctx.newPage(), '第九章');
   await playChapter(p, ch9, '⑳', {
     each: async (Lv, i) => {
+      if (BALLS9[Lv.letter]) await ballChecks(p, ch9, Lv, i, '⑳', BALLS9[Lv.letter]); // 9-A、9-H 各有一颗小球
       if (i) return;
       await boardShape(p, ch9, Lv, '⑳', 16, '4×4 十六个方格');
-      // 配色 12-29 扩到 13 种（那几章答案图里用的）：17 片的关，13 种都发出去了，同色的最多两片
-      const fills = await p.$$eval('.pc .body', (els) => els.map((e) => e.style.fill));
+      // 配色一套 13 种：17 片的关，13 种都发出去了，同色的最多两片（小球颜色固定、不占这 13 种，不算）
+      const fills = (await p.$$eval('.pc .body', (els) => els.map((e) => e.style.fill))).filter((f) => !isBallColor(f));
       const cnt = Object.values(fills.reduce((m, f) => ((m[f] = (m[f] || 0) + 1), m), {}));
-      check(`⑳h 9-A（${fills.length} 片）：13 种颜色都发出去了，同一种最多两片`, fills.length === 17 && cnt.length === 13 && Math.max(...cnt) <= 2, cnt.join());
+      check(`⑳h 9-A（小球以外 ${fills.length} 片）：13 种颜色都发出去了，同一种最多两片`, fills.length === 16 && cnt.length === 13 && Math.max(...cnt) <= 2, cnt.join());
     },
   });
   await ctx.close();
