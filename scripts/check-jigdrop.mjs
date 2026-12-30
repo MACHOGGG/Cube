@@ -30,6 +30,8 @@
  *   ⑭ 每一关：头一个放的是最后一格的片（不先放直边片），放得进——「先放哪一片都行」（站长 12-28）。
  *   ⑱ 每一关 × 两种屏幕：开局手牌区里每片（连干扰片）都整片在手牌区里、互不相碰；拼好之后连凸起都在屏幕里、在暂停键下面、
  *     在两颗键上面、（一列那两章）在手牌区左边（v2 修改说明第五节：片被裁、压住按钮、手牌区被屏幕底边切掉）。
+ *   ㉔ 结算界面（站长 12-30，第一份里）：六种板形 × 三种屏幕位置一个样、居中、不压拼好的板；圆角统一；骰子从左往右填色、点点
+ *     逐个变白；回首页进度条从旧的关数长到新的，不挡滑动和点按；减弱动态效果时不动。
  *   ⑨ 控制台没有报错。
  */
 import { chromium } from 'playwright';
@@ -365,13 +367,12 @@ if (ONE) {
   check('③d 还没玩过：十二章都是灰条（第 7 章起预设付费，网页模拟里不锁，不画成深灰）', kinds.length === NCH && kinds.every((k) => k === 'none'), kinds.join());
   const num = await p.$eval('.chap text', (e) => [e.getAttribute('x'), +e.getAttribute('y') - e.closest('svg').viewBox.baseVal.y, e.getAttribute('font-size'), getComputedStyle(e).fontFamily]);
   check('③e 章节号：50 号 Chalkboard SE，基线照设计图（x 32、条顶下 48）', num[0] === '32' && Math.abs(num[1] - 48) < 0.01 && num[2] === '50' && /Chalkboard SE/.test(num[3]), num.join(' | '));
-  // 平滑圆角：和设计图那条路径（第 1 章条，在 y 124）的右上角逐个数比
-  const D = 'M41.4509356,124 L361.549064,124 C370.238752,124 373.509198,124.928256 376.768457,126.671327 C380.027716,128.414398 382.585602,130.972284 384.328673,134.231543 C386.071744,137.490802 387,140.761248 387,149.450936';
-  const mine = await p.$eval('.chap[data-n="1"] path', (e) => e.getAttribute('d'));
-  const nums = (d) => (d.match(/-?[\d.]+/g) || []).map(Number);
-  const dy = nums(mine)[1] - 124, ref = nums(D), got = nums(mine).slice(0, ref.length).map((v, i) => (i % 2 ? v - dy : v));
-  const err = Math.max(...ref.map((v, i) => Math.abs(v - got[i])));
-  check('③f 章节条的圆角是设计图的平滑圆角（右上角那几个控制点差不到 0.12）', err < 0.12, 'max ' + err.toFixed(3));
+  // 平滑圆角：形状还是设计图那条曲线（第 1 章条右上角），大小统一成 12（站长 12-30）——设计图那一角长 25.45，按 12 / 0.789 等比例缩
+  const ref = [361.549064, 124, 370.238752, 124, 373.509198, 124.928256, 376.768457, 126.671327, 380.027716, 128.414398, 382.585602, 130.972284, 384.328673, 134.231543, 386.071744, 137.490802, 387, 140.761248, 387, 149.450936];
+  const got = await p.$eval('.chap[data-n="1"] path', (e) => (e.getAttribute('d').match(/-?[\d.]+/g) || []).map(Number));
+  const kR = 12 / 0.789 / 25.450936, y00 = got[1];
+  const err = Math.max(...ref.map((v, i) => Math.abs((i % 2 ? (v - 124) * kR : 387 - (387 - v) * kR) - (i % 2 ? got[i + 2] - y00 : got[i + 2]))));
+  check('③f 章节条的圆角是设计图的平滑圆角、大小统一成 12（右上角那几个控制点差不到 0.12）', err < 0.12, 'max ' + err.toFixed(3));
   const foot = await rect(p, '#moreBtn');
   const fs = await p.$eval('.foot', (e) => { const c = getComputedStyle(e), m = getComputedStyle(e.querySelector('.more')); return [c.position, c.backgroundImage, e.getBoundingClientRect().top, m.bottom, e.classList.contains('end'), m.opacity]; });
   check('③g 底下三颗圆点：162 × 32、左 120、离底 59（设计图 y 783），钉在屏幕底边；上面一段渐变淡没（不一刀切断）', near([foot[0], foot[2], foot[3]], [120, 162, 32]) && fs[3] === '59px' && fs[0] === 'fixed' && /linear-gradient/.test(fs[1]) && Math.abs(fs[2] - (783 - 12.37 - 48)) < 0.5, JSON.stringify([foot, fs]));
@@ -485,10 +486,10 @@ if (ONE) {
   const ans = (L) => E.answerPlace(ch, L);
   check('④e A 关：照答案在手牌区转好、拖进去', await solveWith(p, ans(A)));
   await won(p);
-  const winTxt = await p.$eval('.ov.win .tbadge text', (e) => e.textContent).catch(() => null);
+  const winTxt = await p.$eval('#wTime', (e) => e.textContent).catch(() => null);
   check('④f0 刚打通：上方小框的骰子换成白点', (await dieOf(p, '.lvbar')) === 'done');
   check('④f 过关：绿色用时牌', /^\d\d:\d\d$/.test(winTxt || ''), String(winTxt));
-  check('④f2 过关画面：左边那颗叫「菜单」', (await p.$eval('#wMenu span', (e) => e.textContent).catch(() => null)) === '菜单');
+  check('④f2 结算界面：两颗键「重开 / 菜单」，底下「下一关」', (await p.$$eval('.ov.win button', (e) => e.map((x) => x.textContent.trim()))).join() === '重开,菜单,下一关');
   await p.click('#wMenu');
   await p.waitForSelector('.tile[data-n="1"]');
   const st = await p.$$eval('.tile[data-n="1"]', (els) => els.map((e) => e.dataset.state));
@@ -615,7 +616,7 @@ if (ONE) {
   await p.click('#pauseBtn');
   await p.waitForSelector('.ov.pause');
   const pb = await p.$$eval('.ov.pause .ptile span', (e) => e.map((x) => x.textContent));
-  check('⑤j 暂停菜单：顶上用时，骰子是白底的（没过关），三颗键「重开 / 色盲友善 / 保存」，底下圆键「继续」', /^\d\d:\d\d$/.test(await p.$eval('#pTime', (e) => e.textContent)) && pb.join() === '重开,色盲友善,保存' && (await p.$$('.ov.pause .pclock small')).length === 0 && (await dieOf(p, '.phead')) === 'open' && (await p.$eval('#pResume span', (e) => e.textContent)) === '继续', pb.join());
+  check('⑤j 暂停菜单：顶上用时，骰子是白底的（没过关），三颗键「重开 / 色盲友善 / 保存」，底下「继续」', /^\d\d:\d\d$/.test(await p.$eval('#pTime', (e) => e.textContent)) && pb.join() === '重开,色盲友善,保存' && (await p.$$('.ov.pause .pclock small')).length === 0 && (await dieOf(p, '.phead')) === 'open' && (await p.$eval('#pResume span', (e) => e.textContent)) === '继续', pb.join());
   check('⑤k 暂停时计时停住', await (async () => { const a = await G(p, (g) => g.now()); await p.waitForTimeout(400); return Math.abs((await G(p, (g) => g.now())) - a) < 5; })());
   await p.click('#pResume');
   await p.waitForTimeout(100);
@@ -872,17 +873,84 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
     deals.push((await p.$$eval('.pc .body', (els) => els.map((e) => e.style.fill))).join());
   }
   check('⑪m 颜色每次打开一关随机重新发', new Set(deals).size > 1, `${new Set(deals).size} 种`);
-  // 过关画面在手牌区那一栏
-  await p.goto(JD + '?dev=1#/p/2/A', { waitUntil: 'load' });
-  await inLevel(p, 'A', 2);
-  await p.click('#devBtn'); await p.click('#dSolve');
-  await won(p);
-  const wo = await p.evaluate(() => {
-    const g = window.__jd.game, xs = g.slotPx.flatMap((s) => s.vs.map((v) => v[0]));
-    const r = (sel) => document.querySelector(sel).getBoundingClientRect();
-    return { col: document.querySelector('.ov.win').classList.contains('col'), boardR: Math.max(...xs), badgeL: r('.ov.win .tbadge').left, menuL: r('#wMenu').left, nextL: r('#wNext').left, badgeR: r('.ov.win .tbadge').right, vw: innerWidth };
-  });
-  check('⑪n 过关画面在手牌区那一栏：不挡住拼好的那一列', wo.col && wo.badgeL > wo.boardR && wo.menuL > wo.boardR && wo.nextL > wo.boardR && wo.badgeR <= wo.vw, JSON.stringify(wo));
+  await ctx.close();
+}
+
+// ㉔ 结算界面（站长 12-30）：不管板是什么形状都是同一版、同一位置；圆角统一；骰子填色、章节条增长
+{
+  const seed = (done) => ({ slides_lang: 'zhHans', 'jigdrop.v1': JSON.stringify({ done, saves: {}, settings: { lang: 'zhHans', tipRotate: true } }) });
+  const upTo = {}; // 每章前八关都过了：第九关能玩
+  for (const n of [1, 2, 4, 6, 9, 11]) for (const l of 'ABCDEFGH') upTo[`${n}-${l}`] = { best: 42000, last: 65000 };
+  upTo['1-I'] = { best: 42000, last: 65000 }; // 1-J 也能玩：最后一关没有「下一关」
+  const solve = async (p, h) => {
+    await p.goto(JD + '?dev=1#/p/' + h, { waitUntil: 'load' });
+    await inLevel(p, h.split('/')[1], +h.split('/')[0]);
+    await p.waitForTimeout(150);
+    await p.click('#devBtn'); await p.click('#dSolve');
+    await won(p);
+    if (await p.$('.dev-panel')) await p.evaluate(() => { document.querySelectorAll('.dev-panel').forEach((e) => { e.style.display = 'none'; }); });
+  };
+  for (const [w, h] of [[402, 874], [375, 667], [360, 640]]) {
+    const ctx = await ctxOf({ ...PHONE, viewport: { width: w, height: h } }, seed(upTo));
+    const p = watch(await ctx.newPage(), `结算 ${w}×${h}`);
+    const seen = [];
+    for (const l of ['1/I', '1/J', '2/I', '4/I', '6/I', '9/I', '11/I']) {
+      await solve(p, l);
+      await p.waitForTimeout(120);
+      const bd = boxOf((await outlines(p, '.pc.onboard .body')).flatMap((o) => o.pts)); // 片的真实轮廓：转过的片外框会大一圈
+      seen.push(await p.evaluate((bd) => {
+        const b = (e) => e.getBoundingClientRect(), g = window.__jd.game;
+        const rows = [...document.querySelectorAll('.ov.win > *')].map(b), bar = b(document.querySelector('.lvbar'));
+        const mid = rows.map((q) => Math.abs(q.left + q.width / 2 - innerWidth / 2));
+        // 片在白底上面：结算时板面缩小，片掉到白底下面过一次
+        const lz = +getComputedStyle(document.getElementById('layer')).zIndex, sz = +getComputedStyle(document.querySelector('.boardsvg')).zIndex;
+        return { box: rows.map((q) => [q.left, q.top, q.right, q.bottom]), mid: Math.max(...mid), low: rows[0].top > innerHeight * 0.45 && rows.at(-1).bottom <= innerHeight, clear: bd.y1 - rows[0].top, top: bd.y0 - bar.bottom, over: lz > sz, n: document.querySelectorAll('.pc.onboard').length === g.slotPx.length };
+      }, bd));
+    }
+    check(`㉔a ${w}×${h}：六种板形的结算界面位置一个样（${seen.length} 关）`, seen.every((x) => x.box.every((q, i) => near(q, seen[0].box[i]))), JSON.stringify(seen[0].box));
+    check(`㉔b ${w}×${h}：每一排左右居中、在屏幕中下部、整个在屏幕里`, seen.every((x) => x.mid <= 0.6 && x.low), JSON.stringify(seen.map((x) => [x.mid, x.low])));
+    check(`㉔c ${w}×${h}：拼好的板整个露在上面（不压结算界面、不压上方小框），片在白底上面`, seen.every((x) => x.clear <= 0.5 && x.top >= -0.5 && x.over && x.n), JSON.stringify(seen.map((x) => [x.clear, x.top, x.over, x.n])));
+    if (w === 402) {
+      const rad = await p.evaluate(() => ['.ptile', '.rbtn', '.pclock', '.ptiles', '.lvbar'].map((q) => getComputedStyle(document.querySelector(q)).borderTopLeftRadius).concat(getComputedStyle(document.querySelector('#pauseBtn')).borderTopLeftRadius));
+      check('㉔d 圆角统一 12，只有游戏里的「暂停」还是圆的', rad.slice(0, 5).every((x) => x === '12px') && rad[5] === '50%', rad.join());
+      check('㉔e 减弱动态效果：骰子直接是填好的', (await p.evaluate(() => document.querySelector('.ov.win').getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length)) === 0);
+      await p.click('#wAgain');
+      await p.waitForFunction(() => window.__jd.game && !window.__jd.game.done);
+      check('㉔f 「重开」：同一关从头来，结算界面收起', (await p.$('.ov')) === null && (await p.evaluate(() => location.hash)) === '#/p/11/I');
+    }
+    await ctx.close();
+  }
+  // 真开动画
+  const ctx = await ctxOf({ ...PHONE, reducedMotion: 'no-preference' }, seed(Object.fromEntries([...'ABC'].map((l) => ['6-' + l, { best: 42000, last: 65000 }]))));
+  const p = watch(await ctx.newPage(), '结算动画');
+  await solve(p, '6/D');
+  await p.waitForSelector('.ov.win .wipe');
+  // 把每一段动画拨到同一个时刻看，不赌机器快慢
+  const at = (ms) => p.evaluate((t) => {
+    const w = document.querySelector('.ov.win');
+    w.getAnimations({ subtree: true }).forEach((a) => { a.pause(); a.currentTime = t; });
+    const cut = /inset\(([^)]*)\)/.exec(getComputedStyle(w.querySelector('.wipe')).clipPath);
+    return { right: cut ? parseFloat(cut[1].split(' ')[1] || '0') : 0, pips: [...w.querySelectorAll('.pips circle')].map((c) => [+c.getAttribute('cx'), getComputedStyle(c).fill === 'rgb(255, 255, 255)' ? 1 : 0]) };
+  }, ms);
+  const shots = [];
+  for (const t of [0, 300, 500, 700, 900, 1100, 1300, 1500, 3000]) shots.push(await at(t));
+  const order = shots.map((x) => x.right), whites = shots.map((x) => x.pips.filter((q) => q[1] > 0.5).length);
+  check('㉔g 骰子从左往右填色：右边留的那一截一路变小、填满', order[0] >= 99 && order.at(-1) === 0 && order.every((v, i) => !i || v <= order[i - 1]), order.join());
+  check('㉔h 点点跟着逐个变白：左边的先白，最后四颗全白', whites[0] === 0 && whites.at(-1) === 4 && whites.every((v, i) => !i || v >= whites[i - 1]) && shots.some((x) => { const xs = x.pips.map((q) => q[0]), lo = Math.min(...xs); const on = x.pips.filter((q) => q[1] > 0.5); return on.length > 0 && on.length < 4 && on.every((q) => q[0] === lo); }), whites.join());
+  await p.click('#wMenu');
+  await p.waitForSelector('.chap[data-n="6"] .prog');
+  const wid = () => p.$eval('.chap[data-n="6"] .prog', (e) => e.getBBox().width);
+  const w0 = await wid();
+  const y0 = await p.evaluate(() => { scrollBy(0, 120); return scrollY; });
+  await p.click('.chap[data-n="5"]'); // 还在长：别的章照样点得开
+  const openNow = (await p.$$('.tile[data-n="5"]')).length;
+  await p.waitForTimeout(1500);
+  const w1 = await wid();
+  check('㉔i 回首页：这一章的进度条从 3 关长到 4 关', w1 > w0 + 5 && Math.abs(w0 - (12 / 0.789 + (371 - 12 / 0.789) * 0.3)) < 12 && w1 < 371, `${w0} → ${w1}`);
+  check('㉔j 长的时候照样能滑、能点开别的章', y0 > 0 && openNow === 10, `${y0} / ${openNow}`);
+  await p.reload();
+  await p.waitForSelector('.chap[data-n="6"]');
+  check('㉔k 再进首页：不重播，直接是现在的长度', Math.abs(await p.$eval('.chap[data-n="6"]', (e) => { const q = e.querySelectorAll('path')[1]; return q.getBBox().width; }) - w1) < 0.5);
   await ctx.close();
 }
 
