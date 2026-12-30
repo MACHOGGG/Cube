@@ -1,5 +1,5 @@
 /**
- * 拼图独立 App 装的那一份网页：public/jigsaw/ 原样复制成 jigsaw-app/www/。
+ * 拼图独立 App 装的那一份网页：public/jigsaw/ 复制成 jigsaw-app/www/，内容一样、体积更小。
  *
  *   npm run jigsaw:ios:sync   # = 这个脚本 + 在 jigsaw-app/ 里 cap sync ios
  *
@@ -19,12 +19,19 @@ const app = join(root, 'jigsaw-app');
 const www = join(app, 'www');
 
 rmSync(www, { recursive: true, force: true });
-cpSync(src, www, { recursive: true });
+// 开发者模式（?dev=1）App 里进不去——没有地址栏，那一份脚本就不带。main.js 只在 ?dev=1 时才去取它。
+cpSync(src, www, { recursive: true, filter: (p) => p !== join(src, 'js', 'dev.js') });
 
 // 清单里写了的章节文件，一份都不能少。
 const { chapters } = JSON.parse(readFileSync(join(www, 'chapters/index.json'), 'utf8'));
 const missing = chapters.filter((c) => c.file && !existsSync(join(www, 'chapters', c.file)));
 if (missing.length) throw new Error(`缺章节文件：${missing.map((c) => c.file).join('、')}`);
+
+// 章节数据的缩进和换行占了六成多（十二章 10.5 MB → 3.9 MB），App 里去掉它们：数据一个不变，网页那一份不动。
+for (const f of ['index.json', ...chapters.filter((c) => c.file).map((c) => c.file)]) {
+  const p = join(www, 'chapters', f);
+  writeFileSync(p, JSON.stringify(JSON.parse(readFileSync(p, 'utf8'))));
+}
 
 const { appId, appName } = JSON.parse(readFileSync(join(app, 'capacitor.config.json'), 'utf8'));
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
