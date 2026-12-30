@@ -1,7 +1,7 @@
 /**
  * JigDrop（暂名）网页模拟：play-slides.com/jigsaw/（public/jigsaw/）。2026-12-29 起是第 2 版关卡（站长交来的《JigDrop_关卡设计_v2》
  * 和《第八至十二章》）：十二章、每章十关（A–J）——三角 4 片、三角一列（5–9 格）、方块 2×2、方块一列（5–8 格）、大三角 1-3-5、
- * 大三角 + 红色小球、方块 3×3、方块 3×3 + 小球、方块 4×4、方块 4×4 + 小球、十字形（每行 2-2-6-2-2 格）、十字形 + 小球。
+ * 大三角 + 小球、方块 3×3、方块 3×3 + 小球、方块 4×4、方块 4×4 + 小球、十字形（每行 2-2-6-2-2 格）、十字形 + 小球。
  *
  *   npm run build
  *   node scripts/dev-server.mjs 8872 dist &
@@ -55,6 +55,10 @@ const CHS = RAW.map((r) => E.buildChapter(r));
 const [ch, ch2, ch3, ch4, ch5, ch6, ch7, ch8, ch9, ch10, ch11, ch12] = CHS;
 const NLV = CHS.reduce((s, C) => s + C.levels.length, 0);
 const BALL_CHS = [6, 8, 10, 12];
+/** 第九章的两颗小球：9-A 的 M、9-H 的 K。四条边本来就都是圆弧凸、画出来是正圆，却跟着随机发色，像小球又不是；站长 2026-12-30 定成正式小球（片号没改）。 */
+const BALLS9 = { A: 'M', H: 'K' };
+/** 小球的颜色（#D37738，站长 2026-12-30 定；原先是红色 #E53935）。 */
+const isBallColor = (f) => /211, 119, 56|d37738/i.test(f);
 const same = (a, b) => a.every((c, i) => c.piece === b[i].piece && c.r === b[i].r);
 if (ONE) {
   // 付费：站长 12-29「从第七章节就预设是付费章节了，但内容现在可以点开玩」——清单里记着从第 7 章起（enforce: false），网页模拟里不锁。
@@ -183,7 +187,11 @@ if (ONE) {
       if (!ds.every((d) => Math.abs(d - R) < 2e-3)) badB.push(`${C.number}-${L.letter}:${Math.min(...ds).toFixed(4)}–${Math.max(...ds).toFixed(4)}`);
     }
     check('①k 第 6、8、10、12 章每关一个小球：每条边都是圆弧凸，画出来正好是外接圆（三角半径 0.5774、方块 0.7071）', badB.length === 0, badB.join(' '));
-    check('①k2 别的章没有小球', CHS.filter((x) => !BALL_CHS.includes(x.number)).every((x) => x.levels.every((L) => L.pieces.every((p) => !p.is_ball))));
+    const other = CHS.filter((x) => !BALL_CHS.includes(x.number)).flatMap((x) => x.levels.flatMap((L) => L.pieces.filter((p) => p.is_ball).map((p) => `${x.number}-${L.letter}${p.id}`)));
+    check('①k2 别的章只有 9-A 的 M、9-H 的 K 是小球', other.join() === '9-AM,9-HK', other.join());
+    // 正圆 = 小球：每条边都是圆弧凸的片都得标 is_ball，反过来也一样——不然又会有一片「像小球、颜色却随机」的。数据里写的颜色也都是那一个。
+    const odd = CHS.flatMap((C) => C.levels.flatMap((L) => L.pieces.filter((p) => p.is_ball !== p.edges.every((e) => C.shapes[e.shape].name === '圆弧' && e.sign === '凸') || (p.is_ball && !isBallColor(p.color))).map((p) => `${C.number}-${L.letter}${p.id}`)));
+    check('①k3 十二章里正圆的片都是小球、小球都是正圆，数据里的颜色都是 #D37738', odd.length === 0, odd.join(' '));
   }
   // ①l 十字形（第 11、12 章）：14 格，从上到下每行 2-2-6-2-2，格子编号「行-列」、列号按 6 格宽的整体网格数（补充说明第二节）。
   {
@@ -898,18 +906,18 @@ if (TWO) {
   await ctx.close();
 }
 
-// ⑯ 第六章：大三角 1-3-5 加一个红色小球。小球颜色固定、点它不转（转了也看不出来）、放进尖朝下的格子也放得进（替它对齐）。
+// ⑯ 第六章：大三角 1-3-5 加一个小球。小球颜色固定、点它不转（转了也看不出来）、放进尖朝下的格子也放得进（替它对齐）。
 {
   const ctx = await ctxOf(PHONE, freshLS);
   const p = watch(await ctx.newPage(), '第六章');
   await playChapter(p, ch6, '⑯', {
     each: async (Lv, i) => {
       const fill = await p.$eval('.pc[data-id="BALL"] .body', (e) => e.style.fill);
-      if (fill !== 'rgb(229, 57, 53)' && fill !== '#e53935' && fill !== '#E53935') check(`⑯e 6-${Lv.letter}：小球是固定的红色（#E53935）`, false, fill);
+      if (!isBallColor(fill)) check(`⑯e 6-${Lv.letter}：小球是固定的颜色（#D37738）`, false, fill);
       if (i !== 0) return;
-      check('⑯e 小球是固定的红色（#E53935），不跟着随机配色', /229, 57, 53|e53935/i.test(fill), fill);
+      check('⑯e 小球是固定的颜色（#D37738），不跟着随机配色', isBallColor(fill), fill);
       const others = await p.$$eval('.pc:not([data-id="BALL"]) .body', (els) => els.map((e) => e.style.fill));
-      check('⑯f 别的片不发这个红', others.every((f) => !/229, 57, 53|e53935/i.test(f)), others.join(' '));
+      check('⑯f 别的片不发这个颜色', others.every((f) => !isBallColor(f)), others.join(' '));
       const b0 = await G(p, (g) => ({ A: g.pos.BALL.A, h: g.hist.length }));
       await tapPiece(p, 'BALL');
       const b1 = await G(p, (g) => ({ A: g.pos.BALL.A, h: g.hist.length }));
@@ -956,16 +964,16 @@ if (TWO) {
 }
 
 if (THREE) {
-/** 小球章：小球是固定的红色、别的片不发这个红；i === 0 时再量点它不转、不算一步。 */
-async function ballChecks(p, C, Lv, i, tag) {
-  const fill = await p.$eval('.pc[data-id="BALL"] .body', (e) => e.style.fill);
-  if (!/229, 57, 53|e53935/i.test(fill)) check(`${tag}e ${C.number}-${Lv.letter}：小球是固定的红色（#E53935）`, false, fill);
+/** 小球章：小球是固定的颜色、别的片不发这个颜色；i === 0 时再量点它不转、不算一步。id：小球那一片的片号（第九章的不叫 BALL）。 */
+async function ballChecks(p, C, Lv, i, tag, id = 'BALL') {
+  const fill = await p.$eval(`.pc[data-id="${id}"] .body`, (e) => e.style.fill);
+  if (!isBallColor(fill)) check(`${tag}e ${C.number}-${Lv.letter}：小球是固定的颜色（#D37738）`, false, fill);
   if (i !== 0) return;
-  const others = await p.$$eval('.pc:not([data-id="BALL"]) .body', (els) => els.map((e) => e.style.fill));
-  check(`${tag}e 第 ${C.number} 章小球是固定的红色（#E53935）、别的片不发这个红`, /229, 57, 53|e53935/i.test(fill) && others.every((f) => !/229, 57, 53|e53935/i.test(f)), fill);
-  const b0 = await G(p, (g) => ({ A: g.pos.BALL.A, h: g.hist.length }));
-  await tapPiece(p, 'BALL');
-  const b1 = await G(p, (g) => ({ A: g.pos.BALL.A, h: g.hist.length }));
+  const others = await p.$$eval(`.pc:not([data-id="${id}"]) .body`, (els) => els.map((e) => e.style.fill));
+  check(`${tag}e 第 ${C.number} 章小球是固定的颜色（#D37738）、别的片不发这个颜色`, isBallColor(fill) && others.every((f) => !isBallColor(f)), fill);
+  const b0 = await G(p, (g, id) => ({ A: g.pos[id].A, h: g.hist.length }), id);
+  await tapPiece(p, id);
+  const b1 = await G(p, (g, id) => ({ A: g.pos[id].A, h: g.hist.length }), id);
   check(`${tag}f 第 ${C.number} 章点小球：不转、不算一步`, b1.A === b0.A && b1.h === b0.h, JSON.stringify([b0, b1]));
 }
 /** 开局：板面几格、几边形、板在上手牌在下，手牌区里是除了固定片以外的每一片（4×4 带干扰片有 17 片）。 */
@@ -973,7 +981,7 @@ async function boardShape(p, C, Lv, tag, n, what) {
   const a0 = await p.evaluate(() => { const g = window.__jd.game; return { col: g.col, slots: g.slotPx.length, sides: g.slotPx.every((x) => x.vs.length === 4), hand: g.handIds.length }; });
   check(`${tag}g ${C.number}-${Lv.letter}：${what}、板在上手牌在下，手牌区 ${Lv.pieces.length - Lv.prefilled.length} 片`, !a0.col && a0.slots === n && a0.sides && a0.hand === Lv.pieces.length - Lv.prefilled.length, JSON.stringify(a0));
 }
-// ⑲ 第八章：方块 3×3 加一个红色小球
+// ⑲ 第八章：方块 3×3 加一个小球
 {
   const ctx = await ctxOf(PHONE, freshLS);
   const p = watch(await ctx.newPage(), '第八章');
@@ -986,12 +994,13 @@ async function boardShape(p, C, Lv, tag, n, what) {
   const p = watch(await ctx.newPage(), '第九章');
   await playChapter(p, ch9, '⑳', {
     each: async (Lv, i) => {
+      if (BALLS9[Lv.letter]) await ballChecks(p, ch9, Lv, i, '⑳', BALLS9[Lv.letter]); // 9-A、9-H 各有一颗小球
       if (i) return;
       await boardShape(p, ch9, Lv, '⑳', 16, '4×4 十六个方格');
-      // 配色一套 13 种：17 片的关，13 种都发出去了，同色的最多两片
-      const fills = await p.$$eval('.pc .body', (els) => els.map((e) => e.style.fill));
+      // 配色一套 13 种：17 片的关，13 种都发出去了，同色的最多两片（小球颜色固定、不占这 13 种，不算）
+      const fills = (await p.$$eval('.pc .body', (els) => els.map((e) => e.style.fill))).filter((f) => !isBallColor(f));
       const cnt = Object.values(fills.reduce((m, f) => ((m[f] = (m[f] || 0) + 1), m), {}));
-      check(`⑳h 9-A（${fills.length} 片）：13 种颜色都发出去了，同一种最多两片`, fills.length === 17 && cnt.length === 13 && Math.max(...cnt) <= 2, cnt.join());
+      check(`⑳h 9-A（小球以外 ${fills.length} 片）：13 种颜色都发出去了，同一种最多两片`, fills.length === 16 && cnt.length === 13 && Math.max(...cnt) <= 2, cnt.join());
     },
   });
   await ctx.close();
