@@ -16,8 +16,9 @@
   --stroke: #979797; /* 信息页简介框的描边 */
   --dark: #424242;   /* UI 2.0 首页：没内容 / 付费的章节条、底下三颗圆点、灰条以上那几条三角的描边 */
   --title: #4A60B2;  /* UI 2.0 首页：标题条、深灰条上三角的描边 */
-  /* 每一章的颜色（UI 2.0）：1–3 照设计图（绿、紫红、橙）；4–8 设计图上还没有，先配的（待定）。 */
-  --c1: #3D7846; --c2: #873F54; --c3: #D37738; --c4: #287E8E; --c5: #6B4D9E; --c6: #335496; --c7: #6B7D33; --c8: #8D5E3C;
+  /* 每一章的颜色（12-30）：从站长挑的那套片的颜色里取，不够的用同色系深浅不同的；第 3 章是设计图的橙。和片一样只用十六进制，不写 P3。 */
+  --c1: #154C27; --c2: #712848; --c3: #D37738; --c4: #0A6E71; --c5: #71569A; --c6: #054572;
+  --c7: #818C40; --c8: #A94044; --c9: #4A8ACB; --c10: #805D01; --c11: #C6688E; --c12: #6E3007;
   --clash: #FF3B30;  /* 对不上的边：呼吸红光 */
   --round: "Chalkboard SE", "ChalkboardSE-Bold", "JD Round", "Comic Sans MS", cursive;
   --cjk: "PingFang SC", "PingFang TC", "STHeiti", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
@@ -34,14 +35,6 @@
     --stroke: color(display-p3 0.592 0.592 0.592);
     --dark: color(display-p3 0.259 0.259 0.259);
     --title: color(display-p3 0.290 0.376 0.698);
-    --c1: color(display-p3 0.239 0.471 0.275);
-    --c2: color(display-p3 0.529 0.248 0.331);
-    --c3: color(display-p3 0.828 0.466 0.218);
-    --c4: color(display-p3 0.157 0.494 0.557);
-    --c5: color(display-p3 0.420 0.302 0.620);
-    --c6: color(display-p3 0.200 0.329 0.588);
-    --c7: color(display-p3 0.420 0.490 0.200);
-    --c8: color(display-p3 0.553 0.369 0.235);
   }
 }
 /* Chalkboard SE 是苹果的系统字体（iPhone、Mac 自带），网页上不能随附。别的系统上退到 Comic Neue（开源 OFL，fonts/OFL.txt）。 */
