@@ -20,11 +20,11 @@ const T = {
 const CSS = `
 .shop { left: 0; width: 100%; display: flex; flex-direction: column; align-items: center; gap: calc(30 * var(--u)); }
 .shop-card { width: calc(367 * var(--u)); padding: calc(52 * var(--u)) calc(22 * var(--u)) calc(10 * var(--u)); border-radius: calc(24 * var(--u)); background: #fff; color: var(--dark); text-align: center; animation: shopCard .3s ease-out; }
-.shop-art { display: block; width: calc(246 * var(--u)); margin: 0 auto calc(42 * var(--u)); overflow: visible; animation: shopBeat 4.8s ease-in-out infinite; }
-.shop-art path { stroke: rgba(0,0,0,.14); stroke-width: 1.2; transform-box: fill-box; transform-origin: 50% 50%; animation: shopJoin 4.8s ease-in-out infinite; }
+.shop-art { display: block; width: calc(246 * var(--u)); margin: 0 auto calc(34 * var(--u)); overflow: visible; }
+.shop-art .grid { fill: none; stroke: #B9B9B9; stroke-width: 1.5; stroke-dasharray: 6 5; }
+.shop-art .p { stroke: rgba(0,0,0,.2); stroke-width: 1.2; transform-box: fill-box; transform-origin: 50% 50%; animation: shopJoin 6s ease-in-out calc(var(--i) * -25ms) infinite; }
 .shop-on .shop-buy { opacity: 1 !important; }
-.shop-on .shop-art { animation: shopWon .5s ease-out .4s; }
-.shop-on .shop-art path { animation: none; transition: transform .45s cubic-bezier(.3,1.5,.5,1); }
+.shop-on .shop-art .p { animation: none; transition: transform .45s cubic-bezier(.65,0,.9,.55); }
 .shop-t { display: block; font-size: calc(21 * var(--u)); line-height: 1.4; font-weight: 500; white-space: nowrap; }
 .shop-t small { font-size: calc(16 * var(--u)); font-weight: 400; }
 .shop-s { font-size: calc(16 * var(--u)); color: #666; }
@@ -36,40 +36,40 @@ const CSS = `
 .shop button:active { scale: .95; }
 .shop-busy .shop-buy, .shop-busy .shop-r { opacity: .5; pointer-events: none; }
 @keyframes shopCard { from { opacity: 0; transform: translateY(12px); } }
-/* 各自漂着 → 一起扣上、停一会儿 → 又一起散开。--x --y --r 是每一片散开时的位置和角度，--f 是上下漂多少（有的往上、有的往下）。 */
+/* 各自漂着 → 像磁铁：先慢慢靠近、转正，越近越快，贴上时轻轻弹开一点点又吸回去 → 停一会儿 → 慢慢散开。
+   --x --y --r 是散开时的位置和角度，--f 是上下漂多少；六片前后只差一百多毫秒（--i）。不放大。 */
 @keyframes shopJoin {
   0%, 100% { transform: translate(var(--x), var(--y)) rotate(var(--r)); }
-  18% { transform: translate(var(--x), calc(var(--y) + var(--f))) rotate(calc(var(--r) * -.5)); }
-  36% { transform: translate(var(--x), var(--y)) rotate(var(--r)); }
-  44% { transform: translate(var(--x), calc(var(--y) + var(--f) * .6)) rotate(calc(var(--r) * .2)); animation-timing-function: cubic-bezier(.3,1.5,.5,1); }
-  56%, 82% { transform: none; }
+  15% { transform: translate(calc(var(--x) * 1.15), calc(var(--y) + var(--f))) rotate(calc(var(--r) * -.3)); }
+  30% { transform: translate(var(--x), calc(var(--y) - var(--f) * .4)) rotate(calc(var(--r) * .8)); }
+  41% { transform: translate(calc(var(--x) * .85), calc(var(--y) * .85)) rotate(calc(var(--r) * .4)); animation-timing-function: cubic-bezier(.65,0,.9,.55); }
+  50% { transform: none; animation-timing-function: ease-out; }
+  52% { transform: translate(calc(var(--x) * .08), calc(var(--y) * .08)) rotate(calc(var(--r) * .06)); animation-timing-function: ease-in; }
+  54%, 80% { transform: none; }
 }
-@keyframes shopBeat { 0%, 56%, 68%, 100% { transform: none; } 62% { transform: scale(1.04); } }
-@keyframes shopWon { 40% { transform: scale(1.06); filter: brightness(1.12); } }
 @media (prefers-reduced-motion: reduce) { .shop, .shop * { animation: none !important; transition: none !important; } }`;
 
-// 小拼图 3 × 2，形状都是游戏里有的：B 小球（四边都是圆弧，画出来是个圆）；别的片挨着小球的边往里凹，互相挨着的边用半圆或 S 形。
-// 颜色比游戏里的片鲜亮，只用在这里。一片一行：[颜色, 上, 右, 下, 左, 散开时的 x, y, 角度, 上下漂多少]。
-// 边：0 直边 · A / a 圆弧凸 / 凹 · C / c 半圆凸 / 凹 · S S 形
+// 小拼图就是第九章 A 关答案的左上六格（站长 12-30 指的那张图）：I M F / K A L，M 是小球。颜色是站长选定的那套片的颜色。
+// 一片一行：[颜色, 上, 右, 下, 左, 散开时的 x, y, 角度, 上下漂多少]。边：A / a 圆弧凸 / 凹 · C / c 小半圆凸 / 凹 · S S 形
 const ART = [
-  ['#2FC6B4', 0, 'a', 'a', 0, -20, -12, -6, 7],
-  ['#FF6B5E', 'A', 'A', 'A', 'A', 0, -14, 8, -6],
-  ['#4D8DFF', 0, 0, 'S', 'a', 20, -12, 6, 6],
-  ['#FFC02E', 'A', 'A', 'A', 'A', -17, 13, 8, -6],
-  ['#A86CFF', 'a', 'C', 0, 'a', -2, 17, -5, 7],
-  ['#FF7FB5', 'S', 0, 0, 'c', 21, 15, -6, -7],
+  ['#0A6E71', 'c', 'a', 'S', 'A', -21, -11, -5, 6],
+  ['#D37738', 'A', 'A', 'A', 'A', 0, -16, 6, -5],
+  ['#D1A44F', 'a', 'C', 'C', 'a', 21, -12, 5, 5],
+  ['#FD8A89', 'S', 'A', 'a', 'c', -20, 15, 5, -5],
+  ['#1367A5', 'a', 'A', 'c', 'a', 2, 18, -4, 5],
+  ['#71569A', 'c', 'C', 'c', 'a', 23, 16, -5, -6],
 ];
-/** 从 (x, y) 沿 (dx, dy) 画一条 100 长的边，外面在左手边。 */
+/** 从 (x, y) 沿 (dx, dy) 画一条 100 长的边，外面在左手边；尺寸和关卡数据里那几种边一样。 */
 function edge(x, y, dx, dy, k) {
-  const at = (t, o) => `${x + dx * t + dy * o} ${y + dy * t - dx * o}`, end = at(100, 0);
-  if (k === 'A' || k === 'a') return `A70.7 70.7 0 0 ${k === 'A' ? 1 : 0} ${end}`;
-  if (k === 'C' || k === 'c') return `L${at(30, 0)}A20 20 0 0 ${k === 'C' ? 1 : 0} ${at(70, 0)}L${end}`;
-  if (k === 'S') return `C${at(20, 34)} ${at(34, 26)} ${at(50, 0)}S${at(80, -34)} ${end}`;
-  return `L${end}`;
+  const at = (t, o) => `${x + dx * t + dy * o} ${y + dy * t - dx * o}`, end = at(100, 0), out = k === 'A' || k === 'C' ? 1 : 0;
+  if (k === 'S') return `C${at(18.2, 26)} ${at(31.8, 26)} ${at(50, 0)}S${at(81.8, -26)} ${end}`;
+  if (k === 'A' || k === 'a') return `A70.7 70.7 0 0 ${out} ${end}`;
+  const o = out ? 8.5 : -8.5;
+  return `L${at(26.7, 0)}L${at(26.7, o)}A23.3 23.3 0 0 ${out} ${at(73.3, o)}L${at(73.3, 0)}L${end}`;
 }
-const art = () => `<svg class="shop-art" viewBox="0 0 300 200" aria-hidden="true">${ART.map(([col, t, r, b, l, dx, dy, a, f], i) => {
+const art = () => `<svg class="shop-art" viewBox="0 0 300 200" aria-hidden="true"><path class="grid" d="M0 0H300V200H0ZM100 0V200M200 0V200M0 100H300"/>${ART.map(([col, t, r, b, l, dx, dy, a, f], i) => {
   const x = i % 3 * 100, y = i > 2 ? 100 : 0;
-  return `<path d="M${x} ${y}${edge(x, y, 1, 0, t)}${edge(x + 100, y, 0, 1, r)}${edge(x + 100, y + 100, -1, 0, b)}${edge(x, y + 100, 0, -1, l)}Z" style="fill:${col};--x:${dx}px;--y:${dy}px;--r:${a}deg;--f:${f}px"/>`;
+  return `<path class="p" d="M${x} ${y}${edge(x, y, 1, 0, t)}${edge(x + 100, y, 0, 1, r)}${edge(x + 100, y + 100, -1, 0, b)}${edge(x, y + 100, 0, -1, l)}Z" style="fill:${col};--i:${i};--x:${dx}px;--y:${dy}px;--r:${a}deg;--f:${f}px"/>`;
 }).join('')}</svg>`;
 
 let api, store, price = '', canBuy = true, busy = false;
@@ -144,7 +144,7 @@ function open(g) {
   };
   // 六片从漂到的地方一起扣上，看清了再打开这一关。
   const snap = async () => {
-    const ps = ov.querySelectorAll('.shop-art path');
+    const ps = ov.querySelectorAll('.shop-art .p');
     ps.forEach((p) => { p.style.transform = getComputedStyle(p).transform; });
     ov.classList.add('shop-on');
     ov.getBoundingClientRect(); // 先让它停在当下的位置，再过渡到扣上
