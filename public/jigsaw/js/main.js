@@ -3,7 +3,7 @@
  *
  * 三屏，照站长的设计图（iPhone 17 Pro，402 × 874；首页 12-29 换成 UI 2.0；信息页、暂停菜单 12-30 照站长确认的效果图改版；游戏页还是 UI 1.0）：
  *   ① 首页：章节条，点一下就地展开这一章的十关  #/（#/c/1 = 首页、把第 1 章展开）
- *   ② 信息页  #/info      ③ 游戏页  #/p/1/A（暂停菜单、过关是游戏页上的浮层）
+ *   ② 信息页  #/info      ③ 游戏页  #/p/1/A（暂停菜单、过关是游戏页上的浮层）；今日 #/p/today/2026-12-31
  * UI 1.0 里单独的章节页（A–J 十条）12-29 并进了首页。
  *
  * 尺寸一律写「设计图上的像素」，乘 --u（= 屏幕宽 / 402，电脑上封顶 1）。章节条、关卡条里的数字和字母用 SVG 文字画，
@@ -58,18 +58,20 @@ function safeInsets() {
 /* ── 颜色 ───────────────────────────────────────────────────────────────── */
 
 // 片的颜色：站长 12-30 从一份 40 种的色表里挑的 13 种（原来挑了 14 种，和小球几乎同色的那一种去掉了）。数据里每片的 color 只是默认值，
-// 每次打开一关从这一套里随机重新发（Game.dealColors）。颜色不是规则，只用来区分片。17 片的关还是会有几片同色。
-const BASE = ['#A94044', '#1367A5', '#D1A44F', '#71569A', '#818C40', '#EF8DB3', '#0A6E71', '#154C27', '#054572', '#FD8A89', '#712848', '#372F2A', '#988F89'];
+// 每次打开一关从这一套里随机重新发（Game.dealColors）。颜色不是规则，只用来区分片。2026-12-31 站长要「尽量用颜色就能区分」：换掉三种
+// 太接近的（#1367A5 → #4787B7、#FD8A89 → #F2D0C7、#712848 → #4D173C），末尾补四种，一共 17 种，一关里不再有同色的片。
+const BASE = ['#A94044', '#4787B7', '#D1A44F', '#71569A', '#818C40', '#EF8DB3', '#0A6E71', '#154C27', '#054572', '#F2D0C7', '#4D173C', '#372F2A', '#988F89', '#CDDEA2', '#825B31', '#AFB3E3', '#009E7D'];
 // 更多配色（站长 12-30：只留默认、色盲友好、莫兰迪三套）。存档里记的是序号：1 原来是「糖果」，去掉了，空着——存着 1 的人回到默认，
 // 存着 2 的人还是莫兰迪。每一套的颜色数都要和 BASE 一样多，不然多出来的那几种在别的套里没有颜色。
 const PALETTES = {
   0: BASE,
-  2: ['#845454', '#6C9CB4', '#CCC09C', '#6C6C90', '#847854', '#C09090', '#48786C', '#0C3C30', '#24546C', '#90CCC0', '#3C3048', '#483C18', '#B4B4D8'],
+  2: ['#845454', '#6C9CB4', '#CCC09C', '#6C6C90', '#847854', '#C09090', '#48786C', '#0C3C30', '#24546C', '#90CCC0', '#3C3048', '#483C18', '#B4B4D8', '#839E6F', '#AFDDFE', '#FDC9DF', '#472118'],
 };
-// 色盲友好：13 种彼此、和小球在正常视觉和三种二色觉模拟下都分得开（CIEDE2000 ≥ 20 / 10，Machado 2009）。片上不写字母（站长 12-27：
+// 色盲友好：前 13 种彼此、和小球在正常视觉和三种二色觉模拟下都分得开（CIEDE2000 ≥ 20 / 10，Machado 2009）。片上不写字母（站长 12-27：
 // 「色盲友好模式中板块不需要加字母」），红线另加虚线（style.css 的 .cb .clash），不靠颜色也认得出。
-const CB_COLORS = ['#C01854', '#3C54C0', '#D8CC30', '#18543C', '#0C849C', '#FCB4CC', '#6C480C', '#30D890', '#00183C', '#CC60D8', '#909078', '#A8C0FC', '#3C0000'];
+const CB_COLORS = ['#C01854', '#3C54C0', '#D8CC30', '#18543C', '#0C849C', '#FCB4CC', '#6C480C', '#30D890', '#00183C', '#CC60D8', '#909078', '#A8C0FC', '#3C0000', '#A89EA6', '#65127F', '#846378', '#353535'];
 const BALL_COLOR = '#D37738'; // 站长 2026-12-30 定的橘色；原先是红色 #E53935
+const BALLS2 = { BALL: '#FFC400', BALL2: '#D32F2F' }; // 一关里有两个小球：一黄一红（站长 2026-12-31），两个可以互换
 const colorAt = (i) => (st.cb ? CB_COLORS : PALETTES[st.palette] || BASE)[i % BASE.length];
 
 /* ── 图标（设计图上「（xx icon）」的地方，先配上） ──────────────────────── */
@@ -141,7 +143,7 @@ const PIPS = (() => {
   ];
 })();
 const PIP_R = 5.59, PIP10_R = 14.28; // 第十关是一颗大圆点
-// 每一章的颜色在 style.css 的 --c1 … --c12。
+// 每一章的颜色在 style.css 的 --c1 … --c16，今日是 --ctoday。
 const chapColor = (n) => `var(--c${n})`;
 
 /* ── 小工具 ─────────────────────────────────────────────────────────────── */
@@ -194,6 +196,28 @@ async function loadChapter(n) {
   chapters[n] = E.buildChapter(await r.json());
   return chapters[n];
 }
+/*
+ * 今日（站长 2026-12-31）：每天一关，不收费，**照浏览者设备上的当地日期**，零点换下一关。清单里 today = {dir, count, start}：start 那天是第 1 天，
+ * 一天一份 today/N.json（只读当天那一份），count 天之后从头再来。当成只有一关的「章」：章号 'today'，关的名字是日期，记录和盘面都按日期存。
+ * 小框、骰子那两处原来是章号和点数，这里是月和日。
+ */
+const dateStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+async function loadToday(date) {
+  if (chapters.today && chapters.today.levels[0].letter === date) return chapters.today;
+  const { dir, count, start } = (await loadManifest()).today;
+  const day = Math.round((Date.parse(date) - Date.parse(start)) / 864e5); // 两边都当 UTC 零点算，不受夏令时影响
+  if (!Number.isFinite(day)) return null;
+  const r = await fetch(`chapters/${dir}${((day % count) + count) % count + 1}.json`, { cache: 'no-cache' });
+  if (!r.ok) throw new Error('today ' + r.status);
+  const ch = E.buildChapter(await r.json()), [, m, d] = date.split('-');
+  ch.levels[0].letter = date;
+  ch.tag = +m; ch.die = String(+d);
+  // 过了那一天就再也进不去的旧盘面，顺手清掉（记录留着）
+  for (const k of Object.keys(store.saves)) if (k.startsWith('today-') && k !== keyOf('today', date)) delete store.saves[k];
+  return (chapters.today = ch);
+}
+const levelName = (ch, lv) => (ch.number === 'today' ? `${L().today} · ${lv.letter}` : L().level(ch.number, lv.letter));
+const homeOf = (ch) => (ch.number === 'today' ? '/' : '/c/' + ch.number);
 const keyOf = (n, letter) => `${n}-${letter}`;
 const isDone = (n, letter) => !!store.done[keyOf(n, letter)];
 function levelState(ch, i) {
@@ -236,7 +260,7 @@ async function route() {
   await loadManifest();
   if (a === 'info') return renderInfo();
   if (a === 'c' && b) return renderHome(+b);
-  if (a === 'p' && b && c) return renderPlay(+b, c);
+  if (a === 'p' && b && c) return renderPlay(b === 'today' ? b : +b, c);
   return renderHome();
 }
 window.addEventListener('hashchange', route);
@@ -308,10 +332,12 @@ function growBar(n, from, to, total) {
   };
   requestAnimationFrame(step);
 }
+/** i：第几关（0 起）；今日给的是「几号」（字符串），画成数字。 */
+const dayText = (x, y, i, attr) => `<text x="${x}" y="${y + 10.5}" text-anchor="middle" class="num" font-size="29" ${attr}>${i}</text>`;
 function tileSVG(x, y, i, done, col, e = TILE.e) {
   const cx = x + TILE.w / 2, cy = y + TILE.h / 2;
   const bg = done ? `style="fill:${col}"` : 'fill="#fff"', dot = done ? 'fill="#fff"' : `style="fill:${col}"`;
-  const pips = i === 9 ? `<circle cx="${cx}" cy="${cy}" r="${PIP10_R}" ${dot}/>` : PIPS[i].map(([dx, dy]) => `<circle cx="${+(cx + dx).toFixed(2)}" cy="${+(cy + dy).toFixed(2)}" r="${PIP_R}" ${dot}/>`).join('');
+  const pips = typeof i === 'string' ? dayText(cx, cy, i, dot) : i === 9 ? `<circle cx="${cx}" cy="${cy}" r="${PIP10_R}" ${dot}/>` : PIPS[i].map(([dx, dy]) => `<circle cx="${+(cx + dx).toFixed(2)}" cy="${+(cy + dy).toFixed(2)}" r="${PIP_R}" ${dot}/>`).join('');
   return `<path d="${rrPath(x, y, TILE.w, TILE.h, e)}" ${bg}/>${pips}`;
 }
 /** 单独一颗骰子（游戏页上方、暂停菜单、再次挑战的弹窗）：和首页那一格同一个画法。w = 显示多宽（设计图像素），圆角按它折算成一样大。 */
@@ -323,12 +349,13 @@ const dieSVG = (n, i, done, w = TILE.w) => `<svg class="die" viewBox="0 0 ${TILE
 const FILL_MS = 500; // 和 style.css 的 wipe 一样长（站长 12-30：再快一点；原先 900）
 function dieFill(n, i, w) {
   const c = chapColor(n), e = RE * TILE.w / w, svg = (cls, html) => `<svg${cls} viewBox="0 0 ${TILE.w} ${TILE.h}">${html}</svg>`;
-  const ps = i === 9 ? [[0, 0]] : [...PIPS[i]].sort((a, b) => a[0] - b[0] || a[1] - b[1]), r = i === 9 ? PIP10_R : PIP_R;
+  const day = typeof i === 'string';
+  const ps = day ? [] : i === 9 ? [[0, 0]] : [...PIPS[i]].sort((a, b) => a[0] - b[0] || a[1] - b[1]), r = i === 9 ? PIP10_R : PIP_R;
   const pips = ps.map(([dx, dy], k) => {
     // 填色先快后慢（y = 2t − t²），倒过来算「填过这颗点子」是什么时候
     const x = TILE.w / 2 + dx, at = 1 - Math.sqrt(1 - (x + r) / TILE.w), up = ps.slice(0, k).filter((q) => q[0] === dx).length; // 同一列的从上往下一颗晚 60 毫秒
     return `<circle cx="${x.toFixed(2)}" cy="${(TILE.h / 2 + dy).toFixed(2)}" r="${r}" fill="#fff" style="animation-delay:${Math.round(300 + at * FILL_MS + up * 60)}ms"/>`;
-  }).join('');
+  }).join('') + (day ? dayText(TILE.w / 2, TILE.h / 2, i, `fill="#fff" style="animation-delay:${300 + FILL_MS / 2}ms"`) : '');
   return `<div class="die fill" style="--c:${c}" aria-hidden="true">${svg('', tileSVG(0, 0, i, false, c, e))}${svg(' class="wipe"', `<path d="${rrPath(0, 0, TILE.w, TILE.h, e)}" style="fill:${c}"/>`)}${svg(' class="pips"', pips)}</div>`;
 }
 const homeScroll = {};
@@ -388,8 +415,22 @@ async function renderHome(expand) {
     }
   }
   app.querySelector('#infoBtn').onclick = () => go('/info');
-  // 「今日」：以后放每天一次的挑战，不收费（站长 12-30）。现在里面还没有东西，点了说「制作中」。
-  app.querySelector('#todayBtn').onclick = (e) => { nope(e.currentTarget); toast(T.soon); };
+  // 「今日」：每天一关，不收费。点的那一刻才看是哪天；今天的过了就换成底色，页面开着过了零点再换回来。
+  const tb = app.querySelector('#todayBtn');
+  let midnight;
+  const paintToday = () => {
+    const n = new Date();
+    tb.classList.toggle('done', isDone('today', dateStr(n)));
+    clearTimeout(midnight);
+    midnight = setTimeout(paintToday, new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1) - n + 50);
+  };
+  paintToday();
+  document.addEventListener('visibilitychange', paintToday);
+  tb.onclick = () => {
+    if (!m.today) { nope(tb); toast(T.soon); return; }
+    const date = dateStr(), start = () => go('/p/today/' + date);
+    if (isDone('today', date)) askReplay(tb, 'today', String(+date.slice(8)), keyOf('today', date), start); else start();
+  };
   // 下面没有更多了，三颗圆点藏起来（站长 12-29）；往回滑、或者展开一章之后下面又有东西了，再出来。
   const atEnd = () => foot.classList.toggle('end', window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2);
   atEnd();
@@ -398,7 +439,7 @@ async function renderHome(expand) {
   homeScroll.fn = atEnd;
   window.addEventListener('scroll', atEnd, { passive: true });
   window.addEventListener('resize', atEnd, { passive: true });
-  cleanup = () => { window.removeEventListener('scroll', atEnd); window.removeEventListener('resize', atEnd); homeScroll.fn = null; };
+  cleanup = () => { window.removeEventListener('scroll', atEnd); window.removeEventListener('resize', atEnd); homeScroll.fn = null; clearTimeout(midnight); document.removeEventListener('visibilitychange', paintToday); };
   // 点三颗圆点：往下滑一屏列表那么高（第一条章节条到渐变上面那一段），和手指往上滑一样。
   app.querySelector('#moreBtn').onclick = () => {
     const view = foot.getBoundingClientRect().top - listTop;
@@ -420,7 +461,7 @@ async function renderHome(expand) {
       if (s === 'locked') { nope(b); toast(T.locked); return; }
       if (s === 'paid') { nope(b); toast(T.paid); return; }
       // 已经过了的：先看一眼记录，点了才开始（站长 12-30）。
-      if (s === 'done') askReplay(b, n, i, () => enter(n, i)); else enter(n, i);
+      if (s === 'done') askReplay(b, n, i, keyOf(n, chapters[n].levels[i].letter), () => enter(n, i)); else enter(n, i);
     };
   });
   const enter = async (n, i) => {
@@ -437,12 +478,12 @@ async function renderHome(expand) {
  * 这一关里还有「保存」过、没打完的盘面时，进去是接着那一盘，所以那颗键写「继续」。
  * 只在首页上问；结算界面的「下一关」照旧直接进。
  */
-function askReplay(tile, n, i, start) {
-  const T = L(), key = keyOf(n, chapters[n].levels[i].letter), rec = store.done[key];
+function askReplay(tile, n, i, key, start) {
+  const T = L(), rec = store.done[key];
   const goLabel = store.saves[key] ? T.resume : T.again;
   const ov = document.createElement('div');
   ov.className = 'ov pause ask';
-  ov.innerHTML = `<div class="acard" role="dialog" aria-modal="true" aria-label="${esc(tile.getAttribute('aria-label'))}">
+  ov.innerHTML = `<div class="acard" role="dialog" aria-modal="true" aria-label="${esc(tile.getAttribute('aria-label') || tile.textContent)}">
       ${dieSVG(n, i, true, 90)}
       <div class="abest num"${longTime(rec.best)} aria-label="${esc(T.best)} ${fmtTime(rec.best)}">${icon('star', 24)}<span>${fmtTime(rec.best)}</span></div>
       <p class="alast">${esc(T.last)} <span class="num">${fmtTime(rec.last)}</span></p>
@@ -591,7 +632,15 @@ function renderInfo() {
 /* ── ③ 游戏页 ───────────────────────────────────────────────────────────── */
 
 async function renderPlay(n, letter) {
-  const ch = await loadChapter(n);
+  const isToday = n === 'today', at = location.hash;
+  if (isToday) {
+    // 网址里是别的日子（昨天留下的页面、收藏的网址）：换成今天。刚玩完的那一关过了零点点「重开」还是它。
+    const now = dateStr(), cur = chapters.today && chapters.today.levels[0].letter;
+    if (!DEV && letter !== now && letter !== cur) { location.replace('#/p/today/' + now); return; }
+  }
+  let ch;
+  try { ch = await (isToday ? loadToday(letter) : loadChapter(n)); } catch (e) { toast(L().err); location.replace('#/'); return; }
+  if (location.hash !== at) return; // 还在下载就走开了
   const li = ch ? ch.levels.findIndex((l) => l.letter === letter) : -1;
   if (li < 0) { location.replace('#/'); return; }
   const st0 = levelState(ch, li);
@@ -606,6 +655,7 @@ async function renderPlay(n, letter) {
 class Game {
   constructor(ch, lv, li) {
     this.ch = ch; this.lv = lv; this.li = li; this.key = keyOf(ch.number, lv.letter);
+    this.die = ch.die ?? li; // 骰子：第几关；今日是几号
     // 这一关的板面和片的标准形：第一章每关同一张板，第二章每关自己一张（engine.buildChapter）。
     this.B = lv.board; this.canon = lv.canon;
     this.N = this.B.slots.length;
@@ -613,6 +663,7 @@ class Game {
     this.fixedSlots = new Set((lv.prefilled || []).map((f) => this.B.index[f.slot]));
     this.handIds = lv.pieces.filter((p) => !this.fixed.has(p.id)).map((p) => p.id);
     this.sols = E.solve(ch, lv);
+    this.two = lv.pieces.some((p) => p.id === 'BALL2');
     this.dealColors();
     this.hist = []; this.fut = [];
     this.paused = false; this.done = false;
@@ -630,7 +681,12 @@ class Game {
     this.resume();
     this.firstTip();
     this.onResize = () => { measure(); this.layout(); this.render(false); if (sideways.matches) this.stopClock(); else this.resume(); };
-    this.onVis = () => (document.hidden ? this.stopClock() : this.resume());
+    this.onVis = () => {
+      if (document.hidden) { this.stopClock(); return; }
+      // 今日：放在后台过了零点，回来时这一局还没动过、或者已经打完，就换成新的一天；玩到一半的不打断。
+      if (ch.number === 'today' && !DEV && lv.letter !== dateStr() && (this.done || !this.hist.length)) { location.replace('#/p/today/' + dateStr()); return; }
+      this.resume();
+    };
     this.onKey = (e) => this.key_(e);
     window.addEventListener('resize', this.onResize);
     document.addEventListener('visibilitychange', this.onVis);
@@ -653,14 +709,19 @@ class Game {
     return pos;
   }
   piece(id) { return this.lv.pieces[this.lv.pieceIndex[id]]; }
-  /** 每次打开一关（和重开）随机发一次颜色：洗一遍那一套颜色，按片的次序发下去。 */
+  /**
+   * 每次打开一关（和重开）随机发一次颜色，一关里不重复：先用彼此差得最开的前 13 种，不够才从后 4 种里补；有两个小球的关不发 0 和 2 号
+   * （三套里都是和红球、黄球最接近的）。
+   */
   dealColors() {
-    const ix = BASE.map((_, i) => i);
-    for (let i = ix.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ix[i], ix[j]] = [ix[j], ix[i]]; }
-    this.deal = Object.fromEntries(this.lv.pieces.filter((p) => !p.is_ball).map((p, k) => [p.id, ix[k % ix.length]]));
+    const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const ps = this.lv.pieces.filter((p) => !p.is_ball);
+    const first = [...Array(13).keys()].filter((i) => !(this.two && (i === 0 || i === 2)));
+    const ix = shuffle([...first, ...shuffle([13, 14, 15, 16]).slice(0, Math.max(0, ps.length - first.length))]);
+    this.deal = Object.fromEntries(ps.map((p, k) => [p.id, ix[k]]));
   }
   // 小球（is_ball）颜色固定，不参与随机配色、换配色和色盲模式也不变（v2 修改说明第四节；色值站长 2026-12-30 改成 #D37738）。
-  colorOf(p) { return p.is_ball ? BALL_COLOR : colorAt(this.deal[p.id]); }
+  colorOf(p) { return p.is_ball ? (this.two ? BALLS2[p.id] : BALL_COLOR) : colorAt(this.deal[p.id]); }
   place() {
     const pl = Array(this.N).fill(null);
     for (const [id, q] of Object.entries(this.pos)) {
@@ -696,8 +757,8 @@ class Game {
       <svg class="fx" id="fx" aria-hidden="true"></svg>
       <canvas class="fw" id="fw" aria-hidden="true"></canvas>
       <button class="cbtn r" id="pauseBtn" aria-label="${esc(T.pause)}">${PAUSE_BTN}</button>
-      <div class="lvbar num" id="lvBar" aria-hidden="true"><b${this.ch.number > 9 ? ' data-long' : ''}>${this.ch.number}</b><span id="lvDie">${dieSVG(this.ch.number, this.li, !!this.rec)}</span>${this.rec ? `<span class="now" id="lvNow"></span><span class="best"${longTime(this.rec.best)}>${icon('star', 17)}${fmtTime(this.rec.best)}</span>` : ''}</div>
-      <h1 class="sr">${esc(T.level(this.ch.number, this.lv.letter))}${this.rec ? ` · ${esc(T.best)} ${fmtTime(this.rec.best)}` : ''}</h1>
+      <div class="lvbar num" id="lvBar" aria-hidden="true"><b${(this.ch.tag ?? this.ch.number) > 9 ? ' data-long' : ''}>${this.ch.tag ?? this.ch.number}</b><span id="lvDie">${dieSVG(this.ch.number, this.die, !!this.rec)}</span>${this.rec ? `<span class="now" id="lvNow"></span><span class="best"${longTime(this.rec.best)}>${icon('star', 17)}${fmtTime(this.rec.best)}</span>` : ''}</div>
+      <h1 class="sr">${esc(levelName(this.ch, this.lv))}${this.rec ? ` · ${esc(T.best)} ${fmtTime(this.rec.best)}` : ''}</h1>
       <div class="turn" role="status">${esc(T.turn)}</div>
     </main>`;
     this.nowEl = app.querySelector('#lvNow');
@@ -1163,7 +1224,7 @@ class Game {
     buzz([0, 40, 60, 40, 60, 80]);
     this.endLog('done');
     this.el.classList.add('won');
-    this.el.querySelector('#lvDie').innerHTML = dieSVG(this.ch.number, this.li, true); // 刚打通：骰子跟着换成白点的
+    this.el.querySelector('#lvDie').innerHTML = dieSVG(this.ch.number, this.die, true); // 刚打通：骰子跟着换成白点的
     if (this.celebrated) this.fireworks();
     setTimeout(() => { if (!this.dead) this.openWin(ms); }, reduced.matches ? 150 : 650);
   }
@@ -1261,7 +1322,7 @@ class Game {
     // 不走就接着玩，存档只在离开之后才派得上用场。
     const ms = this.now();
     const ov = this.overlay(`
-      <div class="phead">${dieSVG(this.ch.number, this.li, !!this.rec, 100)}<div class="pclock num"><span id="pTime"${longTime(ms)}>${fmtTime(ms)}</span>${this.rec ? `<small aria-label="${esc(T.best)} ${fmtTime(this.rec.best)}">${icon('star', 17)}${fmtTime(this.rec.best)}</small>` : ''}</div></div>
+      <div class="phead">${dieSVG(this.ch.number, this.die, !!this.rec, 100)}<div class="pclock num"><span id="pTime"${longTime(ms)}>${fmtTime(ms)}</span>${this.rec ? `<small aria-label="${esc(T.best)} ${fmtTime(this.rec.best)}">${icon('star', 17)}${fmtTime(this.rec.best)}</small>` : ''}</div></div>
       <div class="ptiles">
         <button class="ptile" id="pRestart">${icon('restart', 38)}<span>${esc(T.restart)}</span></button>
         <button class="ptile" id="pCb" aria-pressed="${!!st.cb}">${icon('eye', 38)}<span>${esc(T.cb)}</span></button>
@@ -1281,7 +1342,7 @@ class Game {
       toast(L().saved);
       buzz(15);
       if (this.log) this.logMove({ act: 'save' });
-      back('/c/' + this.ch.number);
+      back(homeOf(this.ch));
     };
     ov.querySelector('#pResume').onclick = () => this.closePause();
   }
@@ -1317,7 +1378,7 @@ class Game {
     const best = store.done[this.key].best;
     this.el.classList.add('settled');
     const ov = this.overlay(`
-      <div class="phead">${dieFill(this.ch.number, this.li, 100)}<div class="pclock num"><span class="sr">${esc(T.done)}</span><span id="wTime"${longTime(ms)}>${fmtTime(ms)}</span>${this.rec ? `<small aria-label="${esc(T.best)} ${fmtTime(best)}">${icon('star', 17)}${fmtTime(best)}</small>` : ''}</div></div>
+      <div class="phead">${dieFill(this.ch.number, this.die, 100)}<div class="pclock num"><span class="sr">${esc(T.done)}</span><span id="wTime"${longTime(ms)}>${fmtTime(ms)}</span>${this.rec ? `<small aria-label="${esc(T.best)} ${fmtTime(best)}">${icon('star', 17)}${fmtTime(best)}</small>` : ''}</div></div>
       <div class="ptiles">
         <button class="ptile" id="wAgain">${icon('restart', 38)}<span>${esc(T.restart)}</span></button>
         <button class="ptile" id="wMenu">${icon('menu', 38)}<span>${esc(T.menu)}</span></button>
@@ -1326,7 +1387,7 @@ class Game {
     `, 'win' + (st.lang.startsWith('zh') ? '' : ' latin'));
     // 「菜单」（站长 12-27，原来叫「返回」）：回这一章的关卡列表。「重开」：这一关从头再开一局（已经过了，所以是再次挑战）。
     ov.querySelector('#wAgain').onclick = () => route();
-    ov.querySelector('#wMenu').onclick = () => back('/c/' + this.ch.number);
+    ov.querySelector('#wMenu').onclick = () => back(homeOf(this.ch));
     if (canNext) ov.querySelector('#wNext').onclick = () => location.replace(`#/p/${this.ch.number}/${nx.letter}`);
   }
 
