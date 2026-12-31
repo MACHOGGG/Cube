@@ -40,7 +40,7 @@ async function open() {
   let cur = '';
   if (game) {
     const lv = game.lv;
-    cur = `<h3>这一关：第 ${game.ch.number} 章 ${lv.letter} · ${lv.title}</h3>
+    cur = `<h3>这一关：${game.ch.number === 'today' ? '今日' : `第 ${game.ch.number} 章`} ${lv.letter} · ${lv.title}</h3>
       <div class="dev-row"><button id="dAns">${game.devGhost ? '藏起答案' : '显示答案'}</button><button id="dSolve">一键摆好</button></div>
       <p class="dev-note">按规则搜出 ${game.sols.length} 种解（含整体旋转）；用时 ${fmtTime(game.now())}</p>
       <ol class="dev-reason">${(lv.intended_reasoning || []).map((s) => `<li>${s}</li>`).join('')}</ol>`;
@@ -49,6 +49,7 @@ async function open() {
     <div class="dev-head"><b>开发者模式</b><button id="dClose">✕</button></div>
     ${cur}
     <h3>跳关</h3>${jump}
+    ${m.today ? `<div class="dev-row"><b>今日</b> <input type="date" id="dDate" min="${m.today.start}"></div>` : ''}
     <h3>进度</h3>
     <div class="dev-row"><button id="dClear">清空进度</button>${m.paywall && m.paywall.enforce ? `<label><input type="checkbox" id="dPaid"${st.purchased ? ' checked' : ''}> 假装已购买</label>` : ''}</div>
     <h3>操作记录（${log.length} 局）</h3>
@@ -57,6 +58,8 @@ async function open() {
   document.body.appendChild(panel);
   panel.querySelector('#dClose').onclick = close;
   panel.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { close(); go(b.dataset.go); }; });
+  const dd = panel.querySelector('#dDate');
+  if (dd) dd.onchange = () => { if (dd.value) { close(); go('/p/today/' + dd.value); } };
   panel.querySelector('#dClear').onclick = () => {
     if (!confirm('清空全部进度（通关记录、保存的盘面）？')) return;
     store.done = {}; store.saves = {}; persist(); toast('已清空'); close(); api.reload();
