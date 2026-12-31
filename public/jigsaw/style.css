@@ -19,6 +19,7 @@
   /* 每一章的颜色（12-30）：从站长挑的那套片的颜色里取，不够的用同色系深浅不同的；第 3 章是设计图的橙。和片一样只用十六进制，不写 P3。 */
   --c1: #154C27; --c2: #712848; --c3: #D37738; --c4: #0A6E71; --c5: #71569A; --c6: #054572;
   --c7: #818C40; --c8: #A94044; --c9: #4A8ACB; --c10: #805D01; --c11: #C6688E; --c12: #6E3007;
+  --c13: #088432; --c14: #AC7CD8; --c15: #329EAF; --c16: #372D50; --ctoday: var(--title); /* 第 13–16 章；今日用标题那种蓝 */
   --clash: #FF3B30;  /* 对不上的边：呼吸红光 */
   --round: "Chalkboard SE", "ChalkboardSE-Bold", "JD Round", "Comic Sans MS", cursive;
   --cjk: "PingFang SC", "PingFang TC", "STHeiti", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
@@ -88,6 +89,7 @@ body #app { visibility: visible; }
 .home > .title, .home > .ibtn, .home > .today, .home > .chap, .home > .tile { position: absolute; margin: 0; margin-top: var(--top); }
 .home > .title { left: calc(16 * var(--u)); width: calc(300 * var(--u)); height: calc(80 * var(--u)); font: inherit; }
 .home > .today { left: 50%; transform: translateX(-50%); border-radius: var(--r); background: #fff; color: var(--title); font-size: calc(21 * var(--u)); font-weight: 500; }
+.home > .today.done { background: var(--ctoday); color: #fff; } /* 今天这一关过了：和做完的关卡格一样，换成底色 */
 .brand { font-family: "Isometra-Regular", "Isometra", var(--round); }
 .home > .ibtn { left: calc(331 * var(--u)); width: calc(56 * var(--u)); height: calc(56 * var(--u)); border-radius: var(--r); }
 .home > .chap { z-index: 2; left: calc(16 * var(--u)); width: calc(371 * var(--u)); height: calc(61.86 * var(--u)); border-radius: var(--r); }
@@ -246,7 +248,7 @@ body #app { visibility: visible; }
 .die.fill { position: relative; animation: thump .62s ease-in-out .3s; }
 .die.fill svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .die.fill .wipe { animation: wipe .5s cubic-bezier(.3333,.6667,.6667,1) .3s backwards; }
-.die.fill .pips circle { transform-box: fill-box; transform-origin: 50% 50%; animation: pip .28s ease-out backwards; }
+.die.fill .pips > * { transform-box: fill-box; transform-origin: 50% 50%; animation: pip .28s ease-out backwards; }
 @keyframes wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 @keyframes pip { from { fill: var(--c); transform: scale(.55); } 45% { fill: #fff; transform: scale(1.28); } }
 @keyframes thump { 30% { transform: scale(.95) rotate(-3deg); } 75% { transform: scale(1.08) rotate(2deg); } }
@@ -259,7 +261,7 @@ body #app { visibility: visible; }
   .pc, .sw, .sw i, .toast { transition: none !important; }
   .clash, .ghost, .nofit { animation: none; opacity: .95; }
   .fw { display: none; }
-  .nope, .ov.win > *, .die.fill, .die.fill .wipe, .die.fill .pips circle, .tip { animation: none; }
+  .nope, .ov.win > *, .die.fill, .die.fill .wipe, .die.fill .pips > *, .tip { animation: none; }
   .settled .boardsvg, .settled .layer, .settled .fx { transition: none; }
 }
 

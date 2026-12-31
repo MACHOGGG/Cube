@@ -11,7 +11,12 @@
     { "number": 9, "file": "chapter9.json" },
     { "number": 10, "file": "chapter10.json" },
     { "number": 11, "file": "chapter11.json" },
-    { "number": 12, "file": "chapter12.json" }
+    { "number": 12, "file": "chapter12.json" },
+    { "number": 13, "file": "chapter13.json" },
+    { "number": 14, "file": "chapter14.json" },
+    { "number": 15, "file": "chapter15.json" },
+    { "number": 16, "file": "chapter16.json" }
   ],
+  "today": { "dir": "today/", "count": 160, "start": "2026-12-31" },
   "paywall": { "chapter": 7, "level": "A", "enforce": false }
 }

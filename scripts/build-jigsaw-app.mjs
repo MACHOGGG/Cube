@@ -22,20 +22,21 @@ rmSync(www, { recursive: true, force: true });
 // 开发者模式（?dev=1）App 里进不去——没有地址栏，那一份脚本就不带。main.js 只在 ?dev=1 时才去取它。
 cpSync(src, www, { recursive: true, filter: (p) => p !== join(src, 'js', 'dev.js') });
 
-// 清单里写了的章节文件，一份都不能少。
+// 清单里写了的章节文件、「今日」的每一天，一份都不能少（App 里全在本机，离线也能玩）。
 const manifest = JSON.parse(readFileSync(join(www, 'chapters/index.json'), 'utf8'));
-const { chapters } = manifest;
-const missing = chapters.filter((c) => c.file && !existsSync(join(www, 'chapters', c.file)));
-if (missing.length) throw new Error(`缺章节文件：${missing.map((c) => c.file).join('、')}`);
+const { chapters, today } = manifest;
+const files = [...chapters.filter((c) => c.file).map((c) => c.file), ...Array.from({ length: today.count }, (_, i) => `${today.dir}${i + 1}.json`)];
+const missing = files.filter((f) => !existsSync(join(www, 'chapters', f)));
+if (missing.length) throw new Error(`缺关卡文件：${missing.join('、')}`);
 
 // 付费章在 App 里锁上（网页版的 enforce 照旧是 false），再放进购买窗口。
 manifest.paywall.enforce = true;
 writeFileSync(join(www, 'chapters/index.json'), JSON.stringify(manifest));
 cpSync(join(app, 'web/shop.js'), join(www, 'js/shop.js'));
 
-// 章节数据的缩进和换行占了六成多（十二章 10.5 MB → 3.9 MB），App 里去掉它们：数据一个不变，网页那一份不动。
-for (const c of chapters.filter((x) => x.file)) {
-  const p = join(www, 'chapters', c.file);
+// 有缩进、换行的关卡文件，App 里去掉它们：数据一个不变，网页那一份不动。
+for (const f of files) {
+  const p = join(www, 'chapters', f);
   writeFileSync(p, JSON.stringify(JSON.parse(readFileSync(p, 'utf8'))));
 }
 
@@ -52,4 +53,4 @@ const pbx = readFileSync(join(app, 'ios/App/App.xcodeproj/project.pbxproj'), 'ut
 const ids = [...pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].map((m) => m[1]);
 if (!ids.length || ids.some((id) => id !== appId)) throw new Error(`Bundle ID 对不上：capacitor.config.json 是 ${appId}，Xcode 工程是 ${ids.join('、')}`);
 
-console.log(`jigsaw-app/www/ 写好了：${chapters.length} 章，显示名「${appName}」，${appId}`);
+console.log(`jigsaw-app/www/ 写好了：${chapters.length} 章 + 今日 ${today.count} 天，显示名「${appName}」，${appId}`);
