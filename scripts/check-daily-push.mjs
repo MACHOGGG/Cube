@@ -324,7 +324,7 @@ const E = await makePlayer('daily-e@example.com');
 // 结算页说「看看设备的日期和时间」，可他的钟没错），不上今日榜；这一局照样进存档（推14 Z-B14 起旧版本的局不上任何常规榜，
 // 原先还进它自己那张归档榜）。钟拨到最近的一个步步为营挑战日（北京）。
 {
-  let day = today;
+  let day = today + 1; // 从明天找起：今天自己就是步步为营日的话，⑧ 那一局 270 分也在这张榜上（2027-01-01 红在这儿）
   while (SC.VARIANTS[SC.dailyVariant(day)].mode !== 'puzzle' && day < today + 400) day++;
   const v = SC.VARIANTS[SC.dailyVariant(day)];
   check('⑩ 尺子：找到了一个步步为营挑战日', v.mode === 'puzzle', `${SC.dayKey(day)} ${v.mode}/${v.board}`);
