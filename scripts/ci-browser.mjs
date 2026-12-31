@@ -166,7 +166,7 @@ export const GATES = [
   },
   {
     name: 'JigDrop 网页模拟（四）：第十三到十六章玩通、今日，这几样的布局装得下',
-    shard: 'j', secs: 163, port: 8877,
+    shard: 'j', secs: 163, port: 8879,
     run: ['scripts/check-jigdrop.mjs', SERVER, '4'],
   },
 
