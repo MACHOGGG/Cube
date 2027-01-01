@@ -25,6 +25,8 @@ const app = document.getElementById('app');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 // 放不进那一下（照原来那张拼图页）：片在落点停 HOLD_MS 再回去；对不上的边亮 CLASH_MS（呼吸三下）。
 const HOLD_MS = 650, CLASH_MS = 3000;
+// 板上的片按住多久算长按（选中它，几片一起拖）：照原来那张拼图页的 450 毫秒。
+const PICK_MS = 450;
 
 let manifest = null;
 const chapters = {}; // 章号 → buildChapter() 的结果
@@ -675,6 +677,7 @@ class Game {
     this.two = lv.pieces.some((p) => p.id === 'BALL2');
     this.dealColors();
     this.hist = []; this.fut = [];
+    this.picked = new Set(); // 板上长按选中的那几片，一起拖
     this.paused = false; this.done = false;
     this.elapsed = 0; this.since = 0;
     this.rec = store.done[this.key]; // 进来之前的记录：有就是「再次挑战」，上方显示现在的用时和最优用时
@@ -781,6 +784,8 @@ class Game {
     app.querySelector('#redoBtn').onclick = () => this.redo();
     app.querySelector('#pauseBtn').onclick = () => this.openPause();
     this.el.addEventListener('contextmenu', (e) => e.preventDefault());
+    // 点空白处（空格子、板外）：放掉选中的那几片。
+    this.el.addEventListener('pointerdown', (e) => { if (!e.target.closest('.pc, button, .ov')) this.unpick(); });
 
     // 每一片一个元素：外层管位置（transform），里层 SVG 管抖一下之类的小动画。
     this.pels = {};
@@ -968,7 +973,7 @@ class Game {
   render(animate = true) {
     this.el.classList.toggle('still', !animate || reduced.matches);
     for (const p of this.lv.pieces) {
-      if (this.drag && this.drag.id === p.id && this.drag.moved) continue;
+      if (this.drag && this.drag.moved && this.drag.ids.includes(p.id)) continue;
       const tg = this.target(p.id);
       this.setTransform(p.id, tg.c, tg.s, this.pos[p.id].A);
       this.pels[p.id].wrap.classList.toggle('onboard', this.pos[p.id].slot != null);
@@ -993,7 +998,7 @@ class Game {
       }
     }
     let hover = '';
-    if (this.hoverSlot != null) hover = `<path class="hover" d="M${this.slotPx[this.hoverSlot].vs.map((p) => p.join(',')).join('L')}Z"/>`;
+    if (this.hoverSlot != null) hover = this.groupSlots(this.drag.ids, this.drag.id, this.hoverSlot).filter((i) => i >= 0 && !this.fixedSlots.has(i)).map((i) => `<path class="hover" d="M${this.slotPx[i].vs.map((p) => p.join(',')).join('L')}Z"/>`).join('');
     const flash = (this.flash || []).map((f) => f.html).join('');
     this.fx.innerHTML = hover + ghost + flash;
   }
@@ -1034,7 +1039,9 @@ class Game {
     const pe = this.pels[id];
     if (this.fixed.has(id)) { nope(pe.svg); return; }
     const p = this.gpt(e), tg = this.target(id);
-    this.drag = { id, pid: e.pointerId, x0: p[0], y0: p[1], off: [tg.c[0] - p[0], tg.c[1] - p[1]], s0: tg.s, moved: false };
+    this.drag = { id, ids: [id], pid: e.pointerId, x0: p[0], y0: p[1], off: [tg.c[0] - p[0], tg.c[1] - p[1]], s0: tg.s, moved: false };
+    if (this.pos[id].slot == null) this.unpick();
+    else this.drag.hold = setTimeout(() => { this.drag.long = true; this.pick(id); buzz(12); }, PICK_MS);
     try { pe.body.setPointerCapture(e.pointerId); } catch (err) { /* */ }
     this.onMove = (ev) => this.move(ev);
     this.onUp = (ev) => this.up(ev);
@@ -1052,9 +1059,18 @@ class Game {
     if (!d || e.pointerId !== d.pid) return;
     const p = this.gpt(e);
     if (!d.moved && Math.hypot(p[0] - d.x0, p[1] - d.y0) < 6) return;
-    if (!d.moved) { d.moved = true; this.pels[d.id].wrap.classList.add('drag'); this.hideTip(); }
-    const c = this.dragCenter(p);
-    this.setTransform(d.id, c, this.k, this.pos[d.id].A);
+    if (!d.moved) {
+      clearTimeout(d.hold);
+      d.moved = true;
+      if (this.picked.has(d.id)) d.ids = [...this.picked]; // 拖的是选中的：那几片一起走
+      for (const id of d.ids) this.pels[id].wrap.classList.add('drag');
+      this.hideTip();
+    }
+    const c = this.dragCenter(p), c0 = this.target(d.id).c;
+    for (const id of d.ids) {
+      const q = id === d.id ? c0 : this.target(id).c;
+      this.setTransform(id, [c[0] + q[0] - c0[0], c[1] + q[1] - c0[1]], this.k, this.pos[id].A);
+    }
     const t = this.slotAt(c, d.id);
     const hv = t >= 0 && !this.fixedSlots.has(t) ? t : null;
     if (hv !== this.hoverSlot) { this.hoverSlot = hv; this.drawFx(); }
@@ -1063,7 +1079,10 @@ class Game {
     window.removeEventListener('pointermove', this.onMove);
     window.removeEventListener('pointerup', this.onUp);
     window.removeEventListener('pointercancel', this.onCancel);
-    if (this.drag) this.pels[this.drag.id].wrap.classList.remove('drag');
+    if (this.drag) {
+      clearTimeout(this.drag.hold);
+      for (const id of this.drag.ids) this.pels[id].wrap.classList.remove('drag');
+    }
     this.drag = null;
     this.hoverSlot = null;
   }
@@ -1074,11 +1093,62 @@ class Game {
     const c = d.moved ? this.dragCenter(this.gpt(e)) : null;
     this.endDrag();
     if (!c) {
+      if (d.long) return; // 长按：选中 / 取消已经在按着的时候做了
+      if (this.picked.size && this.pos[d.id].slot != null) { this.pick(d.id); return; } // 有选中的时候，点板上的片 = 加进来 / 拿出去
       // 点一下：手牌区里的转；板上已经放好的退回手牌区（转了就和邻居对不上了。原来那张拼图页站长 12-25 定的也是这样：
       // 「点一下已经放好的，撤回到下方，而不是转动」）。
       if (this.pos[d.id].slot != null) this.toHand(d.id);
       else this.rotate(d.id);
-    } else this.drop(d.id, c);
+    } else if (d.ids.length > 1) this.dropGroup(d.ids, d.id, c);
+    else this.drop(d.id, c);
+  }
+  /**
+   * 长按多选、一起拖（站长 2027-01-01 要回来的：原来那张拼图页有，12-27 换成这一页时没带过来）。板上的片长按 = 选中，再长按 = 取消；
+   * 有选中的时候点别的片也是加 / 减；拖其中一片，那几片保持相对位置一起走；点空白处、或者动了任何一步就放掉。
+   * 固定片选不了；手牌区里的片没有相对位置，也不能选。
+   */
+  pick(id) {
+    const on = !this.picked.delete(id);
+    if (on) this.picked.add(id);
+    this.pels[id].wrap.classList.toggle('picked', on);
+  }
+  unpick() { for (const id of [...this.picked]) this.pick(id); }
+  /** 拿着 id 这一片放到第 t 格时，ids 里每一片各落在哪一格（-1 = 板外，或者三角的尖对不上、落不到格子正中）。 */
+  groupSlots(ids, id, t) {
+    if (ids.length === 1) return [t];
+    const a = this.slotPx[this.pos[id].slot].c, b = this.slotPx[t].c;
+    return ids.map((x) => {
+      const q = this.slotPx[this.pos[x].slot].c;
+      return this.slotPx.findIndex((s) => Math.hypot(q[0] + b[0] - a[0] - s.c[0], q[1] + b[1] - a[1] - s.c[1]) < this.k * 0.05);
+    });
+  }
+  /** 几片一起松手：规矩和单片的 drop 一样，有一片放不进就整组回原处；拖出板外就整组退回手牌区。整组算一步。 */
+  dropGroup(ids, id, c) {
+    const t = this.slotAt(c, id), before = this.snapshot();
+    if (t === this.pos[id].slot) { this.render(); return; }
+    if (t < 0) {
+      for (const x of ids) this.pos[x] = { slot: null, A: this.pos[x].A };
+      this.commit(before, { act: 'removeGroup', pieces: ids });
+      return;
+    }
+    const T = this.groupSlots(ids, id, t);
+    if (T.includes(-1)) { this.reject(id, t, 'off'); return; }
+    const place = this.place();
+    for (const x of ids) place[this.pos[x].slot] = null;
+    const occ = T.filter((i) => place[i]);
+    if (occ.length) { this.reject(id, t, 'occupied', [], occ); return; }
+    const A = ids.map((x) => this.pos[x].A), R = T.map((i, k) => {
+      // 小球转多少都看不出来：照单片那样替它对齐。
+      if (this.piece(ids[k]).is_ball && E.rAt(this.B, this.canon, i, A[k]) < 0) A[k] = E.snapAngle(A[k], [E.slotAngle(this.B, this.canon, i, E.rFromAngle(this.B, this.canon, i, A[k]))]);
+      return E.rAt(this.B, this.canon, i, A[k]);
+    });
+    if (R.includes(-1)) { this.reject(id, t, 'orient'); return; }
+    T.forEach((i, k) => { place[i] = { piece: ids[k], r: R[k] }; });
+    const paths = T.flatMap((i) => this.clashPaths(place, i));
+    if (paths.length) { this.reject(id, t, 'clash', paths); return; }
+    ids.forEach((x, k) => { this.pos[x] = { slot: T[k], A: A[k] }; });
+    buzz(12);
+    this.commit(before, { act: 'placeGroup', pieces: ids });
   }
   /** 片的中心落在哪一格里（落在格子外面一点点也算最近那一格）。 */
   slotAt(c, id) {
@@ -1150,11 +1220,11 @@ class Game {
     this.commit(before, { act: 'place', piece: id, from, to: t });
   }
   /** 放不进：片在落点停 HOLD_MS 给人看，再落回去；红线 / 红框亮 CLASH_MS。中途又动手了（按片、撤销、暂停）就立刻落回去。 */
-  reject(id, t, why, paths = []) {
+  reject(id, t, why, paths = [], cells = [t]) {
     this.settle();
     buzz([0, 30, 60, 30]);
     if (paths.length) this.flashFx(paths.join(''), CLASH_MS);
-    else this.flashFx(`<path class="nofit" d="M${this.slotPx[t].vs.map((p) => p.join(',')).join('L')}Z"/>`, HOLD_MS);
+    else this.flashFx(cells.map((i) => `<path class="nofit" d="M${this.slotPx[i].vs.map((p) => p.join(',')).join('L')}Z"/>`).join(''), HOLD_MS);
     if (this.log) { this.log.rejects++; this.logMove({ act: 'reject', piece: id, to: t, why }); }
     this.held = { tm: setTimeout(() => this.settle(), HOLD_MS) };
   }
@@ -1179,6 +1249,7 @@ class Game {
     this.after({ act: 'redo' }, true);
   }
   after(a, isHist = false) {
+    this.unpick();
     this.render();
     this.logMove(a);
     if (E.isComplete(this.ch, this.lv, this.place())) this.win();
@@ -1369,6 +1440,7 @@ class Game {
     delete store.saves[this.key];
     persist();
     this.hist = []; this.fut = [];
+    this.unpick();
     this.pos = this.initialPos();
     this.elapsed = 0; this.since = 0;
     this.flash = [];
@@ -1417,6 +1489,7 @@ class Game {
     const sid = (i) => (i == null ? 'hand' : this.B.slots[i].id);
     const m = { t: Math.round(this.now()), act: a.act };
     if (a.piece) m.piece = a.piece;
+    if (a.pieces) m.pieces = a.pieces;
     if ('from' in a) m.from = sid(a.from);
     if ('to' in a) m.to = sid(a.to);
     if (a.why) m.why = a.why; // 放不进的原因：orient 角度不对 / occupied 格子里有片 / clash 和邻居对不上（直边压在接缝上也是这一种）
