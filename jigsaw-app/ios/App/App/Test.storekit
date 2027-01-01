@@ -1,0 +1,33 @@
+{
+  "identifier" : "5B1E7A10",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "1.00",
+      "familyShareable" : false,
+      "internalID" : "6700000001",
+      "localizations" : [
+        {
+          "description" : "Local test only. The real price is set in App Store Connect.",
+          "displayName" : "All chapters (test)",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.slides.jigsaw.full",
+      "referenceName" : "All chapters",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

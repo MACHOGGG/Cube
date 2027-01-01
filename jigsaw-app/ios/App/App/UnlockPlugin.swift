@@ -97,9 +97,14 @@ class UnlockPlugin: CAPInstancePlugin, CAPBridgedPlugin {
     }
 }
 
-/// Capacitor 自带的那一屏，加上购买插件。
+/// Capacitor 自带的那一屏，加上购买插件、震动和进度备份（PhonePlugin.swift）。
 class MainViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(UnlockPlugin())
+        bridge?.registerPluginInstance(PhonePlugin())
+        // 这里网页还没开始载入，所以页面头一次读存档之前，备份就已经放回去了。
+        if let script = PhonePlugin.restoreScript() {
+            bridge?.webView?.configuration.userContentController.addUserScript(script)
+        }
     }
 }

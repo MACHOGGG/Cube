@@ -7,14 +7,15 @@
  *   status() → { owned }      product() → { price, canBuy }
  *   buy() → { result: 'owned' | 'pending' | 'cancelled' }      restore() → { owned } | { cancelled }
  *   事件 change → { owned }（家长批准了、别的设备上买了、退款了）
+ * 另有一个插件 Phone（PhonePlugin.swift）：tap 震动、keep 备份存档；「隐私政策」那一行也在这个文件里——三样都只有 App 才需要。
  *
  * st.purchased 只是上一次问到的结果，先拿它画首页，免得每次冷启等商店；商店一答就以商店为准（退款之后会重新锁上）。
  */
 const T = {
-  zhHans: { range: (a, b) => `第 ${a}–${b} 章`, more: '（持续更新中）', sub: (n) => `现有 ${n} 关，一次付款`, buy: '解锁', restore: '恢复购买', look: '看第一关', owned: '已解锁', pending: '等待批准', none: '没有可恢复的购买', offline: '暂时连不上商店', blocked: '这台设备不允许购买', failed: '没有完成，请再试一次' },
-  zhHant: { range: (a, b) => `第 ${a}–${b} 章`, more: '（持續更新中）', sub: (n) => `現有 ${n} 關，一次付款`, buy: '解鎖', restore: '恢復購買', look: '看第一關', owned: '已解鎖', pending: '等待批准', none: '沒有可恢復的購買', offline: '暫時連不上商店', blocked: '這台裝置不允許購買', failed: '沒有完成，請再試一次' },
-  en: { range: (a, b) => `Chapters ${a}–${b}`, more: ' (more to come)', sub: (n) => `${n} levels now, one payment`, buy: 'Unlock', restore: 'Restore purchase', look: 'Preview', owned: 'Unlocked', pending: 'Waiting for approval', none: 'No purchase to restore', offline: 'Store unavailable', blocked: 'Purchases are not allowed', failed: 'Not completed. Try again.' },
-  fr: { range: (a, b) => `Chapitres ${a} à ${b}`, more: ' (d’autres à venir)', sub: (n) => `${n} niveaux actuels, un seul paiement`, buy: 'Débloquer', restore: 'Restaurer l’achat', look: 'Aperçu', owned: 'Débloqué', pending: 'En attente d’accord', none: 'Aucun achat à restaurer', offline: 'Boutique indisponible', blocked: 'Achats non autorisés', failed: 'Échec. Réessayez.' },
+  zhHans: { range: (a, b) => `第 ${a}–${b} 章`, more: '（持续更新中）', sub: (n) => `现有 ${n} 关，一次付款`, buy: '解锁', restore: '恢复购买', look: '看第一关', owned: '已解锁', pending: '等待批准', none: '没有可恢复的购买', offline: '暂时连不上商店', blocked: '这台设备不允许购买', failed: '没有完成，请再试一次', privacy: '隐私政策' },
+  zhHant: { range: (a, b) => `第 ${a}–${b} 章`, more: '（持續更新中）', sub: (n) => `現有 ${n} 關，一次付款`, buy: '解鎖', restore: '恢復購買', look: '看第一關', owned: '已解鎖', pending: '等待批准', none: '沒有可恢復的購買', offline: '暫時連不上商店', blocked: '這台裝置不允許購買', failed: '沒有完成，請再試一次', privacy: '隱私權政策' },
+  en: { range: (a, b) => `Chapters ${a}–${b}`, more: ' (more to come)', sub: (n) => `${n} levels now, one payment`, buy: 'Unlock', restore: 'Restore purchase', look: 'Preview', owned: 'Unlocked', pending: 'Waiting for approval', none: 'No purchase to restore', offline: 'Store unavailable', blocked: 'Purchases are not allowed', failed: 'Not completed. Try again.', privacy: 'Privacy Policy' },
+  fr: { range: (a, b) => `Chapitres ${a} à ${b}`, more: ' (d’autres à venir)', sub: (n) => `${n} niveaux actuels, un seul paiement`, buy: 'Débloquer', restore: 'Restaurer l’achat', look: 'Aperçu', owned: 'Débloqué', pending: 'En attente d’accord', none: 'Aucun achat à restaurer', offline: 'Boutique indisponible', blocked: 'Achats non autorisés', failed: 'Échec. Réessayez.', privacy: 'Confidentialité' },
 };
 // 样式跟站长 12-30 定的那套弹窗：白卡、绿色主键、底下两颗横排键、章节色、圆体数字，圆角一律 --r。尺寸是设计图像素 × --u。
 const CSS = `
@@ -35,6 +36,11 @@ const CSS = `
 .shop .rbtn { flex: 1; transition: scale .15s; }
 .shop button:active { scale: .95; }
 .shop-busy .shop-buy, .shop-busy .shop-r { opacity: .5; pointer-events: none; }
+.priv-link { position: absolute; top: calc(606 * var(--u)); left: 50%; transform: translateX(-50%); min-height: 44px; padding: 0 20px; font-size: calc(16 * var(--u)); color: var(--dark); }
+.priv { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--cream); color: var(--ink); font: 17px/1.6 system-ui, sans-serif; padding: calc(env(safe-area-inset-top, 0px) + 76px) 20px calc(env(safe-area-inset-bottom, 0px) + 32px); }
+.priv h2 { font-size: 22px; margin: 0 0 8px; }
+.priv a { color: inherit; }
+.priv .rbtn { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 13 * var(--u)); left: calc(30 * var(--u)); width: calc(54 * var(--u)); height: calc(54 * var(--u)); min-width: 44px; min-height: 44px; color: #fff; }
 @keyframes shopCard { from { opacity: 0; transform: translateY(12px); } }
 /* 各自漂着 → 像磁铁：先慢慢靠近、转正，越近越快，贴上时轻轻弹开一点点又吸回去 → 停一会儿 → 慢慢散开。
    --x --y --a 是散开时的位置和角度，--f 是上下漂多少；六片前后只差一百多毫秒（--i）。不放大。 */
@@ -81,8 +87,36 @@ export function boot(a) {
   store = window.Capacitor.Plugins.Unlock;
   document.head.appendChild(Object.assign(document.createElement('style'), { textContent: CSS }));
   store.addListener('change', (r) => setOwned(r.owned));
+  const phone = window.Capacitor.Plugins.Phone;
+  // 页面里震动一律走 navigator.vibrate（main.js 的 buzz），iPhone 没有这个接口，在这里补上。两种长的是过关、放不进，别的都是轻轻一下。
+  navigator.vibrate = (p) => { phone.tap({ kind: p.length > 4 ? 'success' : p.length ? 'error' : 'light' }); return true; };
+  // 切到后台：iPhone 随时会把后台的 App 关掉。正在拼的这一局先存下（等于按了一次「保存」，不离开），再把存档抄一份给系统留底。
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) return;
+    const g = window.__jd.game, { saves } = api.store;
+    if (g && !g.preview && !g.done && (g.hist.length || saves[g.key])) {
+      saves[g.key] = { pos: g.snapshot(), elapsed: g.now() };
+      api.persist();
+    }
+    phone.keep({ data: localStorage.getItem('jigdrop.v1') });
+  });
   store.status().then((r) => setOwned(r.owned)).catch(() => { /* 问不到就照上一次的结果 */ });
 }
+/** 说明页最底下的「隐私政策」：苹果要求 App 里面也点得到（审核指南 5.1.1(i)）。 */
+export function info(screen) {
+  const b = Object.assign(document.createElement('button'), { className: 'priv-link', id: 'privBtn', textContent: w().privacy });
+  b.onclick = async () => {
+    const doc = new DOMParser().parseFromString(await (await fetch('privacy.html')).text(), 'text/html');
+    const el = Object.assign(document.createElement('div'), { className: 'priv' });
+    el.append(doc.querySelector(`section[lang="${document.documentElement.lang}"]`));
+    el.insertAdjacentHTML('beforeend', `<button class="rbtn" aria-label="${api.esc(api.L().back)}">${api.icon('back', 24)}</button>`);
+    el.querySelector('.rbtn').onclick = () => el.remove();
+    screen.append(el);
+  };
+  screen.append(b);
+  screen.style.height = 'calc(660 * var(--u))';
+}
+
 /** 首页深灰条读给读屏软件听的那一句。 */
 export const label = () => `${w().buy} ${title()}`;
 function title() {

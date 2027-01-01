@@ -639,6 +639,7 @@ function renderInfo() {
     document.documentElement.lang = HTML_LANG[st.lang];
     renderInfo();
   };
+  if (shop) shop.info(app.firstElementChild); // App：最底下多一行「隐私政策」
 }
 
 /* ── ③ 游戏页 ───────────────────────────────────────────────────────────── */
@@ -1543,7 +1544,7 @@ window.addEventListener('resize', () => { measure(); });
     await loadManifest();
     if (manifest.paywall && manifest.paywall.enforce && window.Capacitor && window.Capacitor.isNativePlatform()) {
       shop = await import('./shop.js');
-      shop.boot({ st, persist, manifest, esc, icon, L, toast, back, reload: route });
+      shop.boot({ st, store, persist, manifest, esc, icon, L, toast, back, reload: route });
     }
     if (DEV) { devMod = await import('./dev.js'); devMod.boot({ store, persist, chapters, loadChapter, loadManifest, E, S, fmtTime, go, toast, st, reload: route }); }
     await route();
