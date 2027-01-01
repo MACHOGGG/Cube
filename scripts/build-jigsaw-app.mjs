@@ -5,7 +5,7 @@
  *
  * 网页版和 App 用同一份源（public/jigsaw/），www/ 是产物、不进仓库。
  *
- * 名字还没定（站长 2026-12-30：先用 JigDrop 待定）。手机桌面上显示的名字只写在一处：
+ * 名字先用 Piece（站长 2027-01-01，网页首页已改；撞名没查完）。手机桌面上显示的名字只写在一处：
  * jigsaw-app/capacitor.config.json 的 appName；这个脚本把它抄进 Info.plist。
  * Bundle ID（com.slides.jigsaw）故意不含暂名。改它要连 Xcode 工程一起改，在 App Store Connect 建 App 之前定下来。
  */
