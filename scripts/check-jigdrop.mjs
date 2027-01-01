@@ -633,7 +633,7 @@ if (ONE) {
   await p.click('#pauseBtn');
   await p.waitForSelector('.ov.pause');
   const pb = await p.$$eval('.ov.pause .ptile span', (e) => e.map((x) => x.textContent));
-  check('⑤j 暂停菜单：顶上用时，骰子是白底的（没过关），三颗键「重开 / 色盲友善 / 保存」，底下「继续」', /^\d\d:\d\d$/.test(await p.$eval('#pTime', (e) => e.textContent)) && pb.join() === '重开,色盲友善,保存' && (await p.$$('.ov.pause .pclock small')).length === 0 && (await dieOf(p, '.phead')) === 'open' && (await p.$eval('#pResume span', (e) => e.textContent)) === '继续', pb.join());
+  check('⑤j 暂停菜单：顶上用时，骰子是白底的（没过关），三颗键「保存 / 色盲友善 / 重开」，底下「继续」', /^\d\d:\d\d$/.test(await p.$eval('#pTime', (e) => e.textContent)) && pb.join() === '保存,色盲友善,重开' && (await p.$$('.ov.pause .pclock small')).length === 0 && (await dieOf(p, '.phead')) === 'open' && (await p.$eval('#pResume span', (e) => e.textContent)) === '继续', pb.join());
   check('⑤k 暂停时计时停住', await (async () => { const a = await G(p, (g) => g.now()); await p.waitForTimeout(400); return Math.abs((await G(p, (g) => g.now())) - a) < 5; })());
   await p.click('#pResume');
   await p.waitForTimeout(100);

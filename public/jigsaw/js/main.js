@@ -1317,6 +1317,7 @@ class Game {
     const T = L();
     // 暂停菜单（站长 12-30 按效果图定的）：上面骰子 + 用时（再次挑战时下面多一行最优），中间白卡一排三颗同级的键，底下「继续」
     // 单独突出。整块居中、挨着排，不再按设计图的 y 各摆各的——原先屏幕一矮，用时牌的底边就被白卡压住。
+    // 三颗键从左到右：保存（离开这一关）、色盲友善、重开（站长 2027-01-01 定；原先重开在最左、保存在最右）。
     // 点浮层空白处 / 再按 Esc 也是继续。
     // 「保存」：存下盘面和用时，回首页、这一章展开着（待定）。「继续」是回到游戏，这一关里就只剩它能出去；只存不走的话存了也没用——
     // 不走就接着玩，存档只在离开之后才派得上用场。
@@ -1324,9 +1325,9 @@ class Game {
     const ov = this.overlay(`
       <div class="phead">${dieSVG(this.ch.number, this.die, !!this.rec, 100)}<div class="pclock num"><span id="pTime"${longTime(ms)}>${fmtTime(ms)}</span>${this.rec ? `<small aria-label="${esc(T.best)} ${fmtTime(this.rec.best)}">${icon('star', 17)}${fmtTime(this.rec.best)}</small>` : ''}</div></div>
       <div class="ptiles">
-        <button class="ptile" id="pRestart">${icon('restart', 38)}<span>${esc(T.restart)}</span></button>
-        <button class="ptile" id="pCb" aria-pressed="${!!st.cb}">${icon('eye', 38)}<span>${esc(T.cb)}</span></button>
         <button class="ptile" id="pSave">${icon('save', 38)}<span>${esc(T.save)}</span></button>
+        <button class="ptile" id="pCb" aria-pressed="${!!st.cb}">${icon('eye', 38)}<span>${esc(T.cb)}</span></button>
+        <button class="ptile" id="pRestart">${icon('restart', 38)}<span>${esc(T.restart)}</span></button>
       </div>
       <button class="rbtn" id="pResume">${icon('next', 24)}<span>${esc(T.resume)}</span></button>
     `, 'pause menu' + (st.lang.startsWith('zh') ? '' : ' latin'));
