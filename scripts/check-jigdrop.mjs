@@ -37,6 +37,7 @@
  *   ㉕ 第十三到十六章（第四份）：两个小球一黄一红，换配色、开色盲友善也不变；别的片一片一种颜色。
  *   ㉖ 今日（第四份）：照当地日期选题、零点换、一百六十天一轮、当天的记录、昨天的网址和盘面、断网。
  *   ㉗ 长按多选、一起拖（站长 2027-01-01，第二份里；单跑这一节：第三个参数写 group）：方块、三角各一关，手指真按。
+ *   ㉘ 音效（站长 2027-01-01，第二份里；单跑：第三个参数写 sound）：哪件事响哪一声、哪些不响，说明页的开关。
  *   ⑨ 控制台没有报错。
  */
 import { chromium } from 'playwright';
@@ -408,7 +409,7 @@ if (ONE) {
   await p.waitForSelector('.info');
   const rows = await p.$$eval('.panel', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
   const words = await p.$$eval('.guide figcaption, .guide p, .panel .lab', (els) => els.map((e) => e.textContent));
-  check('③o 信息页（12-30 改版）：三幅图示各一个词、一句话，下面配色、震动、语言三行，都在 667 高的小屏里', rows.length === 4 && rows[0][1] === 196 && rows.slice(1).every((r, i) => r[0] > rows[i][0] && r[1] === 72) && rows[3][0] + rows[3][1] <= 715 && words.join() === '点转,拖入,扣合,填满板面，就过关,配色,震动,语言', JSON.stringify(rows) + words.join());
+  check('③o 信息页（12-30 改版）：三幅图示各一个词、一句话，下面配色、震动、声音、语言四行，都在 667 高的小屏里', rows.length === 5 && rows[0][1] === 196 && rows.slice(1).every((r, i) => r[0] > rows[i][0] && r[1] === 72) && rows[4][0] + rows[4][1] <= 715 && words.join() === '点转,拖入,扣合,填满板面，就过关,配色,震动,声音,语言', JSON.stringify(rows) + words.join());
   // 配色（12-30 去掉了「糖果」，三套并成一行直接点选）：存着糖果（1）的人看到的是默认；色盲那一套记在 settings.cb，不动 palette。
   const palNow = () => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('jigdrop.v1') || '{}').settings || {}; return [s.palette ?? 0, !!s.cb, [...document.querySelectorAll('.chip[aria-checked="true"]')].map((e) => e.dataset.pal).join('|')].join(); });
   const pal = [await palNow()];
@@ -1029,6 +1030,65 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   check('⑫h 3-B（没有固定片）拿整块转过的那一种解拼，也判过关', true);
   await ctx.close();
 }
+}
+
+// ── ㉘ 音效：记下页面每一次新建的振荡器和滤波器，照各配方第一层的频率认是哪一声 ─────────────────────────
+if (TWO || PART === 'sound') {
+  const ctx = await ctxOf({ ...PHONE, reducedMotion: 'no-preference' }, { ...freshLS });
+  await ctx.addInitScript(() => {
+    const NAME = { 1700: 'press', 1046.5: 'chime', 880: 'success', 4600: 'release', 850: 'error', 1760: 'sparkle', 528: 'bloom', 5400: 'tick' };
+    const made = [];
+    for (const k of ['createOscillator', 'createBiquadFilter']) {
+      const f = BaseAudioContext.prototype[k];
+      BaseAudioContext.prototype[k] = function () { const n = f.call(this); made.push(n); return n; };
+    }
+    window.__heard = () => { const a = made.splice(0).map((n) => NAME[Math.round(n.frequency.value * 10) / 10]).filter(Boolean); return a.filter((x, i) => x !== 'bloom' || a[i - 1] !== x).join(); };
+  });
+  const p = watch(await ctx.newPage(), '音效');
+  p.setDefaultTimeout(8000);
+  const heard = async (ms = 60) => { await p.waitForTimeout(ms); return p.evaluate(() => window.__heard()); };
+  await p.goto(JD + '#/c/2', { waitUntil: 'load' });
+  await p.waitForSelector('.chap');
+  await p.click('.chap[data-n="1"]');
+  const a = [await heard(900)];
+  await p.click('.tile[data-n="1"][data-i="1"]', { force: true }); a.push(await heard());
+  await p.click('.chap[data-n="1"]'); a.push(await heard(900));
+  await p.click('#infoBtn'); await p.waitForSelector('.info'); a.push(await heard());
+  check('㉘a 首页：点开一章 bloom（网页头一下点击也响），没解锁的关、收起、说明键都是 tick', a.join('|') === 'bloom|tick|tick|tick', a.join('|'));
+  const sw = [await p.getAttribute('#row-sound', 'aria-pressed')];
+  await p.click('#row-sound'); sw.push(await heard(), await p.getAttribute('#row-sound', 'aria-pressed'));
+  await p.click('#row-haptic'); sw.push(await heard());
+  await p.reload({ waitUntil: 'load' }); await p.waitForSelector('.info');
+  sw.push(await p.getAttribute('#row-sound', 'aria-pressed'));
+  await p.click('#row-sound'); sw.push(await heard(200));
+  check('㉘b 说明页「声音」：默认开；关掉马上不响、别的键也不响，重新打开网页还记得；再打开响一声', sw.join('|') === 'true||false||false|tick', sw.join('|'));
+  const play = async (n, Lv) => { await p.goto(JD + `?dev=1&s=${n}${Lv.letter}#/p/${n}/${Lv.letter}`, { waitUntil: 'load' }); await inLevel(p, Lv.letter, n); };
+  // 1-B 以外找一关没有固定片的（1-A 一类），先放的那一片旁边没有片；第二片挨着它。
+  const Lv = ch3.levels.find((l) => !(l.prefilled || []).length), sol = E.answerPlace(ch3, Lv), sm = Lv.board.seams[0], i = sm.a[0], j = sm.b[0];
+  await play(3, Lv);
+  await turnTo(p, sol[i].piece, i, sol[i].r); await turnTo(p, sol[j].piece, j, sol[j].r);
+  const g = [(await heard()).replaceAll('press', 'x')];
+  const step = async (id, t) => { await dragTo(p, id, await slotC(p, t)); g.push(await heard()); };
+  await step(sol[i].piece, i); await step(sol[j].piece, j);
+  await step(sol[j].piece, i); await settled(p); await heard();
+  await p.click('#undoBtn'); await p.click('#redoBtn'); await p.waitForTimeout(500); await tapPiece(p, sol[j].piece); g.push(String(await G(p, (g, id) => g.pos[id].slot, sol[j].piece))); await p.click('#undoBtn'); await p.waitForTimeout(500);
+  await p.click('#pauseBtn'); await p.click('#pCb'); await p.click('#pCb'); await p.click('#pResume'); g.push(await heard());
+  check('㉘c 一关里：点转不响；放到空位 press、契合 chime、放错 error；撤销、恢复、退回、暂停和暂停菜单都不响', g.join('|') === '|press|chime|error|null|', g.join('|'));
+  for (const k of sol.keys()) if (k !== i && k !== j) { await turnTo(p, sol[k].piece, k, sol[k].r); await heard(); await dragTo(p, sol[k].piece, await slotC(p, k)); }
+  await p.waitForSelector('.ov.win');
+  const w = [(await heard(300)).split(',').slice(-2).join()];
+  await p.click('#wAgain'); w.push(await heard());
+  check('㉘d 拼完：最后一片只响 success，烟花响一声 sparkle；结算的键 tick', w.join('|') === 'success,sparkle|tick', w.join('|'));
+  // 几片一起拖：开始拖响 release，放下不响（放进去、撤销都安静）
+  await inLevel(p, Lv.letter, 3);
+  await G(p, (g, [x, i, y, j]) => { g.pos[x] = { slot: i, A: 0 }; g.pos[y] = { slot: j, A: 0 }; g.render(false); g.pick(x); g.pick(y); }, [sol[i].piece, i, sol[j].piece, j]);
+  await heard();
+  const c0 = await slotC(p, i);
+  await p.mouse.move(...c0); await p.mouse.down(); await p.mouse.move(c0[0] + 20, c0[1] + 20, { steps: 4 });
+  const gr = [await heard()];
+  await p.mouse.move(...c0); await p.mouse.up(); gr.push(await heard());
+  check('㉘e 几片一起拖：拿起来响一声 release，放下不响', gr.join('|') === 'release|', gr.join('|'));
+  await ctx.close();
 }
 
 // ── ㉗ 长按多选、一起拖（站长 2027-01-01 要回来的，手势照 /jigsaw-old/）：手指真按，方块和三角各一关 ─────────────

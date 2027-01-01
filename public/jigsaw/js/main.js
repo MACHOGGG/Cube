@@ -17,6 +17,7 @@
 import * as E from './engine.js';
 import * as S from './store.js';
 import { playSplash } from './splash.js';
+import { setSound, sfx } from './sound.js';
 import { LANGS, LANG_NAME, HTML_LANG, guessLang, t } from './i18n.js';
 
 const qs = new URLSearchParams(location.search);
@@ -35,6 +36,8 @@ let store = S.load();
 const st = store.settings;
 if (!LANGS.includes(st.lang)) st.lang = guessLang();
 if (st.haptic == null) st.haptic = true;
+if (st.sound == null) st.sound = true;
+setSound(st.sound);
 if (st.palette == null) st.palette = 0;
 const L = () => t(st.lang);
 const persist = () => S.save(store);
@@ -94,6 +97,7 @@ const ICON = {
   star: '<path d="m12 3 2.7 5.9 6.3.7-4.7 4.3 1.3 6.3-5.6-3.2-5.6 3.2 1.3-6.3L3 9.6l6.3-.7z" fill="#F5C68B" stroke="#F5C68B"/>',
   palette: '<path d="M12 3a9 9 0 1 0 0 18c2 0 2-1.6 1.4-2.8-.6-1.3.2-2.7 1.8-2.7H18a3 3 0 0 0 3-3C21 7 17 3 12 3z"/><path d="M7.5 11h.01M11 7.5h.01M15.5 8.5h.01"/>',
   haptic: '<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9v6M19.5 9v6"/>',
+  sound: '<path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4zM15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
   lang: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c5 5 5 13 0 18M12 3c-5 5-5 13 0 18"/>',
 };
 const icon = (k, size = 24, sw = 2.3) =>
@@ -606,7 +610,7 @@ function renderInfo() {
     const cb = k === 'cb', on = k === cur;
     return `<button class="chip${on ? ' on' : ''}" data-pal="${k}" role="radio" aria-checked="${on}" aria-label="${esc(cb ? T.cb : T.pal[k])}">${cb ? icon('eye', 22) + dot(CB_COLORS[2]) + dot(CB_COLORS[4]) : [1, 9, 4, 3].map((i) => dot(PALETTES[k][i])).join('')}</button>`;
   }).join('');
-  app.innerHTML = `<main class="screen info${zh ? '' : ' latin'}" style="height:${px(620)}">
+  app.innerHTML = `<main class="screen info${zh ? '' : ' latin'}" style="height:${px(702)}">
     <button class="cbtn l" id="backBtn" aria-label="${esc(T.back)}">${roundBtn('back')}</button>
     <button class="big-i" id="bigI" aria-label="${esc(T.back)}">
       <svg viewBox="0 0 62 154" aria-hidden="true"><circle cx="31" cy="31" r="31" fill="#fff"/><rect x="13" y="82" width="36" height="72" rx="18" fill="#fff"/></svg>
@@ -617,7 +621,8 @@ function renderInfo() {
     </section>
     <div class="panel row" id="row-palette" role="radiogroup" aria-label="${esc(T.palette)}" style="top:${px(358)}">${icon('palette', 32)}<span class="lab">${esc(T.palette)}</span><span class="chips">${chips}</span></div>
     <button class="panel row" id="row-haptic" aria-pressed="${!!st.haptic}" style="top:${px(440)}">${icon('haptic', 32)}<span class="lab">${esc(T.haptic)}</span>${sw(st.haptic)}</button>
-    <button class="panel row" id="row-lang" style="top:${px(522)}">${icon('lang', 32)}<span class="lab">${esc(T.lang)}</span><span class="val">${esc(LANG_NAME[st.lang])}</span></button>
+    <button class="panel row" id="row-sound" aria-pressed="${!!st.sound}" style="top:${px(522)}">${icon('sound', 32)}<span class="lab">${esc(T.sound)}</span>${sw(st.sound)}</button>
+    <button class="panel row" id="row-lang" style="top:${px(604)}">${icon('lang', 32)}<span class="lab">${esc(T.lang)}</span><span class="val">${esc(LANG_NAME[st.lang])}</span></button>
   </main>`;
   app.querySelector('#backBtn').onclick = () => back('/');
   app.querySelector('#bigI').onclick = () => back('/');
@@ -633,6 +638,12 @@ function renderInfo() {
   app.querySelector('#row-haptic').onclick = () => {
     st.haptic = !st.haptic; persist();
     if (st.haptic && !navigator.vibrate) toast(L().hapticNoIOS); else buzz(15);
+    renderInfo();
+  };
+  app.querySelector('#row-sound').onclick = () => {
+    st.sound = !st.sound; persist();
+    setSound(st.sound);
+    sfx('tap'); // 打开的那一下响一声；关掉就不响了
     renderInfo();
   };
   app.querySelector('#row-lang').onclick = () => {
@@ -1069,6 +1080,7 @@ class Game {
       clearTimeout(d.hold);
       d.moved = true;
       if (this.picked.has(d.id)) d.ids = [...this.picked]; // 拖的是选中的：那几片一起走
+      if (d.ids.length > 1) sfx('group');
       for (const id of d.ids) this.pels[id].wrap.classList.add('drag');
       this.hideTip();
     }
@@ -1224,11 +1236,14 @@ class Game {
     this.pos[id] = { slot: t, A };
     buzz(12);
     this.commit(before, { act: 'place', piece: id, from, to: t });
+    // 拼完那一下由 win() 响。旁边有片（固定片也算）= 契合，没有 = 放到空位。
+    if (!this.done) sfx(E.seamStatus(this.ch, this.lv, place).some((s) => s.a[0] === t || s.b[0] === t) ? 'fit' : 'place');
   }
   /** 放不进：片在落点停 HOLD_MS 给人看，再落回去；红线 / 红框亮 CLASH_MS。中途又动手了（按片、撤销、暂停）就立刻落回去。 */
   reject(id, t, why, paths = [], cells = [t]) {
     this.settle();
     buzz([0, 30, 60, 30]);
+    sfx('wrong');
     if (paths.length) this.flashFx(paths.join(''), CLASH_MS);
     else this.flashFx(cells.map((i) => `<path class="nofit" d="M${this.slotPx[i].vs.map((p) => p.join(',')).join('L')}Z"/>`).join(''), HOLD_MS);
     if (this.log) { this.log.rejects++; this.logMove({ act: 'reject', piece: id, to: t, why }); }
@@ -1308,6 +1323,7 @@ class Game {
     delete store.saves[this.key];
     persist();
     buzz([0, 40, 60, 40, 60, 80]);
+    sfx('win');
     this.endLog('done');
     this.el.classList.add('won');
     this.el.querySelector('#lvDie').innerHTML = dieSVG(this.ch.number, this.die, true); // 刚打通：骰子跟着换成白点的
@@ -1359,6 +1375,7 @@ class Game {
       else x.clearRect(0, 0, W, H);
     };
     requestAnimationFrame(step);
+    setTimeout(() => { if (!this.dead) sfx('firework'); }, 650); // 第一发炸开的时候
   }
 
   /* ── 浮层：暂停菜单、过关 ── */
@@ -1540,6 +1557,13 @@ async function devAttach(game) {
 /* ── 启动 ───────────────────────────────────────────────────────────────── */
 
 window.addEventListener('resize', () => { measure(); });
+// 按键的声音都在这里：点开一章一种，别的键一种；游戏里和暂停菜单的键不响（站长 2027-01-01）。抢在按键自己的动作前面，那时还看得出这一章是开是合。
+document.addEventListener('click', (e) => {
+  const b = e.target.matches('.ov.ask') ? e.target : e.target.closest('button');
+  if (!b || b.id === 'row-sound' || (b.closest('.game') && !b.closest('.win, .shop'))) return;
+  if (!b.matches('.chap[aria-expanded="false"]')) sfx('tap');
+  else if (!homeBusy) sfx('open');
+}, true);
 if (/^#?\/?$/.test(location.hash) && !reduced.matches) playSplash(LOGO); // 开场动画，只在打开首页时放
 (async () => {
   try {

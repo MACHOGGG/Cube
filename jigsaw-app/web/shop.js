@@ -36,7 +36,7 @@ const CSS = `
 .shop .rbtn { flex: 1; transition: scale .15s; }
 .shop button:active { scale: .95; }
 .shop-busy .shop-buy, .shop-busy .shop-r { opacity: .5; pointer-events: none; }
-.priv-link { position: absolute; top: calc(606 * var(--u)); left: 50%; transform: translateX(-50%); min-height: 44px; padding: 0 20px; font-size: calc(16 * var(--u)); color: var(--dark); }
+.priv-link { position: absolute; top: calc(690 * var(--u)); left: 50%; transform: translateX(-50%); min-height: 44px; padding: 0 20px; font-size: calc(16 * var(--u)); color: var(--dark); }
 .priv { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--cream); color: var(--ink); font: 17px/1.6 system-ui, sans-serif; padding: calc(env(safe-area-inset-top, 0px) + 76px) 20px calc(env(safe-area-inset-bottom, 0px) + 32px); }
 .priv h2 { font-size: 22px; margin: 0 0 8px; }
 .priv a { color: inherit; }
