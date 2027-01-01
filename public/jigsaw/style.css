@@ -172,6 +172,9 @@ html[lang="fr"] .tword { font-size: 21px; }
 .pc.drag .body { cursor: grabbing; }
 .pc.drag svg { filter: drop-shadow(0 6px 10px rgba(0,0,0,.28)); }
 .pc.fixed .body { cursor: default; }
+/* 长按选中的片：一圈深色虚线（原来那张拼图页也是虚线框），不靠颜色分。比没选中的高一层，虚线不被邻居盖住。 */
+.pc.picked:not(.drag) { z-index: 4; }
+.pc.picked .body { stroke: #333; stroke-width: .05; stroke-dasharray: .11 .08; }
 /* 直边：一道淡黄色的实线，不加光（站长 12-27：白光、黄线加暖光都试过，光效看着怪，就用普通的边；为什么见 main.js build()）。
    单位是片的边长（片的 SVG 里边长 = 1）。 */
 .pc .flat { stroke: #FFE07A; stroke-width: .05; stroke-linecap: butt; }
