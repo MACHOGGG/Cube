@@ -36,6 +36,7 @@
  *     逐个变白；回首页进度条从旧的关数长到新的，不挡滑动和点按；减弱动态效果时不动。
  *   ㉕ 第十三到十六章（第四份）：两个小球一黄一红，换配色、开色盲友善也不变；别的片一片一种颜色。
  *   ㉖ 今日（第四份）：照当地日期选题、零点换、一百六十天一轮、当天的记录、昨天的网址和盘面、断网。
+ *   ㉗ 长按多选、一起拖（站长 2027-01-01，第二份里；单跑这一节：第三个参数写 group）：方块、三角各一关，手指真按。
  *   ⑨ 控制台没有报错。
  */
 import { chromium } from 'playwright';
@@ -996,6 +997,94 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   check('⑫h 3-B（没有固定片）拿整块转过的那一种解拼，也判过关', true);
   await ctx.close();
 }
+}
+
+// ── ㉗ 长按多选、一起拖（站长 2027-01-01 要回来的，手势照 /jigsaw-old/）：手指真按，方块和三角各一关 ─────────────
+if (TWO || PART === 'group') {
+  const ctx = await ctxOf(PHONE, { ...freshLS });
+  const p = watch(await ctx.newPage(), '多选');
+  const cdp = await ctx.newCDPSession(p);
+  const touch = (type, c) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: c[0], y: c[1] }] });
+  const tap = async (c) => { await touch('touchStart', c); await touch('touchEnd', c); await waitStill(p); };
+  const press = async (c) => { await touch('touchStart', c); await p.waitForTimeout(560); await touch('touchEnd', c); await waitStill(p); };
+  const swipe = async (a, b, { wait = 0, mid } = {}) => {
+    await touch('touchStart', a);
+    if (wait) await p.waitForTimeout(wait);
+    for (let k = 1; k <= 8; k++) await touch('touchMove', [a[0] + ((b[0] - a[0]) * k) / 8, a[1] + ((b[1] - a[1]) * k) / 8]);
+    const m = mid ? await mid() : null;
+    await touch('touchEnd', b); await waitStill(p);
+    return m;
+  };
+  const picked = () => G(p, (g) => ({ set: [...g.picked].sort().join(), cls: [...g.el.querySelectorAll('.pc.picked')].map((e) => e.dataset.id).sort().join(), hist: g.hist.length }));
+  const slots = (ids) => G(p, (g, ids) => ids.map((i) => g.pos[i].slot).join(), ids);
+  for (const [n, what] of [[7, '方块'], [5, '三角']]) {
+    const C = CHS[n - 1];
+    // 找一关、答案里挨着的两片 a b，整块平移之后两格都空着、又和固定片都对得上；再找一个会压到固定片的平移。
+    let F = null;
+    for (const Lv of C.levels) {
+      const B = Lv.board, sol = E.answerPlace(C, Lv), fx = new Set(Lv.prefilled.map((f) => B.index[f.slot]));
+      const base = sol.map((c, i) => (fx.has(i) ? c : null));
+      const shift = (i, d) => B.slots.findIndex((s) => Math.hypot(B.slots[i].c[0] + d[0] - s.c[0], B.slots[i].c[1] + d[1] - s.c[1]) < 1e-3);
+      for (const sm of B.seams) {
+        const a = sm.a[0], b = sm.b[0];
+        if (fx.has(a) || fx.has(b) || Lv.pieces[Lv.pieceIndex[sol[a].piece]].is_ball || Lv.pieces[Lv.pieceIndex[sol[b].piece]].is_ball) continue;
+        let good = null, bad = null;
+        for (let t = 0; t < B.slots.length; t++) {
+          const d = [B.slots[t].c[0] - B.slots[a].c[0], B.slots[t].c[1] - B.slots[a].c[1]], u = shift(b, d);
+          if (t === a || u < 0) continue;
+          if (fx.has(u) && !fx.has(t)) { bad = { t, u }; continue; }
+          if (fx.has(t) || fx.has(u)) continue;
+          const pl = base.slice(); pl[t] = sol[a]; pl[u] = sol[b];
+          if (E.seamStatus(C, Lv, pl).every((s) => s.ok)) good = { t, u };
+        }
+        if (good && (!F || (bad && !F.bad))) F = { Lv, a, b, good, bad, sol, fixed: Lv.prefilled[0] && Lv.prefilled[0].piece };
+      }
+      if (F && F.bad) break;
+    }
+    const { Lv, a, b, good, bad, sol } = F, A = sol[a].piece, Z = sol[b].piece, both = [A, Z].sort().join();
+    await p.goto(JD + `?dev=1&g=${n}#/p/${n}/${Lv.letter}`, { waitUntil: 'load' });
+    await inLevel(p, Lv.letter, n);
+    const ready = (await putPiece(p, A, a, sol[a].r)) && (await putPiece(p, Z, b, sol[b].r));
+    const ca = await slotC(p, a), cb = await slotC(p, b), home = `${a},${b}`;
+    const h0 = (await picked()).hist, tag = `${what} ${n}-${Lv.letter}`;
+    await press(ca);
+    let s = await picked();
+    check(`㉗a ${tag}：手指长按板上的片：选中、画一圈虚线，片不退回、不算一步`, ready && s.set === A && s.cls === A && s.hist === h0 && (await slots([A, Z])) === home, JSON.stringify(s));
+    await press(ca);
+    check(`㉗b ${tag}：再长按一次：取消`, (await picked()).set === '');
+    await press(ca); await tap(cb);
+    s = await picked();
+    check(`㉗c ${tag}：有选中时点别的片：加进来，不退回`, s.set === both && s.cls === both && (await slots([A, Z])) === home, JSON.stringify(s));
+    if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/${n}-picked.png` });
+    const to = await slotC(p, good.t);
+    const mid = await swipe(ca, to, { mid: async () => { if (process.env.SHOT) await p.screenshot({ path: `${process.env.SHOT}/${n}-drag.png` }); return G(p, (g, [A, Z]) => { const c = (id) => { const r = g.pels[id].wrap.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }; return { d: [c(Z)[0] - c(A)[0], c(Z)[1] - c(A)[1]], hover: g.fx.querySelectorAll('.hover').length, drag: g.el.querySelectorAll('.pc.drag').length }; }, [A, Z]); } });
+    check(`㉗d ${tag}：拖的时候两片一起走、相对位置不变，底下亮两格`, mid.drag === 2 && mid.hover === 2 && near(mid.d, [cb[0] - ca[0], cb[1] - ca[1]], 1.5), JSON.stringify(mid));
+    s = await picked();
+    check(`㉗e ${tag}：松手：两片一起放进新的两格，算一步，选中放掉`, (await slots([A, Z])) === `${good.t},${good.u}` && s.hist === h0 + 1 && s.set === '' && s.cls === '', `${await slots([A, Z])} ${JSON.stringify(s)}`);
+    await p.click('#undoBtn'); await waitStill(p);
+    check(`㉗f ${tag}：撤销一次：两片一起回原处`, (await slots([A, Z])) === home);
+    if (bad) {
+      await press(ca); await tap(cb);
+      const red = await swipe(ca, await slotC(p, bad.t)).then(() => G(p, (g) => g.fx.querySelectorAll('.nofit').length));
+      await settled(p); s = await picked();
+      check(`㉗g ${tag}：有一片压到固定片：整组回原处，不算一步，还选着`, red === 1 && (await slots([A, Z])) === home && s.hist === h0 && s.set === both, `${red} ${JSON.stringify(s)}`);
+      await tap(await centerOf(p, F.fixed));
+      check(`㉗h ${tag}：固定片选不进来`, (await picked()).set === both);
+    } else { await press(ca); await tap(cb); }
+    await tap([ca[0], 5]);
+    check(`㉗i ${tag}：点空白处：放掉选中，片不动`, (await picked()).set === '' && (await slots([A, Z])) === home);
+    await press(ca); await tap(cb);
+    const hand = await G(p, (g) => { const r = g.el.getBoundingClientRect(); return [r.left + g.handArea.x + g.handArea.w / 2, r.top + g.handArea.y + g.handArea.h / 2]; });
+    await swipe(cb, hand);
+    check(`㉗j ${tag}：整组拖出板外：都退回手牌区，算一步`, (await slots([A, Z])) === ',' && (await picked()).hist === h0 + 1);
+    await p.click('#undoBtn'); await waitStill(p);
+    const solo = await swipe(ca, to, { wait: 560, mid: () => p.$$eval('.pc.drag', (e) => e.map((x) => x.dataset.id).join()) });
+    // 只有这一片走：新格子和留在原处的那一片可能对不上，放进去了、或者退回原处都算对，要紧的是它确实被拿起来了、另一片没动。
+    await settled(p);
+    check(`㉗k ${tag}：按久了不松手接着拖：照样拖得动，别的片不跟着走`, solo === A && (await slots([Z])) === String(b));
+    await p.click('#undoBtn'); await waitStill(p);
+  }
+  await ctx.close();
 }
 
 if (TWO) {
