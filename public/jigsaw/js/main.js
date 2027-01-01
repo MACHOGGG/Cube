@@ -95,10 +95,10 @@ const ICON = {
 const icon = (k, size = 24, sw = 2.3) =>
   `<svg class="ic" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="#fff" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 
-// 全站一个圆角（站长 12-30）：按键、卡片、章节条、骰子都是 12（和 style.css 的 --r 同一个数），只有游戏页那颗暂停键是圆的。
+// 全站一个圆角（站长 12-30）：按键、卡片、章节条、骰子都是 12（和 style.css 的 --r 同一个数），只有游戏页那颗暂停键和首页的说明键是圆的。
 const R = 12;
-// UI 2.0 首页右上角那颗：56 × 56（设计图是圆的，12-30 改成统一圆角），里面的 i 照设计图（圆点 r9.5、竖条 10 × 20 圆头），设计图上圆点往左偏了 0.52，收回到正中。
-const I_BTN2 = `<svg viewBox="0 0 56 56" aria-hidden="true"><rect width="56" height="56" rx="${R}" class="f-btn"/><circle cx="28" cy="15.5" r="9.5" fill="#fff"/><rect x="23" y="29" width="10" height="20" rx="5" fill="#fff"/></svg>`;
+// 首页右下角的说明键（站长 2027-01-01 的首页设计）：44 的圆，里面的 i 照设计图。
+const I_BTN2 = '<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="22" class="f-btn"/><circle cx="22" cy="13.36" r="4.86" fill="#fff"/><rect x="18.22" y="20.65" width="7.56" height="14.85" rx="3.78" fill="#fff"/></svg>';
 const PAUSE_BTN = '<svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="27" class="f-btn"/><rect x="14" y="17" width="10" height="20" rx="5" fill="#fff"/><rect x="30" y="17" width="10" height="20" rx="5" fill="#fff"/></svg>';
 const roundBtn = (k) => `<svg viewBox="0 0 54 54" aria-hidden="true"><rect width="54" height="54" rx="${R}" class="f-btn"/><g transform="translate(14 14) scale(1.0833)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</g></svg>`;
 
@@ -119,11 +119,8 @@ function rrPath(x, y, w, h, E0) {
     + ` L${f(x + e)},${f(y + h)} ${corner([x, y + h], [1, 0], [0, -1])}`
     + ` L${f(x)},${f(y + e)} ${corner([x, y], [0, 1], [1, 0])} Z`;
 }
-// 章节条右边那颗朝下的圆角三角：设计图上那条路径原样搬来（尖朝上画的，设计图转了 180°），挪到外框中心在原点。
-const TRI_D = 'M367.346759,154.447576 C368.075073,154.826651 368.669091,155.420669 369.048166,156.148983 L376.661213,170.775883 C377.681149,172.735481 376.919403,175.150871 374.959805,176.170808 C374.389479,176.467652 373.756,176.622642 373.113047,176.622642 L357.886953,176.622642 C355.677814,176.622642 353.886953,174.831781 353.886953,172.622642 C353.886953,171.979688 354.041942,171.346209 354.338787,170.775883 L361.951834,156.148983 C362.971771,154.189385 365.387161,153.427639 367.346759,154.447576 Z';
-const TRI_C = [365.784, 165.025];
-// 尺寸（设计图像素）：章节条 371 × 61.86；条与条之间 12.37；关卡格 49.67 × 49.78，横着隔 12.41、竖着隔 12.44（设计图就是这几个数）。
-const BAR = { w: 371, h: 61.86, e: RE, gap: 12.37 };
+// 尺寸（设计图像素）：章节条 354 × 50、左 24、隔 8（站长 2027-01-01 的首页设计）；关卡格 49.67 × 49.78，横着隔 12.41、竖着隔 12.44（UI 2.0）。
+const BAR = { x: 24, w: 354, h: 50, e: RE, gap: 8 };
 const TILE = { w: 49.67, h: 49.78, e: RE, gx: 12.41, gy: 12.44 };
 // 骰子点（相对格子中心）。设计图上每一颗都往右下偏了 0.62，收回到正中（站长 12-29：没对齐的按居中）；两点一排、四点、五点
 // 的格距 9.31 / 9.33 统一成 9.32，三列那几种照设计图 13.66 / 12.44（六点两排 ±6.22）。三点、七点、八点的摆法照设计图。
@@ -254,7 +251,7 @@ async function route() {
   if (navStack[navStack.length - 2] === h) navStack.pop();
   else if (navStack[navStack.length - 1] !== h) navStack.push(h);
   if (cleanup) { const c = cleanup; cleanup = null; c(); }
-  document.documentElement.classList.remove('in-game');
+  document.documentElement.classList.remove('in-game', 'at-home');
   document.documentElement.lang = HTML_LANG[st.lang];
   const [a, b, c] = h.split('/');
   await loadManifest();
@@ -270,12 +267,37 @@ window.addEventListener('hashchange', route);
 // 哪几章展开着：只记在这一次打开的页面里（不存档）。从一关里出来回到 #/c/N，那一章照样展开着。设计图第三张两章同时展开，
 // 所以是一组，不是「只开一个」。
 const openChaps = new Set();
-// 纵向尺寸（设计图像素；站长 12-30 选的 B 排版）：标题条高 80、「今日」条 232 × 46、章节条，一样隔一样 12.37。都从 .home 的 --top 往下
-// 数（style.css）：原先标题条顶是 53，那是设计图上连状态栏一起算的，App 里又加了一遍安全区，顶上空了一大块。条与条之间也是 12.37（设计图第一张前六条
-// 隔 12.37、后三条隔 9.14，统一成 12.37）。展开的十格上下各留 24.69（设计图第三张 24.91 / 24.46，第二张 25.14 / 30.23，取第三张
-// 的平均）。底下三颗圆点在最后一条下面 25（圆心再往下 16）。
-const TITLE_H = 80, TODAY = { w: 232, h: 46 }, PAD_T = 24.69;
-const TODAY_Y = TITLE_H + BAR.gap, LIST_Y = TODAY_Y + TODAY.h + BAR.gap;
+// 排版照站长 2027-01-01 改好的首页：白底标志（116 见方）、名字 Piece、居中的「今日」蓝条，再往下是章节条。都从 .home 的 --top 往下数
+// （style.css；App 里从灵动岛下面开始）。展开的十格上下各留 16。
+const NAME_Y = 157, TODAY = { y: 170, w: 233, wFr: 272, h: 50 }, LIST_Y = 236, PAD_T = 16, PAD_B = PAD_T - BAR.gap; // PAD_B 下面还有条与条之间那一段
+// 标志：第 12 章第 9 关的三片加小球（图标 R3 那一版），路径照设计图。
+const LOGO = `<path d="M17.95,0 L98.05,0 C104.29,0 106.56,0.65 108.84,1.87 C111.12,3.09 112.91,4.88 114.13,7.16 C115.35,9.44 116,11.71 116,17.95 L116,98.05 C116,104.29 115.35,106.56 114.13,108.84 C112.91,111.12 111.12,112.91 108.84,114.13 C106.56,115.35 104.29,116 98.05,116 L17.95,116 C11.71,116 9.44,115.35 7.16,114.13 C4.88,112.91 3.09,111.12 1.87,108.84 C0.65,106.56 0,104.29 0,98.05 L0,17.95 C0,11.71 0.65,9.44 1.87,7.16 C3.09,4.88 4.88,3.09 7.16,1.87 C9.44,0.65 11.71,0 17.95,0 Z" fill="#fff"/><g transform="translate(-15.48 -58.16)"><path d="M33.66,82.6 C33.65,82.91 33.6,83.22 33.49,83.51 C33.4,83.74 33.28,83.96 33.12,84.15 C33.01,84.3 32.88,84.43 32.74,84.55 C31.65,85.44 30.2,85.06 28.91,85.15 C28.08,85.21 27.3,85.44 26.53,85.76 C25.72,86.09 25.01,86.62 24.36,87.2 C23.68,87.8 23.16,88.53 22.7,89.31 C20.89,92.33 21.14,96.33 22.97,99.26 C24.25,101.31 26.38,102.63 28.75,102.94 C30.07,103.12 31.54,102.64 32.68,103.52 C33.23,103.95 33.59,104.61 33.65,105.31 C33.69,105.87 33.6,106.44 33.69,107 C33.84,107.9 34.49,108.67 35.36,108.97 C35.66,109.08 35.98,109.12 36.3,109.11 C37.21,109.06 37.77,108.53 38.42,107.95 C38.74,107.67 39.08,107.4 39.43,107.15 C40.94,106.09 42.67,105.45 44.51,105.91 C44.95,106.02 45.38,106.19 45.79,106.39 C47.98,107.48 49.66,109.45 51.22,111.28 C51.97,112.17 52.71,113.09 53.45,113.99 C53.97,114.62 54.49,115.25 55.03,115.86 C55.35,116.23 55.67,116.6 56.01,116.95 C56.32,117.27 56.62,117.58 56.94,117.88 C58.47,119.38 60.54,120.87 62.81,120.66 C63.23,120.62 63.65,120.53 64.05,120.4 C64.82,120.14 65.52,119.74 66.19,119.28 C67.26,118.53 68.18,117.58 69.07,116.63 C69.63,116.03 70.17,115.39 70.69,114.76 C71.33,113.99 71.96,113.34 71.97,112.31 L71.97,105.09 C71.96,103.99 71.25,103.03 70.21,102.69 L60.57,99.59 C59.53,99.25 58.84,98.29 58.82,97.2 L58.81,90.94 C58.82,89.85 59.52,88.89 60.56,88.54 L70.21,85.43 C71.25,85.09 71.96,84.12 71.97,83.02 L71.97,77.43 C71.95,76.04 70.83,74.92 69.44,74.9 L64.27,74.9 C63.1,74.89 62.07,74.09 61.81,72.94 C61.65,72.25 61.75,71.4 61.74,70.76 C61.73,69.9 61.59,69.05 61.3,68.25 C60.01,64.77 56.43,62.73 52.83,62.71 C49.23,62.69 45.55,64.79 44.31,68.28 C44.03,69.09 43.89,69.93 43.88,70.79 C43.88,71.39 43.97,72.26 43.82,72.92 C43.56,74.07 42.53,74.88 41.37,74.89 L36.18,74.9 C34.79,74.92 33.67,76.04 33.65,77.43 L33.66,82.6 Z" style="fill:var(--sand)"/><path d="M116.66,74.89 L109.86,74.89 C109.56,74.9 109.25,74.95 108.97,75.06 C108.73,75.15 108.52,75.27 108.32,75.42 C108.17,75.54 108.02,75.68 107.9,75.83 C107.01,76.93 107.42,78.39 107.31,79.68 C107.25,80.29 107.11,80.86 106.93,81.44 C105.8,85 102,87.05 98.43,87.09 C94.86,87.13 91,84.98 89.88,81.44 C89.7,80.86 89.56,80.28 89.5,79.68 C89.39,78.39 89.8,76.93 88.91,75.83 C88.79,75.68 88.65,75.54 88.49,75.42 C88.3,75.27 88.08,75.15 87.85,75.06 C87.56,74.95 87.26,74.9 86.95,74.89 L81.78,74.89 C80.39,74.91 79.26,76.03 79.25,77.42 L79.25,83.01 C79.24,84.1 78.54,85.06 77.5,85.41 L67.85,88.52 C66.8,88.86 66.1,89.83 66.09,90.92 L66.09,97.17 C66.1,98.27 66.8,99.24 67.85,99.58 L77.49,102.67 C77.75,102.76 77.99,102.88 78.21,103.04 C78.38,103.16 78.53,103.3 78.66,103.46 C80.11,105.21 78.34,107.93 79.95,109.61 C80.09,109.76 80.25,109.89 80.42,110 C80.65,110.14 80.9,110.25 81.16,110.31 C81.75,110.46 82.4,110.39 82.95,110.1 C83.36,109.88 83.74,109.57 84.14,109.33 C85.15,108.72 86.18,108.14 87.27,107.66 C89.43,106.72 91.7,105.97 94.04,105.62 C95.48,105.4 96.91,105.29 98.36,105.27 C100.44,105.23 102.58,105.48 104.6,105.98 C105.19,106.13 105.64,106.25 106.22,106.42 C106.53,106.5 106.83,106.63 107.14,106.69 C107.79,106.81 108.48,106.67 109.02,106.29 C109.61,105.89 110.01,105.25 110.1,104.54 C110.14,104.23 110.1,103.93 110.1,103.62 C110.1,103.22 110.16,102.82 110.25,102.43 C110.54,101.08 111.39,99.89 112.26,98.86 C113.16,97.8 114.2,96.85 115.26,95.96 C116.02,95.31 116.79,94.68 117.56,94.05 C118.21,93.52 118.86,92.99 119.5,92.45 C119.99,92.03 120.49,91.6 120.97,91.16 C121.31,90.85 121.64,90.53 121.97,90.2 C123.55,88.58 125.2,86.52 125.02,84.1 C124.98,83.59 124.86,83.1 124.69,82.62 C124.48,82.01 124.16,81.43 123.79,80.9 C123.07,79.86 122.21,78.93 121.29,78.07 C120.58,77.41 119.85,76.78 119.11,76.16 C118.34,75.52 117.7,74.9 116.66,74.89 L116.66,74.89 Z" style="fill:var(--c1)"/><path d="M34.57,158.8 L44.72,158.8 C45.72,158.81 46.6,159.39 47.02,160.29 L50.51,168.13 C50.66,168.45 50.87,168.75 51.14,168.99 C52.4,170.12 54.42,169.65 55.12,168.13 L58.61,160.29 C59.03,159.39 59.91,158.81 60.91,158.8 L66.63,158.8 C68.28,158.78 69.52,157.19 69.06,155.59 C68.89,154.99 68.47,154.49 68.14,153.98 C67.82,153.48 67.54,152.97 67.25,152.45 C66.96,151.92 66.67,151.34 66.43,150.78 C65.97,149.73 65.57,148.66 65.22,147.57 C64.76,146.14 64.43,144.62 64.26,143.13 C63.92,140.2 64.01,137.31 64.55,134.4 C64.71,133.53 64.94,132.68 65.18,131.84 C65.27,131.55 65.39,131.27 65.45,130.97 C65.57,130.41 65.49,129.82 65.23,129.31 C64.85,128.56 64.1,128.04 63.26,127.95 C62.84,127.9 62.42,127.97 61.99,127.94 C61.36,127.88 60.74,127.71 60.16,127.46 C57.81,126.43 56.02,124.32 54.41,122.42 C53.77,121.66 53.14,120.88 52.5,120.11 C51.98,119.47 51.45,118.83 50.91,118.2 C50.5,117.71 50.07,117.24 49.64,116.78 C47.98,115.01 45.78,112.99 43.17,113.03 C41.51,113.05 40.08,113.91 38.81,114.9 C37.99,115.55 37.24,116.31 36.54,117.08 C36.21,117.44 35.9,117.8 35.58,118.17 C35.22,118.59 34.91,118.98 34.76,119.52 C34.71,119.74 34.68,119.96 34.68,120.19 C34.69,120.8 34.93,121.4 35.34,121.85 C35.52,122.06 35.75,122.22 35.96,122.4 C36.44,122.82 36.93,123.24 37.39,123.69 C39.28,125.51 41.42,127.83 41.08,130.68 C41.03,131.12 40.91,131.56 40.75,131.98 C39.92,134.17 38.05,135.92 36.32,137.42 C35.57,138.06 34.81,138.7 34.05,139.32 C33.27,139.96 32.49,140.59 31.73,141.24 C31.24,141.65 30.77,142.07 30.29,142.49 C29.94,142.81 29.59,143.14 29.26,143.49 C27.67,145.12 26,147.2 26.21,149.62 C26.24,150.03 26.32,150.44 26.45,150.84 C26.71,151.62 27.12,152.34 27.59,153.01 C28.34,154.08 29.29,155.01 30.24,155.9 C30.84,156.46 31.47,156.98 32.09,157.51 C32.85,158.16 33.52,158.79 34.56,158.8 L34.57,158.8 Z" style="fill:var(--green)"/><circle cx="98.41" cy="139.64" r="27.09" style="fill:var(--c2)"/></g>`;
+const MARK_K = { sq2: 1.6, tri2: 1.45, sq3: 1.2, strip: 1.4, col: 1.2 };
+/**
+ * 板形小图标（站长 2027-01-01）：板的形状 + 几颗圆球，不用点开就知道这一章（今日：这一天）是什么板。大板（大三角、4×4、十字、六边形）格子 8.6，
+ * 小板照 MARK_K 放大一点（站长 2027-01-01），看着差不多重、大板仍然最大；
+ * 一列的板横着画五格，只表示「一列」。每一格往里收一点再描同色圆头的边，角就是圆的。(cx, cy) 是板形的中心，球排在右边。
+ * 返回 [svg, 离中心往右伸多远]。
+ */
+function boardMark(kind, balls, cx, cy, fill) {
+  const C = 8.6 * (MARK_K[kind] || MARK_K[kind.replace(/\d/, '')] || 1), T = C * 1.45, H = T * Math.sqrt(3) / 2, n = +kind.slice(-1), i5 = [-2, -1, 0, 1, 2], f = (v) => +v.toFixed(2);
+  const poly = (pts) => 'M' + pts.map(([x, y]) => `${f(cx + x)} ${f(cy + y)}`).join('L') + 'Z';
+  const sq = (x, y, h = C / 2 - 1.65) => poly([[x - h, y - h], [x + h, y - h], [x + h, y + h], [x - h, y + h]]);
+  const ring = (x, y, R, k, a0) => poly(Array.from({ length: k }, (_, i) => { const a = a0 + i * 2 * Math.PI / k; return [x + R * Math.cos(a), y + R * Math.sin(a)]; }));
+  const tri = (x, top, up) => ring(x, top + H * (up ? 2 : 1) / 3, T / Math.sqrt(3) - 3.3, 3, (up ? -1 : 1) * Math.PI / 2);
+  const grid = (k) => Array.from({ length: k * k }, (_, i) => sq((i % k - (k - 1) / 2) * C, (Math.floor(i / k) - (k - 1) / 2) * C));
+  const a = 4.48, b = 15.23;
+  const d = kind.startsWith('sq') ? grid(n)
+    : kind.startsWith('col') ? i5.map((i) => sq(i * C, 0))
+    : kind.startsWith('strip') ? i5.map((i) => tri(i * T / 2, -H / 2, i % 2 === 0))
+    : kind.startsWith('tri') ? Array.from({ length: n * n }, (_, i) => { const r = Math.floor(Math.sqrt(i)), q = i - r * r; return tri((q - r) * T / 2, (r - n / 2) * H, q % 2 === 0); })
+    : kind === 'cross' ? [poly([[-a, -b], [a, -b], [a, -a], [b, -a], [b, a], [a, a], [a, b], [-a, b], [-a, a], [-b, a], [-b, -a], [-a, -a]])]
+    : [ring(0, 0, 15.7, 6, Math.PI / 2)];
+  const dots = Array.from({ length: balls }, (_, i) => `<circle cx="${f(cx + 32.75 + i * 17.5)}" cy="${cy}" r="6.75"/>`).join('');
+  return [`<g style="fill:${fill}"><path d="${d.join('')}" stroke-width="1.8" stroke-linejoin="round" style="stroke:${fill}"/>${dots}</g>`, balls ? 39.5 + (balls - 1) * 17.5 : 17];
+}
+/** 板形和小球数：一章里取最少的那一关（第 9 章有的关有小球、有的没有，按没有画）。 */
+const markOf = (ch) => [ch.levels[0].kind, Math.min(...ch.levels.map((lv) => lv.pieces.filter((p) => p.is_ball).length))];
 function chapInfo(c, ch) {
   if (!c.file || !ch) return { kind: 'soon', done: 0 };
   if (isPaid(c.number, 0)) return { kind: 'paid', done: 0 };
@@ -284,37 +306,16 @@ function chapInfo(c, ch) {
   return { kind: done === ch.levels.length ? 'full' : done ? 'part' : 'none', done, total, n: ch.levels.length };
 }
 /** 进度那一段的路径：f = 做完几关 / 一共几关。 */
-const barFill = (y, f) => rrPath(16, y, BAR.e + (BAR.w - BAR.e) * f, BAR.h, BAR.e);
+const barFill = (y, f) => rrPath(BAR.x, y, BAR.e + (BAR.w - BAR.e) * f, BAR.h, BAR.e);
 /** from：刚从游戏里回来、这一章多过了几关，先画成原来那么长（grow() 再让它长到现在这么长）；平常不给。 */
-function barSVG(c, info, y, open, from) {
-  const X = 16, W = BAR.w, H = BAR.h, col = chapColor(c.number);
-  let body;
-  // 四种样子（设计图第一张）：做完 = 整条章节色 + 用时牌（这一章十关最佳用时之和，待定）；做了一部分 = 白条 + 章节色那一段
-  // （宽 = 圆角 + 其余 × 做完几关 / 十，第 2 章 4 关 164、第 3 章 6 关 232，两处都对得上）；还没做 = 灰条；没内容 / 付费 = 深灰条，
-  // 三角描蓝边（灰条以上描深灰边）。
-  if (info.kind === 'part' || (info.kind === 'full' && from != null)) body = `<path d="${rrPath(X, y, W, H, BAR.e)}" fill="#fff"/><path class="prog" data-y="${y}" d="${barFill(y, (from ?? info.done) / info.n)}" style="fill:${col}"/>`;
-  else if (info.kind === 'full') body = `<path d="${rrPath(X, y, W, H, BAR.e)}" style="fill:${col}"/>`;
-  else body = `<path d="${rrPath(X, y, W, H, BAR.e)}" class="${info.kind === 'none' ? 'f-gray' : 'f-dark'}"/>`;
-  const badge = info.kind === 'full' ? `<g${from != null ? ' class="late"' : ''}><path d="${rrPath(254, y + 8.93, 86, 44, RE)}" class="f-btn"/><text x="297" y="${y + 38}" text-anchor="middle" class="num" font-size="23" fill="#fff">${fmtTime(info.total)}</text></g>` : '';
-  const dark = info.kind === 'soon' || info.kind === 'paid';
-  // 三角：设计图上那条路径转 180°（尖朝下），转的中心（三角的重心）对着条的竖直中线，横着离条的右端 21.5。展开着的那一章不转
-  // （尖朝上，站长 12-29）。
-  const tri = `<g class="tri" data-tx="${X + 349.5}" data-ty="${y + H / 2}" transform="${triAt(X + 349.5, y + H / 2, open ? 0 : 180)}"><path d="${TRI_D}" fill="#fff" stroke-width="4" class="${dark ? 's-blue' : 's-dark'}"/></g>`;
-  return body + `<text x="32" y="${y + 48}" class="num" font-size="50" fill="#fff">${c.number}</text>` + badge + tri;
-}
-const triAt = (tx, ty, deg) => `translate(${tx} ${ty}) rotate(${+deg.toFixed(2)}) translate(${-TRI_C[0]} ${-TRI_C[1]})`;
-/** 三角转个方向：SVG 里的 <g> 用 CSS transform 转不准中心（transform-origin 认的是整张 svg 的原点），所以逐帧改它的 transform。 */
-function turnTri(g, from, to, ms) {
-  const tx = +g.dataset.tx, ty = +g.dataset.ty, t0 = performance.now();
-  // 回弹：末尾冲过去一点再回来（easeOutBack）。
-  const ease = (t) => { const c = 1.9; return 1 + (c + 1) * (t - 1) ** 3 + c * (t - 1) ** 2; };
-  const step = (now) => {
-    const t = Math.min(1, (now - t0) / ms);
-    g.setAttribute('transform', triAt(tx, ty, from + (to - from) * ease(t)));
-    if (t < 1 && g.isConnected) requestAnimationFrame(step);
-  };
-  g.setAttribute('transform', triAt(tx, ty, from));
-  requestAnimationFrame(step);
+function barSVG(c, ch, info, y, from) {
+  const n = c.number, col = chapColor(n), dark = info.kind === 'soon' || info.kind === 'paid', mark = ch && markOf(ch);
+  // 章号和板形：白条上是章节色，进度盖到哪儿、哪儿换成白的（同一份画两遍，白的那份按进度裁）。没内容 / 付费是浅褐条。
+  const ink = (fill, fill2 = fill) => `<text x="40" y="${y + 40.4}" class="hnum" font-size="44" style="fill:${fill}">${n}</text>${mark ? boardMark(...mark, 307, y + BAR.h / 2, fill2)[0] : ''}`;
+  const base = `<path d="${rrPath(BAR.x, y, BAR.w, BAR.h, BAR.e)}" style="fill:${dark ? 'var(--lock)' : '#fff'}"/>${dark ? ink('var(--lockn)', 'var(--lockm)') : ink(col)}`;
+  if (!info.done) return base;
+  const p = `<path class="prog" data-y="${y}" d="${barFill(y, (from ?? info.done) / info.n)}" style="fill:${col}"/>`;
+  return `${base}${p}<clipPath id="pg${n}">${p}</clipPath><g clip-path="url(#pg${n})">${ink('#fff')}</g>`;
 }
 /*
  * 过了新的一关、回到首页：那一章的进度从原来那么长慢慢长到现在这么长（站长 12-30）。只改一条路径的 d，不锁操作——滑动、点按、
@@ -322,13 +323,14 @@ function turnTri(g, from, to, ms) {
  */
 const grown = new Map();
 function growBar(n, from, to, total) {
-  const e = app.querySelector(`.chap[data-n="${n}"] .prog`);
-  if (!e) return;
-  const t0 = performance.now() + 250, y = +e.dataset.y;
+  const es = app.querySelectorAll(`.chap[data-n="${n}"] .prog`); // 看得见的那一段，和裁白字用的那一份
+  if (!es.length) return;
+  const t0 = performance.now() + 250, y = +es[0].dataset.y;
   const step = (now) => {
     const t = Math.min(1, Math.max(0, (now - t0) / 900));
-    e.setAttribute('d', barFill(y, (from + (to - from) * (1 - (1 - t) ** 3)) / total));
-    if (t < 1 && e.isConnected) requestAnimationFrame(step);
+    const d = barFill(y, (from + (to - from) * (1 - (1 - t) ** 3)) / total);
+    es.forEach((e) => e.setAttribute('d', d));
+    if (t < 1 && es[0].isConnected) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
 }
@@ -364,7 +366,7 @@ async function renderHome(expand) {
   const keepY = renderHome.again ? window.scrollY : 0;
   renderHome.again = false;
   const m = await loadManifest();
-  const T = L();
+  const T = L(), todayW = st.lang === 'fr' ? TODAY.wFr : TODAY.w; // Aujourd’hui 长，条放宽，给板形留位置
   const rows = [], grow = [];
   let y = LIST_Y;
   for (const c of m.chapters) {
@@ -375,7 +377,7 @@ async function renderHome(expand) {
     if (from != null) grow.push([c.number, from, info.done, info.n]);
     const label = T.chapter(c.number) + (info.kind === 'soon' ? ' · ' + T.soon : info.kind === 'paid' ? ' · ' + T.paid : info.kind === 'full' ? ' · ' + fmtTime(info.total) : ` · ${info.done}/${info.n}`);
     rows.push(`<button class="chap" data-n="${c.number}" data-kind="${info.kind}" style="top:${px(y)}" aria-label="${esc(label)}"${ch && info.kind !== 'paid' ? ` aria-expanded="${open}"` : ''}>
-      <svg viewBox="16 ${y} ${BAR.w} ${BAR.h}" aria-hidden="true">${barSVG(c, info, y, open, from)}</svg></button>`);
+      <svg viewBox="${BAR.x} ${y} ${BAR.w} ${BAR.h}" aria-hidden="true">${barSVG(c, ch, info, y, from)}</svg></button>`);
     y += BAR.h;
     if (open) {
       y += PAD_T;
@@ -386,19 +388,19 @@ async function renderHome(expand) {
         rows.push(`<button class="tile" data-n="${c.number}" data-i="${i}" data-state="${s}" style="left:${px(tx)};top:${px(ty)}" aria-label="${esc(T.level(c.number, lv.letter))}${rec ? ' · ' + fmtTime(rec.best) : s === 'locked' ? ' · ' + esc(T.locked) : ''}"${s === 'locked' || s === 'paid' ? ' aria-disabled="true"' : ''}>
           <svg viewBox="${tx} ${ty} ${TILE.w} ${TILE.h}" aria-hidden="true">${tileSVG(tx, ty, i, s === 'done', chapColor(c.number))}</svg></button>`);
       });
-      y += Math.ceil(ch.levels.length / 5) * (TILE.h + TILE.gy) - TILE.gy + PAD_T;
+      y += Math.ceil(ch.levels.length / 5) * (TILE.h + TILE.gy) - TILE.gy + PAD_B;
     }
     y += BAR.gap;
   }
   // 底下那三颗圆点：展开之后列表变长也不动——它钉在屏幕底边（离底 --bot，12-30 从 59 往下挪，多露出几章），列表在它上面滚。站长 12-29：
   // 下面不要一刀切断，渐变淡没；三颗点的意思是「下面还有」，点一下把下面的内容滑上来（和手指往上滑一样）。
-  // 底栏：圆点（高 32）上面 6 起是实心底色，再往上 32 是渐变（从透明到底色）。列表最后一条滚到底时停在渐变上面。
-  const FADE = 32, FOOT = `calc(${32 + 6 + FADE} * var(--u) + var(--bot))`;
-  const dots = `<div class="foot" style="height:${FOOT};--fade:calc(${FADE} * var(--u))"><button class="more" id="moreBtn" aria-label="${esc(T.more)}"><svg viewBox="120 783 162 32" aria-hidden="true">${[152, 201, 250].map((x) => `<circle cx="${x}" cy="799" r="16" class="f-dark"/>`).join('')}</svg></button></div>`;
-  app.innerHTML = `<main class="screen home" style="height:calc(${y} * var(--u) + ${FOOT})">
-    <h1 class="title" style="top:0"><svg viewBox="0 0 300 ${TITLE_H}" aria-hidden="true"><path d="${rrPath(0, 0, 300, TITLE_H, BAR.e)}" class="f-title"/><text x="28" y="58" class="brand" font-size="50" fill="#fff">JigDrop</text></svg><span class="sr">JigDrop</span></h1>
-    <button class="ibtn" id="infoBtn" style="top:${px(TITLE_H / 2 - 28)}" aria-label="${esc(T.info)}">${I_BTN2}</button>
-    <button class="today" id="todayBtn" style="top:${px(TODAY_Y)};width:${px(TODAY.w)};height:${px(TODAY.h)}">${esc(T.today)}</button>
+  // 底栏：说明键（44）和圆点钉在底边，后面是实心底色，再往上 85 渐变淡没。滑到底时渐变收掉（.end），最后一条停在说明键上面 12。
+  const FADE = 85, FOOT = `calc(${44 + FADE} * var(--u) + var(--bot))`;
+  const dots = `<div class="foot" style="height:${FOOT};--fade:calc(${FADE} * var(--u))"><button class="more" id="moreBtn" aria-label="${esc(T.more)}"><svg viewBox="120 826 162 32" aria-hidden="true">${[183, 201, 219].map((x) => `<circle cx="${x}" cy="842" r="5" class="f-btn"/>`).join('')}</svg></button><button class="ibtn" id="infoBtn" aria-label="${esc(T.info)}">${I_BTN2}</button></div>`;
+  document.documentElement.classList.add('at-home');
+  app.innerHTML = `<main class="screen home" style="height:calc(${y - BAR.gap + 12 + 44} * var(--u) + var(--bot))">
+    <h1 class="title" style="top:0"><svg viewBox="0 0 116 ${NAME_Y}" aria-hidden="true">${LOGO}<text x="58" y="${NAME_Y}" text-anchor="middle" class="hnum" font-size="44" style="fill:var(--ink)">Piece</text></svg><span class="sr">Piece</span></h1>
+    <button class="today" id="todayBtn" style="top:${px(TODAY.y)};width:${px(todayW)};height:${px(TODAY.h)}" aria-label="${esc(T.today)}"></button>
     ${rows.join('')}${dots}
   </main>`;
   window.scrollTo(0, keepY);
@@ -420,7 +422,16 @@ async function renderHome(expand) {
   let midnight;
   const paintToday = () => {
     const n = new Date();
-    tb.classList.toggle('done', isDone('today', dateStr(n)));
+    const date = dateStr(n), done = isDone('today', date), cy = TODAY.h / 2;
+    tb.classList.toggle('done', done);
+    // 右边是这一天那一关的板形（当天的数据点进去也要用，这里先取好）；取不到就只有字。
+    const paint = (ch) => {
+      const [kind, balls] = ch ? markOf(ch) : [], right = ch ? boardMark(kind, balls, 0, cy, '')[1] : 0;
+      tb.innerHTML = `<svg viewBox="0 0 ${todayW} ${TODAY.h}" aria-hidden="true"><path d="${rrPath(0, 0, todayW, TODAY.h, BAR.e)}" style="fill:var(--ctoday)"/><text x="16" y="${cy + (st.lang === 'fr' ? 7 : 9.5)}" class="hnum tword" fill="#fff">${esc(T.today)}${done ? '<tspan class="tick" dx="6">✓</tspan>' : ''}</text>${ch ? boardMark(kind, balls, Math.min(todayW - 45, todayW - 16 - right), cy, '#fff')[0] : ''}</svg>`;
+    };
+    const have = chapters.today && chapters.today.levels[0].letter === date && chapters.today;
+    paint(have);
+    if (!have && m.today) loadToday(date).then((ch) => { if (tb.isConnected && dateStr() === date) paint(ch); }, () => {});
     clearTimeout(midnight);
     midnight = setTimeout(paintToday, new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1) - n + 50);
   };
@@ -542,13 +553,11 @@ async function toggleChap(n) {
           { opacity: 1, transform: 'none' },
         ], { duration: 520, delay: 60 + i * 28, easing: SPRING, fill: 'backwards' }));
       });
-      const g = nb.querySelector('.tri');
-      if (g) turnTri(g, 180, 0, 420);
       await Promise.all(anims.map((a) => a.finished.catch(() => {})));
     } else {
       const tiles = [...app.querySelectorAll(`.tile[data-n="${n}"]`)];
       const last = tiles[tiles.length - 1];
-      const gap = last ? last.getBoundingClientRect().bottom + PAD_T * U - bar.getBoundingClientRect().bottom : 0;
+      const gap = last ? last.getBoundingClientRect().bottom + PAD_B * U - bar.getBoundingClientRect().bottom : 0;
       const barTop = bar.getBoundingClientRect().top;
       const anims = [];
       tiles.forEach((e, i) => {
@@ -562,8 +571,6 @@ async function toggleChap(n) {
         if (e.getBoundingClientRect().top <= barTop + 1) return;
         anims.push(e.animate([{ transform: 'none' }, { transform: `translateY(${-gap}px)` }], { duration: 460, delay: 110, easing: SPRING, fill: 'forwards' }));
       });
-      const g = bar.querySelector('.tri');
-      if (g) turnTri(g, 0, 180, 420);
       await Promise.all(anims.map((a) => a.finished.catch(() => {})));
       await redraw();
     }
@@ -574,10 +581,11 @@ async function toggleChap(n) {
 
 /* ── ② 信息页 ───────────────────────────────────────────────────────────── */
 
-// 三幅图示（站长 12-30：文字尽量只留一个词、一句话）：拖进格子、点一下转、一凸一凹扣上。片的轮廓取自第 3 章第 4 关。
+// 三幅图示（站长 12-30：文字尽量只留一个词、一句话）：点一下转、拖进格子、一凸一凹扣上。片的轮廓取自第 3 章第 4 关。
+// 先转再放（站长 2027-01-01：原先「拖入」在「点转」前面，反了——放的时候不替玩家转，得先转对角度才放得进）。次序和 i18n 的 steps 对着。
 const GUIDE = [
-  '<rect x="2" y="2" width="60" height="60" rx="4" fill="none" stroke="#B9B9B9" stroke-width="2" stroke-dasharray="6 5"/><path transform="translate(46 52) scale(.46)" d="M-50-50H-13V-92H13V-50H50L77 0 50 50 0 77-50 50V17L-12 0-50-17Z" fill="#1367A5"/>',
   '<path transform="translate(46 47) scale(.54)" d="M-50-50H-17L0-12 17-50H50L23 0 50 50 0 77-50 50V17L-12 0-50-17Z" fill="#818C40"/><path d="M11 27a40 40 0 0 1 66-9M78 4v15H63" fill="none" stroke="#424242" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  '<rect x="2" y="2" width="60" height="60" rx="4" fill="none" stroke="#B9B9B9" stroke-width="2" stroke-dasharray="6 5"/><path transform="translate(46 52) scale(.46)" d="M-50-50H-13V-92H13V-50H50L77 0 50 50 0 77-50 50V17L-12 0-50-17Z" fill="#1367A5"/>',
   '<path d="M8 20h33v17l19 10-19 10v17H8z" fill="#712848"/><path d="M48 20h33v54H48V61l19-14-19-14z" fill="#D37738"/>',
 ];
 function renderInfo() {
@@ -1317,6 +1325,7 @@ class Game {
     const T = L();
     // 暂停菜单（站长 12-30 按效果图定的）：上面骰子 + 用时（再次挑战时下面多一行最优），中间白卡一排三颗同级的键，底下「继续」
     // 单独突出。整块居中、挨着排，不再按设计图的 y 各摆各的——原先屏幕一矮，用时牌的底边就被白卡压住。
+    // 三颗键从左到右：保存（离开这一关）、色盲友善、重开（站长 2027-01-01 定；原先重开在最左、保存在最右）。
     // 点浮层空白处 / 再按 Esc 也是继续。
     // 「保存」：存下盘面和用时，回首页、这一章展开着（待定）。「继续」是回到游戏，这一关里就只剩它能出去；只存不走的话存了也没用——
     // 不走就接着玩，存档只在离开之后才派得上用场。
@@ -1324,9 +1333,9 @@ class Game {
     const ov = this.overlay(`
       <div class="phead">${dieSVG(this.ch.number, this.die, !!this.rec, 100)}<div class="pclock num"><span id="pTime"${longTime(ms)}>${fmtTime(ms)}</span>${this.rec ? `<small aria-label="${esc(T.best)} ${fmtTime(this.rec.best)}">${icon('star', 17)}${fmtTime(this.rec.best)}</small>` : ''}</div></div>
       <div class="ptiles">
-        <button class="ptile" id="pRestart">${icon('restart', 38)}<span>${esc(T.restart)}</span></button>
-        <button class="ptile" id="pCb" aria-pressed="${!!st.cb}">${icon('eye', 38)}<span>${esc(T.cb)}</span></button>
         <button class="ptile" id="pSave">${icon('save', 38)}<span>${esc(T.save)}</span></button>
+        <button class="ptile" id="pCb" aria-pressed="${!!st.cb}">${icon('eye', 38)}<span>${esc(T.cb)}</span></button>
+        <button class="ptile" id="pRestart">${icon('restart', 38)}<span>${esc(T.restart)}</span></button>
       </div>
       <button class="rbtn" id="pResume">${icon('next', 24)}<span>${esc(T.resume)}</span></button>
     `, 'pause menu' + (st.lang.startsWith('zh') ? '' : ' latin'));

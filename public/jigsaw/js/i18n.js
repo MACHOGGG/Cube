@@ -9,7 +9,7 @@ export const HTML_LANG = { zhHans: 'zh-Hans', zhHant: 'zh-Hant', en: 'en', fr: '
 
 const T = {
   zhHans: {
-    steps: ['拖入', '点转', '扣合'], goal: '填满板面，就过关', again: '再次挑战', best: '最优', last: '上次',
+    steps: ['点转', '拖入', '扣合'], goal: '填满板面，就过关', again: '再次挑战', best: '最优', last: '上次',
     cb: '色盲友善', haptic: '震动', palette: '配色', lang: '语言',
     restart: '重开', save: '保存', back: '返回', next: '下一关', resume: '继续',
     saved: '已保存', soon: '制作中', locked: '还没解锁', paid: '付费内容（占位）',
@@ -24,7 +24,7 @@ const T = {
     turn: '请把手机转回竖屏',
   },
   zhHant: {
-    steps: ['拖入', '點轉', '扣合'], goal: '填滿板面，就過關', again: '再次挑戰', best: '最佳', last: '上次',
+    steps: ['點轉', '拖入', '扣合'], goal: '填滿板面，就過關', again: '再次挑戰', best: '最佳', last: '上次',
     cb: '色盲友善', haptic: '震動', palette: '配色', lang: '語言',
     restart: '重開', save: '儲存', back: '返回', next: '下一關', resume: '繼續',
     saved: '已儲存', soon: '製作中', locked: '還沒解鎖', paid: '付費內容（佔位）',
@@ -39,7 +39,7 @@ const T = {
     turn: '請把手機轉回直向',
   },
   en: {
-    steps: ['Drag in', 'Tap to turn', 'Lock'], goal: 'Fill the board to win', again: 'Play again', best: 'Best', last: 'Last',
+    steps: ['Tap to turn', 'Drag in', 'Lock'], goal: 'Fill the board to win', again: 'Play again', best: 'Best', last: 'Last',
     cb: 'Colour-blind', haptic: 'Haptics', palette: 'Colours', lang: 'Language',
     restart: 'Restart', save: 'Save', back: 'Back', next: 'Next', resume: 'Resume',
     saved: 'Saved', soon: 'Coming soon', locked: 'Locked', paid: 'Paid content (placeholder)',
@@ -54,7 +54,7 @@ const T = {
     turn: 'Turn your phone upright to play',
   },
   fr: {
-    steps: ['Glisser', 'Tourner', 'Emboîter'], goal: 'Remplissez le plateau pour gagner', again: 'Rejouer', best: 'Record', last: 'Dernier',
+    steps: ['Tourner', 'Glisser', 'Emboîter'], goal: 'Remplissez le plateau pour gagner', again: 'Rejouer', best: 'Record', last: 'Dernier',
     cb: 'Daltonisme', haptic: 'Vibrations', palette: 'Couleurs', lang: 'Langue',
     restart: 'Recommencer', save: 'Enregistrer', back: 'Retour', next: 'Suivant', resume: 'Reprendre',
     saved: 'Enregistré', soon: 'Bientôt', locked: 'Verrouillé', paid: 'Contenu payant (provisoire)',

@@ -331,6 +331,7 @@ export function buildChapter(data) {
       letter: String.fromCharCode(65 + i),
       pieceIndex: Object.fromEntries(pieces.map((p, k) => [p.id, k])),
       board: b,
+      kind: L.board.kind, // 板形的名字（sq3、tri3……），首页的小图标用
       canon,
     };
   });
