@@ -24,7 +24,7 @@
   if (!JD_OK) location.replace(location.pathname + '/' + location.search + location.hash);
   else document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'style.css' }));
 </script>
-<style>#app { visibility: hidden; }</style><!-- style.css 到了才显示，免得先闪一下没样式的页面 -->
+<style>#app, .splash { visibility: hidden; }</style><!-- style.css 到了才显示，免得先闪一下没样式的页面 -->
 </head>
 <body>
 <div id="sa-probe"></div>

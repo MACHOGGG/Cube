@@ -805,8 +805,39 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   check('⑩c 再过一次、没更快：不放', r3.fw === false && r3.ink === 0, JSON.stringify(r3));
   // 首页展开、收起真播动画（站长 12-29：有动感）：动完每一样落在该落的地方；动的时候再点不叠第二段，动完又点得动
   await p.goto(JD + '#/', { waitUntil: 'load' });
+  // 开场动画（站长 2027-01-01）：打开首页才放，居中、标志 174；四片从原来的间距一起合上（各走 3.6），放完自己拿掉、不留东西挡着点击
+  await p.evaluate(() => sessionStorage.setItem('watch_splash', '1'));
+  await p.addInitScript(() => {
+    if (!sessionStorage.getItem('watch_splash')) return;
+    const w = (window.__sp = { seen: false, moves: [], box: null });
+    const look = () => {
+      const s = document.querySelector('.splash');
+      if (s) {
+        w.seen = true;
+        const r = s.querySelector('svg').getBoundingClientRect();
+        w.box = [r.left + r.width / 2 - innerWidth / 2, r.top + r.height / 2 - innerHeight / 2, r.width];
+        w.moves.push([...s.querySelector('g').children].map((e) => +((e.getAttribute('transform') || '').match(/-?[\d.]+/) || [0])[0]));
+      }
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  });
+  await p.reload({ waitUntil: 'load' });
+  await p.waitForFunction(() => window.__sp.seen && !document.querySelector('.splash'), null, { timeout: 8000 });
+  const sp = await p.evaluate(() => window.__sp);
+  const first = sp.moves[0], end = sp.moves[sp.moves.length - 1];
+  check('⑩c2 开场动画：标志居中、174 见方，从原来的间距开始、四片一起合上，放完就拿掉', near(sp.box, [0, 0, 174]) && first.every((v) => v === 0) && near(end, [3.6, -3.6, 3.6, -3.6], 0.05)
+    && sp.moves.every((m) => Math.abs(Math.abs(m[0]) - Math.abs(m[3])) < 0.01), JSON.stringify([sp.box, first, end, sp.moves.length]));
+  await p.goto(JD + '#/c/3', { waitUntil: 'load' });
   await p.reload({ waitUntil: 'load' });
   await p.waitForSelector('.chap');
+  await p.waitForTimeout(300);
+  check('⑩c3 直接进某一章的网址：不放开场动画', !(await p.evaluate(() => window.__sp.seen)));
+  await p.evaluate(() => sessionStorage.removeItem('watch_splash'));
+  await p.goto(JD + '#/', { waitUntil: 'load' });
+  await p.reload({ waitUntil: 'load' });
+  await p.waitForSelector('.chap');
+  await p.waitForSelector('.splash', { state: 'detached' });
   const top3 = () => p.$eval('.chap[data-n="3"]', (e) => e.getBoundingClientRect().top);
   await p.click('.chap[data-n="2"]');
   await p.waitForTimeout(120);
