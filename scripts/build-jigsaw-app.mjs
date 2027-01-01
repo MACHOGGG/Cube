@@ -33,6 +33,7 @@ if (missing.length) throw new Error(`缺关卡文件：${missing.join('、')}`);
 manifest.paywall.enforce = true;
 writeFileSync(join(www, 'chapters/index.json'), JSON.stringify(manifest));
 cpSync(join(app, 'web/shop.js'), join(www, 'js/shop.js'));
+cpSync(join(root, 'public/piece-privacy.html'), join(www, 'privacy.html')); // App 里离线也看得到
 
 // 有缩进、换行的关卡文件，App 里去掉它们：数据一个不变，网页那一份不动。
 for (const f of files) {
