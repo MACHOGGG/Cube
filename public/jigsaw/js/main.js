@@ -16,6 +16,7 @@
  */
 import * as E from './engine.js';
 import * as S from './store.js';
+import { playSplash } from './splash.js';
 import { LANGS, LANG_NAME, HTML_LANG, guessLang, t } from './i18n.js';
 
 const qs = new URLSearchParams(location.search);
@@ -1533,6 +1534,7 @@ async function devAttach(game) {
 /* ── 启动 ───────────────────────────────────────────────────────────────── */
 
 window.addEventListener('resize', () => { measure(); });
+if (/^#?\/?$/.test(location.hash) && !reduced.matches) playSplash(LOGO); // 开场动画，只在打开首页时放
 (async () => {
   try {
     await loadManifest();
