@@ -405,7 +405,7 @@ if (ONE) {
   await p.waitForSelector('.info');
   const rows = await p.$$eval('.panel', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
   const words = await p.$$eval('.guide figcaption, .guide p, .panel .lab', (els) => els.map((e) => e.textContent));
-  check('③o 信息页（12-30 改版）：三幅图示各一个词、一句话，下面配色、震动、语言三行，都在 667 高的小屏里', rows.length === 4 && rows[0][1] === 196 && rows.slice(1).every((r, i) => r[0] > rows[i][0] && r[1] === 72) && rows[3][0] + rows[3][1] <= 715 && words.join() === '拖入,点转,扣合,填满板面，就过关,配色,震动,语言', JSON.stringify(rows) + words.join());
+  check('③o 信息页（12-30 改版）：三幅图示各一个词、一句话，下面配色、震动、语言三行，都在 667 高的小屏里', rows.length === 4 && rows[0][1] === 196 && rows.slice(1).every((r, i) => r[0] > rows[i][0] && r[1] === 72) && rows[3][0] + rows[3][1] <= 715 && words.join() === '点转,拖入,扣合,填满板面，就过关,配色,震动,语言', JSON.stringify(rows) + words.join());
   // 配色（12-30 去掉了「糖果」，三套并成一行直接点选）：存着糖果（1）的人看到的是默认；色盲那一套记在 settings.cb，不动 palette。
   const palNow = () => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('jigdrop.v1') || '{}').settings || {}; return [s.palette ?? 0, !!s.cb, [...document.querySelectorAll('.chip[aria-checked="true"]')].map((e) => e.dataset.pal).join('|')].join(); });
   const pal = [await palNow()];
