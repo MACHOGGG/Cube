@@ -581,10 +581,11 @@ async function toggleChap(n) {
 
 /* ── ② 信息页 ───────────────────────────────────────────────────────────── */
 
-// 三幅图示（站长 12-30：文字尽量只留一个词、一句话）：拖进格子、点一下转、一凸一凹扣上。片的轮廓取自第 3 章第 4 关。
+// 三幅图示（站长 12-30：文字尽量只留一个词、一句话）：点一下转、拖进格子、一凸一凹扣上。片的轮廓取自第 3 章第 4 关。
+// 先转再放（站长 2027-01-01：原先「拖入」在「点转」前面，反了——放的时候不替玩家转，得先转对角度才放得进）。次序和 i18n 的 steps 对着。
 const GUIDE = [
-  '<rect x="2" y="2" width="60" height="60" rx="4" fill="none" stroke="#B9B9B9" stroke-width="2" stroke-dasharray="6 5"/><path transform="translate(46 52) scale(.46)" d="M-50-50H-13V-92H13V-50H50L77 0 50 50 0 77-50 50V17L-12 0-50-17Z" fill="#1367A5"/>',
   '<path transform="translate(46 47) scale(.54)" d="M-50-50H-17L0-12 17-50H50L23 0 50 50 0 77-50 50V17L-12 0-50-17Z" fill="#818C40"/><path d="M11 27a40 40 0 0 1 66-9M78 4v15H63" fill="none" stroke="#424242" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  '<rect x="2" y="2" width="60" height="60" rx="4" fill="none" stroke="#B9B9B9" stroke-width="2" stroke-dasharray="6 5"/><path transform="translate(46 52) scale(.46)" d="M-50-50H-13V-92H13V-50H50L77 0 50 50 0 77-50 50V17L-12 0-50-17Z" fill="#1367A5"/>',
   '<path d="M8 20h33v17l19 10-19 10v17H8z" fill="#712848"/><path d="M48 20h33v54H48V61l19-14-19-14z" fill="#D37738"/>',
 ];
 function renderInfo() {
@@ -1324,6 +1325,7 @@ class Game {
     const T = L();
     // 暂停菜单（站长 12-30 按效果图定的）：上面骰子 + 用时（再次挑战时下面多一行最优），中间白卡一排三颗同级的键，底下「继续」
     // 单独突出。整块居中、挨着排，不再按设计图的 y 各摆各的——原先屏幕一矮，用时牌的底边就被白卡压住。
+    // 三颗键从左到右：保存（离开这一关）、色盲友善、重开（站长 2027-01-01 定；原先重开在最左、保存在最右）。
     // 点浮层空白处 / 再按 Esc 也是继续。
     // 「保存」：存下盘面和用时，回首页、这一章展开着（待定）。「继续」是回到游戏，这一关里就只剩它能出去；只存不走的话存了也没用——
     // 不走就接着玩，存档只在离开之后才派得上用场。
@@ -1331,9 +1333,9 @@ class Game {
     const ov = this.overlay(`
       <div class="phead">${dieSVG(this.ch.number, this.die, !!this.rec, 100)}<div class="pclock num"><span id="pTime"${longTime(ms)}>${fmtTime(ms)}</span>${this.rec ? `<small aria-label="${esc(T.best)} ${fmtTime(this.rec.best)}">${icon('star', 17)}${fmtTime(this.rec.best)}</small>` : ''}</div></div>
       <div class="ptiles">
-        <button class="ptile" id="pRestart">${icon('restart', 38)}<span>${esc(T.restart)}</span></button>
-        <button class="ptile" id="pCb" aria-pressed="${!!st.cb}">${icon('eye', 38)}<span>${esc(T.cb)}</span></button>
         <button class="ptile" id="pSave">${icon('save', 38)}<span>${esc(T.save)}</span></button>
+        <button class="ptile" id="pCb" aria-pressed="${!!st.cb}">${icon('eye', 38)}<span>${esc(T.cb)}</span></button>
+        <button class="ptile" id="pRestart">${icon('restart', 38)}<span>${esc(T.restart)}</span></button>
       </div>
       <button class="rbtn" id="pResume">${icon('next', 24)}<span>${esc(T.resume)}</span></button>
     `, 'pause menu' + (st.lang.startsWith('zh') ? '' : ' latin'));

@@ -406,7 +406,7 @@ if (ONE) {
   await p.waitForSelector('.info');
   const rows = await p.$$eval('.panel', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.top), Math.round(r.height)]; }));
   const words = await p.$$eval('.guide figcaption, .guide p, .panel .lab', (els) => els.map((e) => e.textContent));
-  check('③o 信息页（12-30 改版）：三幅图示各一个词、一句话，下面配色、震动、语言三行，都在 667 高的小屏里', rows.length === 4 && rows[0][1] === 196 && rows.slice(1).every((r, i) => r[0] > rows[i][0] && r[1] === 72) && rows[3][0] + rows[3][1] <= 715 && words.join() === '拖入,点转,扣合,填满板面，就过关,配色,震动,语言', JSON.stringify(rows) + words.join());
+  check('③o 信息页（12-30 改版）：三幅图示各一个词、一句话，下面配色、震动、语言三行，都在 667 高的小屏里', rows.length === 4 && rows[0][1] === 196 && rows.slice(1).every((r, i) => r[0] > rows[i][0] && r[1] === 72) && rows[3][0] + rows[3][1] <= 715 && words.join() === '点转,拖入,扣合,填满板面，就过关,配色,震动,语言', JSON.stringify(rows) + words.join());
   // 配色（12-30 去掉了「糖果」，三套并成一行直接点选）：存着糖果（1）的人看到的是默认；色盲那一套记在 settings.cb，不动 palette。
   const palNow = () => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('jigdrop.v1') || '{}').settings || {}; return [s.palette ?? 0, !!s.cb, [...document.querySelectorAll('.chip[aria-checked="true"]')].map((e) => e.dataset.pal).join('|')].join(); });
   const pal = [await palNow()];
@@ -635,7 +635,7 @@ if (ONE) {
   await p.click('#pauseBtn');
   await p.waitForSelector('.ov.pause');
   const pb = await p.$$eval('.ov.pause .ptile span', (e) => e.map((x) => x.textContent));
-  check('⑤j 暂停菜单：顶上用时，骰子是白底的（没过关），三颗键「重开 / 色盲友善 / 保存」，底下「继续」', /^\d\d:\d\d$/.test(await p.$eval('#pTime', (e) => e.textContent)) && pb.join() === '重开,色盲友善,保存' && (await p.$$('.ov.pause .pclock small')).length === 0 && (await dieOf(p, '.phead')) === 'open' && (await p.$eval('#pResume span', (e) => e.textContent)) === '继续', pb.join());
+  check('⑤j 暂停菜单：顶上用时，骰子是白底的（没过关），三颗键「保存 / 色盲友善 / 重开」，底下「继续」', /^\d\d:\d\d$/.test(await p.$eval('#pTime', (e) => e.textContent)) && pb.join() === '保存,色盲友善,重开' && (await p.$$('.ov.pause .pclock small')).length === 0 && (await dieOf(p, '.phead')) === 'open' && (await p.$eval('#pResume span', (e) => e.textContent)) === '继续', pb.join());
   check('⑤k 暂停时计时停住', await (async () => { const a = await G(p, (g) => g.now()); await p.waitForTimeout(400); return Math.abs((await G(p, (g) => g.now())) - a) < 5; })());
   await p.click('#pResume');
   await p.waitForTimeout(100);
