@@ -349,30 +349,31 @@ if (ONE) {
   const p = watch(await ctx.newPage(), '首页');
   await p.goto(JD, { waitUntil: 'load' });
   await p.waitForSelector('.chap');
-  const ttl = await p.$eval('.title text', (e) => [e.getAttribute('x'), e.getAttribute('y'), e.getAttribute('font-size'), getComputedStyle(e).fontFamily]);
-  check('③a 标题条 300 × 80 在 (16, 16)（站长 12-30 选的 B 排版）；「JigDrop」50 号、基线（28, 58），字体先认 Isometra（没装退到 Chalkboard SE）',
-    near(await rect(p, '.title'), [16, 16, 300, 80]) && ttl[0] === '28' && ttl[1] === '58' && ttl[2] === '50' && /^"?Isometra-Regular"?, "?Isometra"?/.test(ttl[3]), ttl.join(' | '));
-  check('③b 右上角 i 键：56 × 56，右边和章节条对齐（387）、竖着对着标题条的中线', near(await rect(p, '#infoBtn'), [331, 16 + 80 / 2 - 28, 56, 56]), JSON.stringify(await rect(p, '#infoBtn')));
-  // 「今日」条（12-30）：居中、比章节条短，四种语言都装得下；里面还没有东西，点了进今天那一关（㉖ 量细节）
-  const td = await p.$eval('#todayBtn', (e) => [e.textContent, getComputedStyle(e).borderRadius, e.scrollWidth <= e.clientWidth].join());
-  const tdR = JSON.stringify(await rect(p, '#todayBtn'));
-  const tdOK = near(await rect(p, '#todayBtn'), [85, 108.37, 232, 46], 0.6);
-  check('③b2 「今日」条：232 × 46、左右居中、离标题条 12.37、圆角 12', tdOK && td === '今日,12px,true', td + tdR);
+  const ttl = await p.$eval('.title text', (e) => [e.textContent, e.getAttribute('font-size'), getComputedStyle(e).fontFamily, document.fonts.check('700 44px "JD Home"')]);
+  check('③a 标志 116 见方、下面是名字 Piece（站长 2027-01-01 的首页设计）：左右居中、离顶 24，44 号 Fraunces、字体载入了',
+    near(await rect(p, '.title'), [143, 24, 116, 157]) && ttl[0] === 'Piece' && ttl[1] === '44' && /^"?JD Home"?/.test(ttl[2]) && ttl[3] && (await p.$$('.title svg path')).length === 4, ttl.join(' | '));
+  check('③b 右下角说明键：44 的圆，右边和章节条对齐（378）、离底 16', near(await rect(p, '#infoBtn'), [334, 814, 44, 44]), JSON.stringify(await rect(p, '#infoBtn')));
+  // 「今日」条：居中、比章节条短；字和当天的板形不相碰（四种语言在 ③v 量）；点了进今天那一关（㉖ 量细节）
+  await p.waitForSelector('#todayBtn g');
+  const td = await p.$eval('#todayBtn', (e) => [e.textContent, getComputedStyle(e).borderRadius].join());
+  check('③b2 「今日」条：233 × 50、左右居中、圆角 12', near(await rect(p, '#todayBtn'), [84.5, 194, 233, 50], 0.6) && td === '今日,12px', td + JSON.stringify(await rect(p, '#todayBtn')));
   const bars = await p.$$eval('.chap', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }));
-  check(`③c ${NCH} 条章节条（第 1–${NCH} 章）：371 × 61.86、左 16、从 166.74 开始每条隔 12.37`, bars.length === NCH && bars.every((b, i) => near(b, [16, 166.74 + 74.23 * i, 371, 61.86])), JSON.stringify(bars.slice(0, 2)));
+  check(`③c ${NCH} 条章节条（第 1–${NCH} 章）：354 × 50、左 24、从 260 开始每条隔 8`, bars.length === NCH && bars.every((b, i) => near(b, [24, 260 + 58 * i, 354, 50])), JSON.stringify(bars.slice(0, 2)));
   const kinds = await p.$$eval('.chap', (els) => els.map((e) => e.dataset.kind));
-  check('③d 还没玩过：十六章都是灰条（第 7 章起预设付费，网页模拟里不锁，不画成深灰）', kinds.length === NCH && kinds.every((k) => k === 'none'), kinds.join());
+  check('③d 还没玩过：十六章都是白条（第 7 章起预设付费，网页模拟里不锁，不画成浅褐）', kinds.length === NCH && kinds.every((k) => k === 'none'), kinds.join());
   const num = await p.$eval('.chap text', (e) => [e.getAttribute('x'), +e.getAttribute('y') - e.closest('svg').viewBox.baseVal.y, e.getAttribute('font-size'), getComputedStyle(e).fontFamily]);
-  check('③e 章节号：50 号 Chalkboard SE，基线照设计图（x 32、条顶下 48）', num[0] === '32' && Math.abs(num[1] - 48) < 0.01 && num[2] === '50' && /Chalkboard SE/.test(num[3]), num.join(' | '));
+  check('③e 章节号：44 号 Fraunces（和名字一样大，接近改版前的字高）', num[0] === '40' && Math.abs(num[1] - 40.4) < 0.01 && num[2] === '44' && /^"?JD Home/.test(num[3]), num.join(' | '));
+  const marks = await p.$$eval('.chap', (els) => els.map((e) => { const g = e.querySelector('g'), d = g.querySelector('path').getAttribute('d'); return (d.match(/M/g).length) + '+' + g.querySelectorAll('circle').length; }));
+  check('③e2 每章右边的板形小图标：格数 + 球数（十字、六边形是一整块）', marks.join() === '4+0,5+0,4+0,5+0,9+0,9+1,9+0,9+1,16+0,16+1,1+0,1+1,1+0,9+2,9+2,1+2', marks.join());
   // 平滑圆角：形状还是设计图那条曲线（第 1 章条右上角），大小统一成 12（站长 12-30）——设计图那一角长 25.45，按 12 / 0.789 等比例缩
   const ref = [361.549064, 124, 370.238752, 124, 373.509198, 124.928256, 376.768457, 126.671327, 380.027716, 128.414398, 382.585602, 130.972284, 384.328673, 134.231543, 386.071744, 137.490802, 387, 140.761248, 387, 149.450936];
   const got = await p.$eval('.chap[data-n="1"] path', (e) => (e.getAttribute('d').match(/-?[\d.]+/g) || []).map(Number));
   const kR = 12 / 0.789 / 25.450936, y00 = got[1];
-  const err = Math.max(...ref.map((v, i) => Math.abs((i % 2 ? (v - 124) * kR : 387 - (387 - v) * kR) - (i % 2 ? got[i + 2] - y00 : got[i + 2]))));
+  const err = Math.max(...ref.map((v, i) => Math.abs((i % 2 ? (v - 124) * kR : 378 - (387 - v) * kR) - (i % 2 ? got[i + 2] - y00 : got[i + 2]))));
   check('③f 章节条的圆角是设计图的平滑圆角、大小统一成 12（右上角那几个控制点差不到 0.12）', err < 0.12, 'max ' + err.toFixed(3));
   const foot = await rect(p, '#moreBtn');
-  const fs = await p.$eval('.foot', (e) => { const c = getComputedStyle(e), m = getComputedStyle(e.querySelector('.more')); return [c.position, c.backgroundImage, e.getBoundingClientRect().top, m.bottom, e.classList.contains('end'), m.opacity]; });
-  check('③g 底下三颗圆点：162 × 32、左 120、离底 16（12-30 往下挪，多露出几章），钉在屏幕底边；上面一段渐变淡没（不一刀切断）', near([foot[0], foot[2], foot[3]], [120, 162, 32]) && fs[3] === '16px' && fs[0] === 'fixed' && /linear-gradient/.test(fs[1]) && Math.abs(fs[2] - (874 - 16 - 32 - 6 - 32)) < 0.5, JSON.stringify([foot, fs]));
+  const fs = await p.$eval('.foot', (e) => { const c = getComputedStyle(e), m = getComputedStyle(e.querySelector('.more')); return [c.position, getComputedStyle(e, '::before').backgroundImage, e.getBoundingClientRect().top, m.bottom, e.classList.contains('end'), m.opacity]; });
+  check('③g 底下三颗圆点：点的地方 162 × 32、左 120，和说明键同一条中线，钉在屏幕底边；上面一段渐变淡没（不一刀切断）', near(foot, [120, 820, 162, 32]) && fs[0] === 'fixed' && /linear-gradient/.test(fs[1]) && Math.abs(fs[2] - (874 - 16 - 44 - 85)) < 0.5, JSON.stringify([foot, fs]));
   check(`③g2 ${NCH} 条放不下、下面还有：三颗圆点露着`, fs[4] === false && fs[5] === '1', JSON.stringify(fs));
   await p.click('.chap[data-n="7"]');
   await p.waitForSelector('.tile[data-n="7"]');
@@ -383,13 +384,13 @@ if (ONE) {
   await p.click('.chap[data-n="1"]');
   await p.waitForSelector('.tile');
   const tl = await p.$$eval('.tile', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.state, r.left, r.top, r.width, r.height, e.querySelectorAll('circle').length]; }));
-  const x0 = 201 - (5 * 49.67 + 4 * 12.41) / 2, y0 = 166.74 + 61.86 + 24.69;
+  const x0 = 201 - (5 * 49.67 + 4 * 12.41) / 2, y0 = 260 + 50 + 16;
   check('③i 点第 1 章：就地展开十格，49.67 × 49.78、左右居中、横隔 12.41 竖隔 12.44；骰子点 1–9，第十格一颗大点；A 能玩，其余没解锁',
     tl.length === 10 && tl.every((t, i) => near(t.slice(1, 5), [x0 + (i % 5) * 62.08, y0 + Math.floor(i / 5) * 62.22, 49.67, 49.78], 0.3) && t[5] === (i === 9 ? 1 : i + 1)) && tl[0][0] === 'open' && tl.slice(1).every((t) => t[0] === 'locked'),
     JSON.stringify(tl.slice(0, 2)));
-  check('③j 第 2 章往下挪：十格下面再隔 24.69', near(await rect(p, '.chap[data-n="2"]'), [16, y0 + 112 + 24.69 + 12.37, 371, 61.86], 0.3), JSON.stringify(await rect(p, '.chap[data-n="2"]')));
-  const rot = (n) => p.$eval(`.chap[data-n="${n}"] .tri`, (e) => +(/rotate\(([-\d.]+)\)/.exec(e.getAttribute('transform')) || [])[1]);
-  check('③k 展开的章节条 aria-expanded=true；三角转成朝上，没展开的那几条还朝下（站长 12-29）', (await p.$eval('.chap[data-n="1"]', (e) => e.getAttribute('aria-expanded'))) === 'true' && (await rot(1)) === 0 && (await rot(2)) === 180, `${await rot(1)} / ${await rot(2)}`);
+  check('③j 第 2 章往下挪：十格下面隔 16', near(await rect(p, '.chap[data-n="2"]'), [24, y0 + 112 + 16, 354, 50], 0.3), JSON.stringify(await rect(p, '.chap[data-n="2"]')));
+  const exp = (n) => p.$eval(`.chap[data-n="${n}"]`, (e) => e.getAttribute('aria-expanded'));
+  check('③k 展开的章节条 aria-expanded=true，没展开的是 false', (await exp(1)) === 'true' && (await exp(2)) === 'false');
   await p.click('.chap[data-n="2"]');
   await p.waitForTimeout(100);
   check('③l 两章可以同时展开（设计图第三张）', (await p.$$('.tile')).length === 20);
@@ -427,8 +428,8 @@ if (ONE) {
   await p.reload({ waitUntil: 'load' });
   await p.waitForSelector('.tile[data-n="7"]');
   const t7 = await p.$eval('.tile[data-n="7"][data-i="9"]', (e) => e.getBoundingClientRect().bottom);
-  check('③r 打开 #/c/7：第 7 章展开着、十格滚到渐变上面看得见', t7 <= 788 + 0.5 && t7 > 166, String(t7));
-  // 三颗圆点：点一下往下滑一屏列表那么高（第一条章节条到渐变上面：788 − 166.74 = 621.26；12-30 换排版之前是 595.4，原先写成 591.4，算错了——那时候八条章节页面短，一直取的是「滑到底」那一支，没露出来）；一直点到底，到底了圆点藏起来
+  check('③r 打开 #/c/7：第 7 章展开着、十格滚到渐变上面看得见', t7 <= 729 + 0.5 && t7 > 260, String(t7));
+  // 三颗圆点：点一下往下滑一屏列表那么高（第一条章节条到渐变上面：729 − 260 = 469）；一直点到底，到底了圆点藏起来
   await p.evaluate(() => window.scrollTo(0, 0));
   await p.click('.chap[data-n="1"]');
   await p.click('.chap[data-n="2"]');
@@ -439,7 +440,7 @@ if (ONE) {
   for (let i = 0; i < 12 && !(await p.$eval('.foot', (e) => e.classList.contains('end'))); i++) { await p.click('#moreBtn'); await p.waitForTimeout(500); }
   const y2 = await p.evaluate(() => [window.scrollY, document.documentElement.scrollHeight - window.innerHeight]);
   const lastBar = await p.$eval(`.chap[data-n="${NCH}"]`, (e) => e.getBoundingClientRect().bottom);
-  check('③s 点三颗圆点：下面的内容滑上来一屏（621.26，页面没那么长就滑到底）；一直点到底，最后一条停在渐变上面', Math.abs(y1 - Math.min(621.26, y2[1])) < 2 && y1 > 300 && Math.abs(y2[0] - y2[1]) < 1 && lastBar <= 788 + 0.5, JSON.stringify([y1, y2, lastBar]));
+  check('③s 点三颗圆点：下面的内容滑上来一屏（469，页面没那么长就滑到底）；一直点到底，最后一条停在说明键上面', Math.abs(y1 - Math.min(469, y2[1])) < 2 && y1 > 300 && Math.abs(y2[0] - y2[1]) < 1 && lastBar <= 814 - 12 + 0.5, JSON.stringify([y1, y2, lastBar]));
   const endOp = await p.$eval('#moreBtn', (e) => [e.closest('.foot').classList.contains('end'), getComputedStyle(e).pointerEvents]);
   check('③t 下面没有更多了：三颗圆点藏起来（站长 12-29）', endOp[0] && endOp[1] === 'none', endOp.join());
   await p.evaluate(() => window.scrollTo(0, 0));
@@ -453,18 +454,19 @@ if (ONE) {
     await p.evaluate((l) => { const d = JSON.parse(localStorage.getItem('jigdrop.v1') || '{}'); d.settings = { ...d.settings, lang: l }; localStorage.setItem('jigdrop.v1', JSON.stringify(d)); }, lang);
     await p.goto(JD + '#/', { waitUntil: 'load' });
     await p.reload({ waitUntil: 'load' });
-    await p.waitForSelector('.chap');
+    await p.waitForSelector('#todayBtn g');
+    await p.evaluate(() => document.fonts.ready);
     app17.push(await p.evaluate(() => {
       const q = (s) => document.querySelector(s).getBoundingClientRect(), t = document.querySelector('#todayBtn'), f = q('.foot').top;
-      return { today: t.textContent, fits: t.scrollWidth <= t.clientWidth, top: q('.title').top, dots: q('#moreBtn').bottom, fade: f, bars: [...document.querySelectorAll('.chap')].filter((e) => e.getBoundingClientRect().top < f).length };
+      return { today: t.textContent, fits: t.querySelector('text').getBoundingClientRect().right + 94 <= t.getBoundingClientRect().right, top: q('.title').top, dots: q('#infoBtn').bottom, fade: f, bars: [...document.querySelectorAll('.chap')].filter((e) => e.getBoundingClientRect().top < f).length };
     }));
   }
-  check('③v App 里的安全区（上 62、下 34）只算一次：标题条顶 66、圆点底离屏幕底 28、露出 8 章；「今日」四种语言都装得下',
+  check('③v App 里的安全区（上 62、下 34）只算一次：标志顶 66、说明键底离屏幕底 28、露出 8 章；「今日」四种语言都给最宽的板形（加两球）留得出位置',
     app17.map((a) => a.today).join() === '今日,今日,Today,Aujourd’hui' && app17.every((a) => a.fits && Math.abs(a.top - 66) < 0.5 && Math.abs(a.dots - 846) < 0.5 && a.bars === 8), JSON.stringify(app17));
   await p.evaluate(() => window.scrollTo(0, 1e6));
   await p.waitForTimeout(300);
-  const end17 = await p.evaluate(() => [[...document.querySelectorAll('.chap')].at(-1).getBoundingClientRect().bottom, document.querySelector('.foot').getBoundingClientRect().top]);
-  check('③w App 里滑到底：最后一条停在渐变上面', end17[0] <= end17[1] + 0.5, end17.join(' / '));
+  const end17 = await p.evaluate(() => [[...document.querySelectorAll('.chap')].at(-1).getBoundingClientRect().bottom, document.querySelector('#infoBtn').getBoundingClientRect().top]);
+  check('③w App 里滑到底：最后一条停在说明键上面', end17[0] <= end17[1] + 0.5, end17.join(' / '));
   await ctx.close();
 }
 
@@ -511,8 +513,8 @@ if (ONE) {
   await p.waitForSelector('.tile[data-n="1"]');
   const st = await p.$$eval('.tile[data-n="1"]', (els) => els.map((e) => e.dataset.state));
   const fillA = await p.$eval('.tile[data-n="1"][data-i="0"] svg path', (e) => e.style.fill);
-  const bar1 = await p.$eval('.chap[data-n="1"]', (e) => [e.dataset.kind, e.querySelectorAll('path').length]);
-  check('④g 回到首页（第 1 章展开着）：A 那一格换成章节色、B 解锁；章节条是白条 + 一段绿', st[0] === 'done' && st[1] === 'open' && /c1/.test(fillA) && bar1[0] === 'part' && bar1[1] === 3, st.join() + ' ' + fillA + ' ' + bar1);
+  const bar1 = await p.$eval('.chap[data-n="1"]', (e) => [e.dataset.kind, e.querySelector('.prog').getBBox().width]);
+  check('④g 回到首页（第 1 章展开着）：A 那一格换成章节色、B 解锁；章节条是白条 + 一段章节色', st[0] === 'done' && st[1] === 'open' && /c1/.test(fillA) && bar1[0] === 'part' && bar1[1] > 0 && bar1[1] < 354, st.join() + ' ' + fillA + ' ' + bar1);
 
   // 再次挑战（站长 12-30）：点已经过了的一关，先弹记录，点了才开始；上方有现在的用时和最优用时
   await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('jigdrop.v1')); d.done['1-A'] = { best: 42000, last: 65000 }; localStorage.setItem('jigdrop.v1', JSON.stringify(d)); });
@@ -688,8 +690,8 @@ if (ONE) {
   await p.click('#wMenu');
   await p.waitForSelector('.tile[data-n="1"]');
   const all = await p.$$eval('.tile[data-n="1"]', (els) => els.map((e) => e.dataset.state));
-  const full = await p.$eval('.chap[data-n="1"]', (e) => [e.dataset.kind, (e.querySelectorAll('text')[1] || {}).textContent]);
-  check('④n 十关都过了：十格全是章节色；章节条整条绿 + 用时牌（十关最佳用时之和）', all.length === 10 && all.every((s) => s === 'done') && full[0] === 'full' && /^\d\d:\d\d$/.test(full[1] || ''), all.join() + ' ' + full);
+  const full = await p.$eval('.chap[data-n="1"]', (e) => [e.dataset.kind, e.querySelector('.prog').getBBox().width, e.getAttribute('aria-label')]);
+  check('④n 十关都过了：十格全是章节色；章节条整条章节色，用时（十关最佳之和）念得出来', all.length === 10 && all.every((s) => s === 'done') && full[0] === 'full' && Math.abs(full[1] - 354) < 0.5 && /\d\d:\d\d$/.test(full[2]), all.join() + ' ' + full);
   await ctx.close();
 }
 
@@ -801,23 +803,22 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   check('⑩b 再过一次、比最佳用时快：也放', r2.fw === true && r2.ink > 50 && r2.ms < r1.ms, JSON.stringify(r2));
   const r3 = await run(r2.ms + 2000);
   check('⑩c 再过一次、没更快：不放', r3.fw === false && r3.ink === 0, JSON.stringify(r3));
-  // 首页展开、收起真播动画（站长 12-29：有动感）：动完每一样落在该落的地方，三角转到头；动的时候再点不叠第二段，动完又点得动
+  // 首页展开、收起真播动画（站长 12-29：有动感）：动完每一样落在该落的地方；动的时候再点不叠第二段，动完又点得动
   await p.goto(JD + '#/', { waitUntil: 'load' });
   await p.reload({ waitUntil: 'load' });
   await p.waitForSelector('.chap');
-  const rot2 = () => p.$eval('.chap[data-n="2"] .tri', (e) => +(/rotate\(([-\d.]+)\)/.exec(e.getAttribute('transform')) || [])[1]);
   const top3 = () => p.$eval('.chap[data-n="3"]', (e) => e.getBoundingClientRect().top);
   await p.click('.chap[data-n="2"]');
   await p.waitForTimeout(120);
   const mid = await top3();
   await p.click('.chap[data-n="2"]'); // 动画还没完：不理
   await p.waitForTimeout(1000);
-  const opened = [(await p.$$('.tile[data-n="2"]')).length, await rot2(), await top3(), await p.$eval('.tile[data-n="2"][data-i="9"]', (e) => getComputedStyle(e).opacity)];
-  check('⑩d 展开动画：下面的章节条在路上（不是一下跳过去）、动的时候再点不理；动完十格都在、不透明，第 3 章落在 476.58（往下让开 161.38 = 十格 112 + 上下各 24.69），三角朝上', mid > 316 && mid < 476 && opened[0] === 10 && opened[1] === 0 && Math.abs(opened[2] - 476.58) < 0.5 && opened[3] === '1', JSON.stringify([mid, opened]));
+  const opened = [(await p.$$('.tile[data-n="2"]')).length, await top3(), await p.$eval('.tile[data-n="2"][data-i="9"]', (e) => getComputedStyle(e).opacity)];
+  check('⑩d 展开动画：下面的章节条在路上（不是一下跳过去）、动的时候再点不理；动完十格都在、不透明，第 3 章落在 512（往下让开 136 = 十格 112 + 上下各 16 − 原来隔的 8）', mid > 377 && mid < 511 && opened[0] === 10 && Math.abs(opened[1] - 512) < 0.5 && opened[2] === '1', JSON.stringify([mid, opened]));
   await p.click('.chap[data-n="2"]');
   await p.waitForTimeout(1000);
-  const closed = [(await p.$$('.tile')).length, await rot2(), await top3()];
-  check('⑩e 收起动画：动完十格没了、第 3 章回到 315.2、三角朝下', closed[0] === 0 && closed[1] === 180 && Math.abs(closed[2] - 315.2) < 0.5, JSON.stringify(closed));
+  const closed = [(await p.$$('.tile')).length, await top3()];
+  check('⑩e 收起动画：动完十格没了、第 3 章回到 376', closed[0] === 0 && Math.abs(closed[1] - 376) < 0.5, JSON.stringify(closed));
   await p.click('.chap[data-n="2"]');
   await p.waitForTimeout(1000);
   check('⑩f 收起之后再点：照样展开（没有卡在「正在动」）', (await p.$$('.tile[data-n="2"]')).length === 10);
@@ -964,11 +965,11 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   const openNow = (await p.$$('.tile[data-n="5"]')).length;
   await p.waitForTimeout(1500);
   const w1 = await wid();
-  check('㉔i 回首页：这一章的进度条从 3 关长到 4 关', w1 > w0 + 5 && Math.abs(w0 - (12 / 0.789 + (371 - 12 / 0.789) * 0.3)) < 12 && w1 < 371, `${w0} → ${w1}`);
+  check('㉔i 回首页：这一章的进度条从 3 关长到 4 关', w1 > w0 + 5 && Math.abs(w0 - (12 / 0.789 + (354 - 12 / 0.789) * 0.3)) < 12 && w1 < 354, `${w0} → ${w1}`);
   check('㉔j 长的时候照样能滑、能点开别的章', y0 > 0 && openNow === 10, `${y0} / ${openNow}`);
   await p.reload();
   await p.waitForSelector('.chap[data-n="6"]');
-  check('㉔k 再进首页：不重播，直接是现在的长度', Math.abs(await p.$eval('.chap[data-n="6"]', (e) => { const q = e.querySelectorAll('path')[1]; return q.getBBox().width; }) - w1) < 0.5);
+  check('㉔k 再进首页：不重播，直接是现在的长度', Math.abs(await p.$eval('.chap[data-n="6"]', (e) => e.querySelector('.prog').getBBox().width) - w1) < 0.5);
   await ctx.close();
 }
 
@@ -1231,12 +1232,12 @@ for (const [C, n, what] of [[ch13, 6, '正六边形六个三角格'], [ch14, 9, 
   await p.click('#wMenu');
   await p.waitForSelector('#todayBtn');
   const home = await p.evaluate(() => [location.hash.replace(/^#?\/?$/, '首页'), document.querySelector('#todayBtn').classList.contains('done'), Object.keys(JSON.parse(localStorage.getItem('jigdrop.v1')).done).join()].join('|'));
-  check('㉖d 「菜单」回首页；今日换成底色，记录按日期存', home === '首页|true|today-2026-12-31', home);
+  check('㉖d 「菜单」回首页；今日打上勾，记录按日期存', home === '首页|true|today-2026-12-31', home);
   await p.click('#todayBtn');
   check('㉖e 今天过了再点：先弹记录', (await p.$('.ov.ask #aGo')) !== null && (await p.$eval('.acard .die text', (e) => e.textContent)) === '31');
   await p.click('#aBack');
   await p.clock.runFor(130e3);
-  check('㉖f 首页开着过了零点：底色换回来', !(await p.$eval('#todayBtn', (e) => e.classList.contains('done'))));
+  check('㉖f 首页开着过了零点：勾去掉', !(await p.$eval('#todayBtn', (e) => e.classList.contains('done'))));
   await p.click('#todayBtn'); await ready(p, '2027-01-01');
   check('㉖g 再点就是新的一天那一关', (await title(p)) === sig(2) && (await tile()) === '1/1', await tile());
   // 保存、再进来
@@ -1253,8 +1254,8 @@ for (const [C, n, what] of [[ch13, 6, '正六边形六个三角格'], [ch14, 9, 
   const saves = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('jigdrop.v1')).saves).join());
   check('㉖i 隔天刷新昨天的网址：换成今天那一关，昨天的盘面清掉', (await p.$('.home')) !== null && saves === 'today-2027-01-02', saves);
   // 断网：说一句，留在首页
+  await p.route('**/today/*.json', (r) => r.fulfill({ status: 503, body: '' })); // 首页会先取当天那一关（画板形），所以要在刷新之前断
   await p.reload({ waitUntil: 'load' }); await p.waitForSelector('#todayBtn');
-  await p.route('**/today/*.json', (r) => r.fulfill({ status: 503, body: '' }));
   await p.click('#todayBtn'); await p.waitForSelector('.toast.show');
   check('㉖j 下载不了：提示一句、还在首页', (await p.$eval('.toast', (e) => e.textContent)) === '加载失败，请检查网络' && (await p.$('.home')) !== null);
   errs.splice(0, errs.length, ...errs.filter((e) => !/503/.test(e)));

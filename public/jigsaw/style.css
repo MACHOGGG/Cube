@@ -6,7 +6,7 @@
  */
 :root {
   --u: 1px;
-  --r: calc(12 * var(--u)); /* 全站一个圆角（站长 12-30），和 main.js 的 R 同一个数；只有游戏页的暂停键是圆的 */
+  --r: calc(12 * var(--u)); /* 全站一个圆角（站长 12-30），和 main.js 的 R 同一个数；只有游戏页的暂停键、首页的说明键是圆的 */
   --sand: #F5C68B;   /* 背景暖沙色 */
   --btn: #555555;    /* 按钮深灰 */
   --blue: #3C4D8B;   /* 强调色深蓝：当前章节条、章节页底、关卡字母 */
@@ -14,12 +14,15 @@
   --lgray: #C2C2C2;  /* 关卡条：能玩、还没做完 */
   --lvgray: #868A99; /* 关卡条：没解锁 */
   --green: #3D7846;  /* 用时徽章 */
-  --dark: #424242;   /* UI 2.0 首页：没内容 / 付费的章节条、底下三颗圆点、灰条以上那几条三角的描边 */
-  --title: #4A60B2;  /* UI 2.0 首页：标题条、深灰条上三角的描边 */
-  /* 每一章的颜色（12-30）：从站长挑的那套片的颜色里取，不够的用同色系深浅不同的；第 3 章是设计图的橙。和片一样只用十六进制，不写 P3。 */
-  --c1: #154C27; --c2: #712848; --c3: #D37738; --c4: #0A6E71; --c5: #71569A; --c6: #054572;
+  --dark: #424242;   /* 深灰：信息页说明卡上的字 */
+  --title: #4A60B2;  /* 首页「今日」条的蓝 */
+  /* 每一章的颜色（12-30）：从站长挑的那套片的颜色里取，不够的用同色系深浅不同的；第 1–3 章照站长 2027-01-01 的首页设计（橙、紫红、绿），这三种下面有 P3。 */
+  --c1: #D37738; --c2: #873F54; --c3: #3D7846; --c4: #0A6E71; --c5: #71569A; --c6: #054572;
   --c7: #818C40; --c8: #A94044; --c9: #4A8ACB; --c10: #805D01; --c11: #C6688E; --c12: #6E3007;
   --c13: #088432; --c14: #AC7CD8; --c15: #329EAF; --c16: #372D50; --ctoday: var(--title); /* 第 13–16 章；今日用标题那种蓝 */
+  /* 首页（站长 2027-01-01 的设计）：米色底、名字的深色；没内容 / 付费的浅褐条和上面的字、图标 */
+  --cream: #F5EDDA; --ink: #2E2430; --lock: #E6DCC4; --lockn: #8C7F78; --lockm: #9C9084;
+  --home: "JD Home", var(--cjk);
   --clash: #FF3B30;  /* 对不上的边：呼吸红光 */
   --round: "Chalkboard SE", "ChalkboardSE-Bold", "JD Round", "Comic Sans MS", cursive;
   --cjk: "PingFang SC", "PingFang TC", "STHeiti", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
@@ -35,6 +38,9 @@
     --green: color(display-p3 0.238 0.472 0.274);
     --dark: color(display-p3 0.259 0.259 0.259);
     --title: color(display-p3 0.290 0.376 0.698);
+    --c1: color(display-p3 0.827 0.467 0.220); --c2: color(display-p3 0.529 0.247 0.329); --c3: color(display-p3 0.239 0.471 0.275);
+    --cream: color(display-p3 0.961 0.929 0.855); --ink: color(display-p3 0.180 0.141 0.188);
+    --lock: color(display-p3 0.902 0.863 0.769); --lockn: color(display-p3 0.549 0.498 0.471); --lockm: color(display-p3 0.612 0.565 0.518);
   }
 }
 /* Chalkboard SE 是苹果的系统字体（iPhone、Mac 自带），网页上不能随附。别的系统上退到 Comic Neue（开源 OFL，fonts/OFL.txt）。 */
@@ -44,6 +50,8 @@
   font-weight: 700;
   font-display: swap;
 }
+/* 首页的名字、章号、「今日」：Fraunces Bold（开源 OFL，fonts/OFL-Fraunces.txt），只留用得到的那几个字。中文没有，退到系统的粗体。 */
+@font-face { font-family: "JD Home"; src: url("fonts/Fraunces-Bold-subset.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; background: var(--sand); }
@@ -54,6 +62,7 @@ body {
   -webkit-text-size-adjust: 100%;
   overscroll-behavior-y: none;
 }
+html.at-home, html.at-home body { background: var(--cream); }
 html.in-game, html.in-game body { height: 100%; overflow: hidden; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; -webkit-user-select: none; user-select: none; }
 button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; border-radius: var(--r); }
@@ -64,15 +73,11 @@ svg text { -webkit-user-select: none; user-select: none; }
 body #app { visibility: visible; }
 #app { position: relative; width: calc(402 * var(--u)); margin: 0 auto; min-height: 100vh; min-height: 100dvh; }
 .screen { position: relative; width: 100%; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.hnum { font-family: var(--home); font-weight: 700; }
 .num { font-family: var(--round); font-weight: 700; }
 .f-btn { fill: var(--btn); }
 .f-blue { fill: var(--blue); }
-.f-gray { fill: var(--gray); }
 .f-green { fill: var(--green); }
-.f-dark { fill: var(--dark); }
-.f-title { fill: var(--title); }
-.s-dark { stroke: var(--dark); }
-.s-blue { stroke: var(--title); }
 .err { color: #333; text-align: center; padding: 40px; }
 
 /* 角上的键：54 × 54，离顶 13、离边 30（设计图上右上角那颗在 318,13）。右上角的暂停键是圆的，左上角的返回键用统一圆角。 */
@@ -81,28 +86,26 @@ body #app { visibility: visible; }
 .cbtn.l { left: calc(30 * var(--u)); border-radius: var(--r); }
 .cbtn svg { display: block; width: 100%; height: 100%; }
 
-/* ① 首页（UI 2.0）：位置都由 main.js 按设计图像素算好（style="top/left"），这里只给尺寸。标题「JigDrop」用 Isometra（站长 12-29 定）；
-   它不是系统字体、仓库里也没有字体文件，没装的设备退到 Chalkboard SE。 */
-/* --top：标题条离屏幕顶（有刘海就在安全区下面 4，没有就 16）；--bot：三颗圆点离屏幕底（App 里往安全区里借 6，还在底部横条上面）。 */
-.home { --top: max(calc(16 * var(--u)), calc(env(safe-area-inset-top, 0px) + 4 * var(--u))); --bot: max(calc(16 * var(--u)), calc(env(safe-area-inset-bottom, 0px) - 6 * var(--u)));
+/* ① 首页（站长 2027-01-01 的设计）：位置都由 main.js 按设计图像素算好（style="top/left"），这里只给尺寸。 */
+/* --top：标志离屏幕顶（有刘海、灵动岛就在安全区下面 4，没有就 24）；--bot：说明键离屏幕底（App 里往安全区里借 6，还在底部横条上面）。 */
+.home { --top: max(calc(24 * var(--u)), calc(env(safe-area-inset-top, 0px) + 4 * var(--u))); --bot: max(calc(16 * var(--u)), calc(env(safe-area-inset-bottom, 0px) - 6 * var(--u)));
   box-sizing: content-box; padding-top: var(--top); }
-.home > .title, .home > .ibtn, .home > .today, .home > .chap, .home > .tile { position: absolute; margin: 0; margin-top: var(--top); }
-.home > .title { left: calc(16 * var(--u)); width: calc(300 * var(--u)); height: calc(80 * var(--u)); font: inherit; }
-.home > .today { left: 50%; transform: translateX(-50%); border-radius: var(--r); background: #fff; color: var(--title); font-size: calc(21 * var(--u)); font-weight: 500; }
-.home > .today.done { background: var(--ctoday); color: #fff; } /* 今天这一关过了：和做完的关卡格一样，换成底色 */
-.brand { font-family: "Isometra-Regular", "Isometra", var(--round); }
-.home > .ibtn { left: calc(331 * var(--u)); width: calc(56 * var(--u)); height: calc(56 * var(--u)); border-radius: var(--r); }
-.home > .chap { z-index: 2; left: calc(16 * var(--u)); width: calc(371 * var(--u)); height: calc(61.86 * var(--u)); border-radius: var(--r); }
+.home > .title, .home > .today, .home > .chap, .home > .tile { position: absolute; margin: 0; margin-top: var(--top); }
+.home > .title { left: calc(143 * var(--u)); width: calc(116 * var(--u)); height: calc(157 * var(--u)); font: inherit; }
+.home > .today { left: 50%; transform: translateX(-50%); border-radius: var(--r); }
+.tword { font-size: 28px; }
+html[lang="fr"] .tword { font-size: 21px; }
+.tick { font-family: system-ui, sans-serif; font-size: .7em; }
+.home > .chap { z-index: 2; left: calc(24 * var(--u)); width: calc(354 * var(--u)); height: calc(50 * var(--u)); border-radius: var(--r); }
 .home > .tile { z-index: 1; width: calc(49.67 * var(--u)); height: calc(49.78 * var(--u)); border-radius: var(--r); }
 .home > .tile[data-state="locked"], .home > .tile[data-state="paid"] { cursor: default; }
-.home > .foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; pointer-events: none;
-  background: linear-gradient(to bottom, transparent, var(--sand) var(--fade, 48px), var(--sand)); }
-.home > .foot .more { position: absolute; left: 50%; bottom: var(--bot); width: calc(162 * var(--u)); height: calc(32 * var(--u)); margin-left: calc(-81 * var(--u)); border-radius: 999px; pointer-events: auto; }
+.home > .foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; pointer-events: none; }
+.home > .foot::before { content: ""; position: absolute; inset: 0 0 -2px; z-index: -1; background: linear-gradient(to bottom, transparent, var(--cream) var(--fade), var(--cream)); transition: opacity .25s; }
+.home > .foot.end::before { opacity: 0; }
+.home > .foot .ibtn { position: absolute; left: calc(50% + 133 * var(--u)); bottom: var(--bot); width: calc(44 * var(--u)); height: calc(44 * var(--u)); border-radius: 50%; pointer-events: auto; }
+.home > .foot .more { position: absolute; left: 50%; bottom: calc(var(--bot) + 6 * var(--u)); width: calc(162 * var(--u)); height: calc(32 * var(--u)); margin-left: calc(-81 * var(--u)); border-radius: 999px; pointer-events: auto; }
 .home > .foot .more { transition: opacity .25s, transform .25s; }
 .home > .foot.end .more { opacity: 0; transform: translateY(calc(8 * var(--u))); pointer-events: none; }
-/* 十关都过了：进度长到头，用时牌才出来 */
-.late { animation: late .3s ease-out 1.05s backwards; }
-@keyframes late { from { opacity: 0; } }
 .home svg { display: block; width: 100%; height: 100%; overflow: visible; }
 
 /* ② 信息页 */
