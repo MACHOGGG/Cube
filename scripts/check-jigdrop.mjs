@@ -351,6 +351,7 @@ if (ONE) {
   const p = watch(await ctx.newPage(), '首页');
   await p.goto(JD, { waitUntil: 'load' });
   await p.waitForSelector('.chap');
+  await p.evaluate(() => document.fonts.ready); // 字体是另外下载的，机器慢的时候章节条先出来、字体还在路上
   const ttl = await p.$eval('.title text', (e) => [e.textContent, e.getAttribute('font-size'), getComputedStyle(e).fontFamily, document.fonts.check('700 44px "JD Home"')]);
   check('③a 标志 116 见方、下面是名字 Piece（站长 2027-01-01 的首页设计）：左右居中、离顶 24，44 号 Fraunces、字体载入了',
     near(await rect(p, '.title'), [143, 24, 116, 157]) && ttl[0] === 'Piece' && ttl[1] === '44' && /^"?JD Home"?/.test(ttl[2]) && ttl[3] && (await p.$$('.title svg path')).length === 4, ttl.join(' | '));
@@ -637,7 +638,7 @@ if (ONE) {
   await p.click('#pauseBtn');
   await p.waitForSelector('.ov.pause');
   const pb = await p.$$eval('.ov.pause .ptile span', (e) => e.map((x) => x.textContent));
-  check('⑤j 暂停菜单：顶上用时，骰子是白底的（没过关），三颗键「保存 / 色盲友善 / 重开」，底下「继续」', /^\d\d:\d\d$/.test(await p.$eval('#pTime', (e) => e.textContent)) && pb.join() === '保存,色盲友善,重开' && (await p.$$('.ov.pause .pclock small')).length === 0 && (await dieOf(p, '.phead')) === 'open' && (await p.$eval('#pResume span', (e) => e.textContent)) === '继续', pb.join());
+  check('⑤j 暂停菜单：顶上用时，骰子是白底的（没过关），三颗键「保存并退出 / 色盲友善 / 重开」，底下「继续」', /^\d\d:\d\d$/.test(await p.$eval('#pTime', (e) => e.textContent)) && pb.join() === '保存并退出,色盲友善,重开' && (await p.$$('.ov.pause .pclock small')).length === 0 && (await dieOf(p, '.phead')) === 'open' && (await p.$eval('#pResume span', (e) => e.textContent)) === '继续', pb.join());
   check('⑤k 暂停时计时停住', await (async () => { const a = await G(p, (g) => g.now()); await p.waitForTimeout(400); return Math.abs((await G(p, (g) => g.now())) - a) < 5; })());
   await p.click('#pResume');
   await p.waitForTimeout(100);

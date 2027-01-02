@@ -30,6 +30,7 @@ const HOLD_MS = 650, CLASH_MS = 3000;
 const PICK_MS = 450;
 
 let manifest = null;
+let shop = null; // App 里的购买窗口（piece-app/web/shop.js）；网页版没有这个文件，一直是 null
 const chapters = {}; // 章号 → buildChapter() 的结果
 let store = S.load();
 const st = store.settings;
@@ -382,7 +383,7 @@ async function renderHome(expand) {
     const open = !!ch && info.kind !== 'paid' && openChaps.has(c.number);
     const from = reduced.matches || info.done <= grown.get(c.number) ? undefined : grown.get(c.number);
     if (from != null) grow.push([c.number, from, info.done, info.n]);
-    const label = T.chapter(c.number) + (info.kind === 'soon' ? ' · ' + T.soon : info.kind === 'paid' ? ' · ' + T.paid : info.kind === 'full' ? ' · ' + fmtTime(info.total) : ` · ${info.done}/${info.n}`);
+    const label = T.chapter(c.number) + (info.kind === 'soon' ? ' · ' + T.soon : info.kind === 'paid' ? ' · ' + (shop ? shop.label() : T.paid) : info.kind === 'full' ? ' · ' + fmtTime(info.total) : ` · ${info.done}/${info.n}`);
     rows.push(`<button class="chap" data-n="${c.number}" data-kind="${info.kind}" style="top:${px(y)}" aria-label="${esc(label)}"${ch && info.kind !== 'paid' ? ` aria-expanded="${open}"` : ''}>
       <svg viewBox="${BAR.x} ${y} ${BAR.w} ${BAR.h}" aria-hidden="true">${barSVG(c, ch, info, y, from)}</svg></button>`);
     y += BAR.h;
@@ -468,6 +469,7 @@ async function renderHome(expand) {
       const n = +b.dataset.n, k = b.dataset.kind;
       // 还没有内容的章节：点了说「制作中」（待定）；付费的说付费（占位）。
       if (k === 'soon') { nope(b); toast(T.soon); return; }
+      if (k === 'paid' && shop) { go(`/p/${n}/A`); return; } // App：看得见第一关，上面是购买窗口
       if (k === 'paid') { nope(b); toast(T.paid); return; }
       if (homeBusy) return;
       toggleChap(n);
@@ -649,6 +651,7 @@ function renderInfo() {
     document.documentElement.lang = HTML_LANG[st.lang];
     renderInfo();
   };
+  if (shop && shop.info) shop.info(app.firstElementChild); // App：最底下多一行「隐私政策」
 }
 
 /* ── ③ 游戏页 ───────────────────────────────────────────────────────────── */
@@ -666,16 +669,19 @@ async function renderPlay(n, letter) {
   const li = ch ? ch.levels.findIndex((l) => l.letter === letter) : -1;
   if (li < 0) { location.replace('#/'); return; }
   const st0 = levelState(ch, li);
-  if (st0 === 'locked' || st0 === 'paid') { location.replace('#/c/' + n); return; }
+  const preview = st0 === 'paid' && li === 0 && !!shop; // App 里没买：第一关只能看
+  if (st0 === 'locked' || (st0 === 'paid' && !preview)) { location.replace('#/c/' + n); return; }
   document.documentElement.classList.add('in-game');
   window.scrollTo(0, 0);
-  const game = new Game(ch, ch.levels[li], li);
+  const game = new Game(ch, ch.levels[li], li, preview);
   cleanup = () => game.destroy();
+  if (preview) shop.preview(game);
   if (DEV) devAttach(game);
 }
 
 class Game {
-  constructor(ch, lv, li) {
+  constructor(ch, lv, li, preview = false) {
+    this.preview = preview;
     this.ch = ch; this.lv = lv; this.li = li; this.key = keyOf(ch.number, lv.letter);
     this.die = ch.die ?? li; // 骰子：第几关；今日是几号
     // 这一关的板面和片的标准形：第一章每关同一张板，第二章每关自己一张（engine.buildChapter）。
@@ -689,7 +695,7 @@ class Game {
     this.dealColors();
     this.hist = []; this.fut = [];
     this.picked = new Set(); // 板上长按选中的那几片，一起拖
-    this.paused = false; this.done = false;
+    this.paused = preview; this.done = false; // 只看的时候当作一直暂停着：动不了、不计时
     this.elapsed = 0; this.since = 0;
     this.rec = store.done[this.key]; // 进来之前的记录：有就是「再次挑战」，上方显示现在的用时和最优用时
     this.pos = this.initialPos();
@@ -1276,7 +1282,7 @@ class Game {
    * 之后哪一关都不再出。点一下它、或者开始拖 / 转片，或者 4 秒之后，它自己收起来。
    */
   firstTip() {
-    if (st.tipRotate) return;
+    if (st.tipRotate || this.preview) return;
     st.tipRotate = true;
     persist();
     const el = document.createElement('div');
@@ -1366,7 +1372,7 @@ class Game {
       }
       x.globalAlpha = 1;
       if (t < 4200 && (rockets.some((r) => !r.done) || parts.some((p) => p.l > 0))) requestAnimationFrame(step);
-      else x.clearRect(0, 0, W, H);
+      else cv.width = cv.height = 1; // 放完连画布一起缩掉：iPhone 模拟器上只擦一遍会留下两个小彩点，也省下一整屏的内存
     };
     requestAnimationFrame(step);
     setTimeout(() => { if (!this.dead) sfx('firework'); }, 650); // 第一发炸开的时候
@@ -1562,6 +1568,10 @@ if (/^#?\/?$/.test(location.hash) && !reduced.matches) playSplash(LOGO); // 开�
 (async () => {
   try {
     await loadManifest();
+    if (manifest.paywall && manifest.paywall.enforce && window.Capacitor && window.Capacitor.isNativePlatform()) {
+      shop = await import('./shop.js');
+      shop.boot({ st, store, persist, manifest, esc, icon, L, toast, back, reload: route });
+    }
     if (DEV) { devMod = await import('./dev.js'); devMod.boot({ store, persist, chapters, loadChapter, loadManifest, E, S, fmtTime, go, toast, st, reload: route }); }
     await route();
   } catch (e) {

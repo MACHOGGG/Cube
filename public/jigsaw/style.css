@@ -235,7 +235,9 @@ html[lang="fr"] .tword { font-size: 21px; }
 .ptiles { width: calc(367 * var(--u)); padding: calc(16 * var(--u)); border-radius: var(--r); background: #fff; display: flex; gap: calc(7 * var(--u)); }
 .ptile { flex: 1 1 0; min-width: 0; height: calc(112 * var(--u)); border-radius: var(--r); background: var(--btn); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(8 * var(--u)); font-size: calc(20 * var(--u)); white-space: nowrap; }
 .ptile .ic { width: calc(38 * var(--u)); height: calc(38 * var(--u)); }
+.pause .ptile { font-size: calc(18 * var(--u)); } /* 「保存并退出」五个字，20 号几乎顶到键边，三颗一起小两号 */
 .latin .ptile { font-size: calc(14 * var(--u)); }
+.latin #pSave span { white-space: normal; height: 1lh; } /* 法语「Enregistrer et quitter」一行放不下，折成两行；高度只算一行，第二行往下伸，图案才和旁边两颗齐平 */
 .ptile[aria-pressed="true"] { background: var(--green); box-shadow: inset 0 0 0 calc(3 * var(--u)) rgba(255,255,255,.85); } /* 开着：不只靠颜色，另加一圈白边 */
 /* 首页上点已经过了的一关：先看记录 */
 .ov.ask { position: fixed; touch-action: none; background: rgba(245,198,139,.3); }
