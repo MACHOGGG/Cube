@@ -30,7 +30,7 @@ const HOLD_MS = 650, CLASH_MS = 3000;
 const PICK_MS = 450;
 
 let manifest = null;
-let shop = null; // App 里的购买窗口（jigsaw-app/web/shop.js）；网页版没有这个文件，一直是 null
+let shop = null; // App 里的购买窗口（piece-app/web/shop.js）；网页版没有这个文件，一直是 null
 const chapters = {}; // 章号 → buildChapter() 的结果
 let store = S.load();
 const st = store.settings;

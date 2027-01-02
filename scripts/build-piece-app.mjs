@@ -1,13 +1,14 @@
 /**
- * 拼图独立 App 装的那一份网页：public/jigsaw/ 复制成 jigsaw-app/www/，内容一样、体积更小。
+ * 拼图独立 App 装的那一份网页：public/jigsaw/ 复制成 piece-app/www/，内容一样、体积更小。
  *
- *   npm run jigsaw:ios:sync   # = 这个脚本 + 在 jigsaw-app/ 里 cap sync ios
+ *   npm run piece:ios:sync   # = 这个脚本 + 在 piece-app/ 里 cap sync ios
  *
  * 网页版和 App 用同一份源（public/jigsaw/），www/ 是产物、不进仓库。
  *
  * 名字先用 Piece（站长 2027-01-01，网页首页已改；撞名没查完）。手机桌面上显示的名字只写在一处：
- * jigsaw-app/capacitor.config.json 的 appName；这个脚本把它抄进 Info.plist。
- * Bundle ID（com.slides.jigsaw）故意不含暂名。改它要连 Xcode 工程一起改，在 App Store Connect 建 App 之前定下来。
+ * piece-app/capacitor.config.json 的 appName；这个脚本把它抄进 Info.plist。
+ * Bundle ID（com.piece.shapepuzzle）和商品 ID（它加 .full，在 UnlockPlugin.swift）在 App Store Connect
+ * 建好之后就改不了。2027-01-02 从 com.slides.jigsaw 改过来：站长要 Piece 和 Slides 分开。
  */
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const src = join(root, 'public/jigsaw');
-const app = join(root, 'jigsaw-app');
+const app = join(root, 'piece-app');
 const www = join(app, 'www');
 
 rmSync(www, { recursive: true, force: true });
@@ -54,5 +55,5 @@ const pbx = readFileSync(join(app, 'ios/App/App.xcodeproj/project.pbxproj'), 'ut
 const ids = [...pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].map((m) => m[1]);
 if (!ids.length || ids.some((id) => id !== appId)) throw new Error(`Bundle ID 对不上：capacitor.config.json 是 ${appId}，Xcode 工程是 ${ids.join('、')}`);
 
-console.log(`jigsaw-app/www/ 写好了：${chapters.length} 章 + 今日 ${today.count} 天，显示名「${appName}」，${appId}`);
+console.log(`piece-app/www/ 写好了：${chapters.length} 章 + 今日 ${today.count} 天，显示名「${appName}」，${appId}`);
 if (readFileSync(join(www, 'privacy.html'), 'utf8').includes('【待填写')) console.warn('\n⚠️ 「法律信息」里还有【待填写】：填好之前不要送审，也不要合并上线。\n');

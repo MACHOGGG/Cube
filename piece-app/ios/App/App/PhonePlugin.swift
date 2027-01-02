@@ -2,7 +2,7 @@ import Capacitor
 import UIKit
 import WebKit
 
-/// 网页做不到、要靠手机系统做的两件小事。网页那一头在 jigsaw-app/web/shop.js 的 boot()。
+/// 网页做不到、要靠手机系统做的两件小事。网页那一头在 piece-app/web/shop.js 的 boot()。
 ///   tap   震动：iPhone 的网页没有震动接口（navigator.vibrate），开关开着也不震。
 ///   keep  把存档抄一份进 UserDefaults：网页的 localStorage 在手机空间不够时可能被系统清掉，过关记录就全没了。
 @objc(PhonePlugin)

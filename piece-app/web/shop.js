@@ -1,7 +1,7 @@
 /**
  * App 里的购买窗口：一次付款解锁付费章（从哪一章起看 chapters/index.json 的 paywall）。
  *
- * 只有 App 有这个文件（打包时由 scripts/build-jigsaw-app.mjs 放进 js/），网页版不带、也不锁。真正收钱、查有没有买过的是
+ * 只有 App 有这个文件（打包时由 scripts/build-piece-app.mjs 放进 js/），网页版不带、也不锁。真正收钱、查有没有买过的是
  * 系统商店，经原生插件 Unlock（iPhone：ios/App/App/UnlockPlugin.swift）。以后做安卓，写一个同名、同样四个方法的插件接
  * Google Play 结算就行，这个文件不用改：
  *   status() → { owned }      product() → { price, canBuy }

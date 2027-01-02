@@ -15,7 +15,7 @@
           "locale" : "en_US"
         }
       ],
-      "productID" : "com.slides.jigsaw.full",
+      "productID" : "com.piece.shapepuzzle.full",
       "referenceName" : "All chapters",
       "type" : "NonConsumable"
     }

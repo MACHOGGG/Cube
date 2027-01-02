@@ -1,0 +1,7 @@
+{
+  "name": "piece-app",
+  "private": true,
+  "license": "UNLICENSED",
+  "version": "0.1.0",
+  "description": "Piece· iOS 外壳（网页内容在 ../public/jigsaw/，依赖用仓库根目录那一份）"
+}
