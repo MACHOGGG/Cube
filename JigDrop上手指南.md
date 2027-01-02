@@ -13,6 +13,7 @@ public/jigsaw/
 ├── js/engine.js          规则：几何、契合判定、求解（纯计算）
 ├── js/main.js            界面和流程（首页、信息页、游戏页 + 暂停菜单 + 过关）
 ├── js/dev.js             开发者模式（?dev=1 才载入）
+├── js/paydemo.js         付费示意：列表最底下的第 17 章（只在网页，不进 App）
 ├── js/store.js           本机存档
 ├── js/i18n.js            界面文字（四种语言）
 ├── chapters/index.json   章节清单（第 1–16 章和今日；付费预设从第 7 章起，网页模拟里不锁）

@@ -58,6 +58,7 @@ const E = await import(new URL('../public/jigsaw/js/engine.js', import.meta.url)
 const readJSON = (f) => JSON.parse(readFileSync(new URL('../public/jigsaw/chapters/' + f, import.meta.url), 'utf8'));
 const MAN = readJSON('index.json');
 const NCH = 16;
+const DEMO = 17, REAL = `.chap:not([data-n="${DEMO}"])`; // 最底下那一章是付费示意（js/paydemo.js，只在网页测试端），不在清单里，数章节时不算它
 const RAW = Array.from({ length: NCH }, (_, i) => readJSON(`chapter${i + 1}.json`));
 const CHS = RAW.map((r) => E.buildChapter(r));
 const [ch, ch2, ch3, ch4, ch5, ch6, ch7, ch8, ch9, ch10, ch11, ch12, ch13, ch14, ch15, ch16] = CHS;
@@ -359,13 +360,13 @@ if (ONE) {
   await p.waitForSelector('#todayBtn g');
   const td = await p.$eval('#todayBtn', (e) => [e.textContent, getComputedStyle(e).borderRadius].join());
   check('③b2 「今日」条：233 × 50、左右居中、圆角 12', near(await rect(p, '#todayBtn'), [84.5, 194, 233, 50], 0.6) && td === '今日,12px', td + JSON.stringify(await rect(p, '#todayBtn')));
-  const bars = await p.$$eval('.chap', (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }));
+  const bars = await p.$$eval(REAL, (els) => els.map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }));
   check(`③c ${NCH} 条章节条（第 1–${NCH} 章）：354 × 50、左 24、从 260 开始每条隔 8`, bars.length === NCH && bars.every((b, i) => near(b, [24, 260 + 58 * i, 354, 50])), JSON.stringify(bars.slice(0, 2)));
-  const kinds = await p.$$eval('.chap', (els) => els.map((e) => e.dataset.kind));
+  const kinds = await p.$$eval(REAL, (els) => els.map((e) => e.dataset.kind));
   check('③d 还没玩过：十六章都是白条（第 7 章起预设付费，网页模拟里不锁，不画成浅褐）', kinds.length === NCH && kinds.every((k) => k === 'none'), kinds.join());
   const num = await p.$eval('.chap text', (e) => [e.getAttribute('x'), +e.getAttribute('y') - e.closest('svg').viewBox.baseVal.y, e.getAttribute('font-size'), getComputedStyle(e).fontFamily]);
   check('③e 章节号：44 号 Fraunces（和名字一样大，接近改版前的字高）', num[0] === '40' && Math.abs(num[1] - 40.4) < 0.01 && num[2] === '44' && /^"?JD Home/.test(num[3]), num.join(' | '));
-  const marks = await p.$$eval('.chap', (els) => els.map((e) => { const g = e.querySelector('g'), d = g.querySelector('path').getAttribute('d'); return (d.match(/M/g).length) + '+' + g.querySelectorAll('circle').length; }));
+  const marks = await p.$$eval(REAL, (els) => els.map((e) => { const g = e.querySelector('g'), d = g.querySelector('path').getAttribute('d'); return (d.match(/M/g).length) + '+' + g.querySelectorAll('circle').length; }));
   check('③e2 每章右边的板形小图标：格数 + 球数（十字、六边形是一整块）', marks.join() === '4+0,5+0,4+0,5+0,9+0,9+1,9+0,9+1,16+0,16+1,1+0,1+1,1+0,9+2,9+2,1+2', marks.join());
   // 平滑圆角：形状还是设计图那条曲线（第 1 章条右上角），大小统一成 12（站长 12-30）——设计图那一角长 25.45，按 12 / 0.789 等比例缩
   const ref = [361.549064, 124, 370.238752, 124, 373.509198, 124.928256, 376.768457, 126.671327, 380.027716, 128.414398, 382.585602, 130.972284, 384.328673, 134.231543, 386.071744, 137.490802, 387, 140.761248, 387, 149.450936];
@@ -424,7 +425,7 @@ if (ONE) {
   for (let i = 0; i < 3; i++) await p.click('#row-lang');
   await p.click('#bigI');
   await p.waitForSelector('.home');
-  check('③q 信息页回到首页', (await p.$$('.chap')).length === NCH);
+  check('③q 信息页回到首页', (await p.$$(REAL)).length === NCH);
   // 从一关退出来回到的是 #/c/N：那一章展开着；在下面、被底栏挡住时滚过去
   await p.goto(JD + '#/c/7', { waitUntil: 'load' });
   await p.reload({ waitUntil: 'load' });
@@ -441,7 +442,7 @@ if (ONE) {
   const y1 = await p.evaluate(() => window.scrollY);
   for (let i = 0; i < 12 && !(await p.$eval('.foot', (e) => e.classList.contains('end'))); i++) { await p.click('#moreBtn'); await p.waitForTimeout(500); }
   const y2 = await p.evaluate(() => [window.scrollY, document.documentElement.scrollHeight - window.innerHeight]);
-  const lastBar = await p.$eval(`.chap[data-n="${NCH}"]`, (e) => e.getBoundingClientRect().bottom);
+  const lastBar = await p.$eval(`.chap[data-n="${DEMO}"]`, (e) => e.getBoundingClientRect().bottom);
   check('③s 点三颗圆点：下面的内容滑上来一屏（469，页面没那么长就滑到底）；一直点到底，最后一条停在说明键上面', Math.abs(y1 - Math.min(469, y2[1])) < 2 && y1 > 300 && Math.abs(y2[0] - y2[1]) < 1 && lastBar <= 814 - 12 + 0.5, JSON.stringify([y1, y2, lastBar]));
   const endOp = await p.$eval('#moreBtn', (e) => [e.closest('.foot').classList.contains('end'), getComputedStyle(e).pointerEvents]);
   check('③t 下面没有更多了：三颗圆点藏起来（站长 12-29）', endOp[0] && endOp[1] === 'none', endOp.join());
@@ -469,6 +470,36 @@ if (ONE) {
   await p.waitForTimeout(300);
   const end17 = await p.evaluate(() => [[...document.querySelectorAll('.chap')].at(-1).getBoundingClientRect().bottom, document.querySelector('#infoBtn').getBoundingClientRect().top]);
   check('③w App 里滑到底：最后一条停在说明键上面', end17[0] <= end17[1] + 0.5, end17.join(' / '));
+  await ctx.close();
+}
+// 付费示意（站长 2027-01-02）：网页测试端列表最底下多一章，点开是 App 那个购买窗口；不收钱、什么都不记；App 里没有这一章
+{
+  const ctx = await ctxOf();
+  const p = watch(await ctx.newPage(), '付费示意');
+  await p.goto(JD, { waitUntil: 'load' });
+  const bar = `.chap[data-n="${DEMO}"]`, save = () => p.evaluate(() => { const d = JSON.parse(localStorage.getItem('jigdrop.v1') || '{}'); return JSON.stringify([d.done || {}, d.saves || {}, !!(d.settings && d.settings.purchased)]); });
+  await p.waitForSelector(bar);
+  const had = await save();
+  check('③x 付费示意排在最底下、是锁着的浅褐条', await p.$$eval('.chap', (els) => els.at(-1).dataset.n + els.at(-1).dataset.kind) === DEMO + 'paid');
+  await p.click(bar);
+  await p.waitForSelector('.shop-card');
+  await p.waitForTimeout(400); // 卡片进场的动画
+  const shop = await p.$eval('.shop', (e) => { const r = [...e.children].map((c) => c.getBoundingClientRect()); return { t: e.textContent.replace(/\s+/g, ' '), fits: r.every((b) => b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight) }; });
+  check('③x2 点开是购买窗口：第 7–16 章、100 关、价格、解锁 / 恢复购买 / 返回 / 看第一关，装得下', ['第 7–16 章', '现有 100 关', 'US$2.99', '解锁', '恢复购买', '返回', '看第一关'].every((x) => shop.t.includes(x)) && shop.fits, JSON.stringify(shop));
+  await p.click('#sLook');
+  const gone = (await p.$('.shop')) === null;
+  await p.click('.pc');
+  check('③x3 「看第一关」：窗口收起、看得见板面；一碰又回到窗口，片动不了、不计时', gone && (await p.$('.shop')) !== null && await p.evaluate(() => { const g = window.__jd.game; return g.hist.length === 0 && g.now() === 0; }));
+  await p.click('#sBuy');
+  await p.waitForSelector('.home');
+  check('③x4 点「解锁」：说明没有扣款、回到首页；存档里什么都没多，这一章照样锁着、还能再看', (await p.$eval('.toast', (e) => e.textContent)) === '效果示意，没有扣款' && (await save()) === had && (await p.$eval(bar, (e) => e.dataset.kind)) === 'paid', await save());
+  const q = watch(await ctx.newPage(), 'App 里没有付费示意');
+  const asked = [];
+  q.on('request', (x) => { if (x.url().includes('paydemo')) asked.push(x.url()); });
+  await q.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, Plugins: {} }; });
+  await q.goto(JD, { waitUntil: 'load' });
+  await q.waitForSelector('.chap');
+  check('③x5 App 里没有这一章，也不去取那个文件', (await q.$$('.chap')).length === NCH && !asked.length, asked.join());
   await ctx.close();
 }
 
