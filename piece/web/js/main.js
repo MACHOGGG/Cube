@@ -1372,7 +1372,7 @@ class Game {
       }
       x.globalAlpha = 1;
       if (t < 4200 && (rockets.some((r) => !r.done) || parts.some((p) => p.l > 0))) requestAnimationFrame(step);
-      else x.clearRect(0, 0, W, H);
+      else cv.width = cv.height = 1; // 放完连画布一起缩掉：iPhone 模拟器上只擦一遍会留下两个小彩点，也省下一整屏的内存
     };
     requestAnimationFrame(step);
     setTimeout(() => { if (!this.dead) sfx('firework'); }, 650); // 第一发炸开的时候
