@@ -12,10 +12,10 @@
  * st.purchased 只是上一次问到的结果，先拿它画首页，免得每次冷启等商店；商店一答就以商店为准（退款之后会重新锁上）。
  */
 const T = {
-  zhHans: { range: (a, b) => `第 ${a}–${b} 章`, more: '（持续更新中）', sub: (n) => `现有 ${n} 关，一次付款`, buy: '解锁', restore: '恢复购买', look: '看第一关', owned: '已解锁', pending: '等待批准', none: '没有可恢复的购买', offline: '暂时连不上商店', blocked: '这台设备不允许购买', failed: '没有完成，请再试一次', privacy: '隐私政策' },
-  zhHant: { range: (a, b) => `第 ${a}–${b} 章`, more: '（持續更新中）', sub: (n) => `現有 ${n} 關，一次付款`, buy: '解鎖', restore: '恢復購買', look: '看第一關', owned: '已解鎖', pending: '等待批准', none: '沒有可恢復的購買', offline: '暫時連不上商店', blocked: '這台裝置不允許購買', failed: '沒有完成，請再試一次', privacy: '隱私權政策' },
-  en: { range: (a, b) => `Chapters ${a}–${b}`, more: ' (more to come)', sub: (n) => `${n} levels now, one payment`, buy: 'Unlock', restore: 'Restore purchase', look: 'Preview', owned: 'Unlocked', pending: 'Waiting for approval', none: 'No purchase to restore', offline: 'Store unavailable', blocked: 'Purchases are not allowed', failed: 'Not completed. Try again.', privacy: 'Privacy Policy' },
-  fr: { range: (a, b) => `Chapitres ${a} à ${b}`, more: ' (d’autres à venir)', sub: (n) => `${n} niveaux actuels, un seul paiement`, buy: 'Débloquer', restore: 'Restaurer l’achat', look: 'Aperçu', owned: 'Débloqué', pending: 'En attente d’accord', none: 'Aucun achat à restaurer', offline: 'Boutique indisponible', blocked: 'Achats non autorisés', failed: 'Échec. Réessayez.', privacy: 'Confidentialité' },
+  zhHans: { range: (a, b) => `第 ${a}–${b} 章`, more: '（持续更新中）', sub: (n) => `现有 ${n} 关，一次付款`, buy: '解锁', restore: '恢复购买', look: '看第一关', owned: '已解锁', pending: '等待批准', none: '没有可恢复的购买', offline: '暂时连不上商店', blocked: '这台设备不允许购买', failed: '没有完成，请再试一次', privacy: '隐私政策', legal: '法律信息' },
+  zhHant: { range: (a, b) => `第 ${a}–${b} 章`, more: '（持續更新中）', sub: (n) => `現有 ${n} 關，一次付款`, buy: '解鎖', restore: '恢復購買', look: '看第一關', owned: '已解鎖', pending: '等待批准', none: '沒有可恢復的購買', offline: '暫時連不上商店', blocked: '這台裝置不允許購買', failed: '沒有完成，請再試一次', privacy: '隱私權政策', legal: '法律資訊' },
+  en: { range: (a, b) => `Chapters ${a}–${b}`, more: ' (more to come)', sub: (n) => `${n} levels now, one payment`, buy: 'Unlock', restore: 'Restore purchase', look: 'Preview', owned: 'Unlocked', pending: 'Waiting for approval', none: 'No purchase to restore', offline: 'Store unavailable', blocked: 'Purchases are not allowed', failed: 'Not completed. Try again.', privacy: 'Privacy Policy', legal: 'Legal Information' },
+  fr: { range: (a, b) => `Chapitres ${a} à ${b}`, more: ' (d’autres à venir)', sub: (n) => `${n} niveaux actuels, un seul paiement`, buy: 'Débloquer', restore: 'Restaurer l’achat', look: 'Aperçu', owned: 'Débloqué', pending: 'En attente d’accord', none: 'Aucun achat à restaurer', offline: 'Boutique indisponible', blocked: 'Achats non autorisés', failed: 'Échec. Réessayez.', privacy: 'Confidentialité', legal: 'Mentions légales' },
 };
 // 样式跟站长 12-30 定的那套弹窗：白卡、绿色主键、底下两颗横排键、章节色、圆体数字，圆角一律 --r。尺寸是设计图像素 × --u。
 const CSS = `
@@ -36,10 +36,12 @@ const CSS = `
 .shop .rbtn { flex: 1; transition: scale .15s; }
 .shop button:active { scale: .95; }
 .shop-busy .shop-buy, .shop-busy .shop-r { opacity: .5; pointer-events: none; }
-.priv-link { position: absolute; top: calc(690 * var(--u)); left: 50%; transform: translateX(-50%); min-height: 44px; padding: 0 20px; font-size: calc(16 * var(--u)); color: var(--dark); }
+.priv-row { position: absolute; top: calc(690 * var(--u)); left: 0; right: 0; display: flex; justify-content: center; }
+.priv-link { min-height: 44px; padding: 0 14px; font-size: calc(16 * var(--u)); color: var(--dark); }
 .priv { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--cream); color: var(--ink); font: 17px/1.6 system-ui, sans-serif; padding: calc(env(safe-area-inset-top, 0px) + 76px) 20px calc(env(safe-area-inset-bottom, 0px) + 32px); }
 .priv h2 { font-size: 22px; margin: 0 0 8px; }
-.priv a { color: inherit; }
+.priv a { color: inherit; overflow-wrap: anywhere; }
+.priv .mit { margin-top: 24px; font-size: 13px; }
 .priv .rbtn { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 13 * var(--u)); left: calc(30 * var(--u)); width: calc(54 * var(--u)); height: calc(54 * var(--u)); min-width: 44px; min-height: 44px; color: #fff; }
 @keyframes shopCard { from { opacity: 0; transform: translateY(12px); } }
 /* 各自漂着 → 像磁铁：先慢慢靠近、转正，越近越快，贴上时轻轻弹开一点点又吸回去 → 停一会儿 → 慢慢散开。
@@ -102,19 +104,24 @@ export function boot(a) {
   });
   store.status().then((r) => setOwned(r.owned)).catch(() => { /* 问不到就照上一次的结果 */ });
 }
-/** 说明页最底下的「隐私政策」：苹果要求 App 里面也点得到（审核指南 5.1.1(i)）。 */
+/** 说明页最底下的「隐私政策」「法律信息」：苹果要求 App 里也点得到隐私政策（审核指南 5.1.1(i)），法国要求写明发布者。两页都取自 privacy.html。 */
 export function info(screen) {
-  const b = Object.assign(document.createElement('button'), { className: 'priv-link', id: 'privBtn', textContent: w().privacy });
-  b.onclick = async () => {
-    const doc = new DOMParser().parseFromString(await (await fetch('privacy.html')).text(), 'text/html');
-    const el = Object.assign(document.createElement('div'), { className: 'priv' });
-    el.append(doc.querySelector(`section[lang="${document.documentElement.lang}"]`));
-    el.insertAdjacentHTML('beforeend', `<button class="rbtn" aria-label="${api.esc(api.L().back)}">${api.icon('back', 24)}</button>`);
-    el.querySelector('.rbtn').onclick = () => el.remove();
-    screen.append(el);
-  };
-  screen.append(b);
-  screen.style.height = 'calc(660 * var(--u))';
+  const row = Object.assign(document.createElement('div'), { className: 'priv-row' });
+  for (const k of ['privacy', 'legal']) {
+    const b = Object.assign(document.createElement('button'), { className: 'priv-link', id: k + 'Btn', textContent: w()[k] });
+    b.onclick = async () => {
+      const doc = new DOMParser().parseFromString(await (await fetch('privacy.html')).text(), 'text/html');
+      const el = Object.assign(document.createElement('div'), { className: 'priv' });
+      el.append(doc.querySelector(`section[lang="${document.documentElement.lang}"] .${k}`));
+      if (k === 'legal') el.append(doc.querySelector('.mit'));
+      el.insertAdjacentHTML('beforeend', `<button class="rbtn" aria-label="${api.esc(api.L().back)}">${api.icon('back', 24)}</button>`);
+      el.querySelector('.rbtn').onclick = () => el.remove();
+      screen.append(el);
+    };
+    row.append(b);
+  }
+  screen.append(row);
+  screen.style.height = 'calc(750 * var(--u))';
 }
 
 /** 首页深灰条读给读屏软件听的那一句。 */

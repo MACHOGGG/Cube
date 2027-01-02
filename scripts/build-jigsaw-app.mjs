@@ -55,3 +55,4 @@ const ids = [...pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].map((m) =
 if (!ids.length || ids.some((id) => id !== appId)) throw new Error(`Bundle ID 对不上：capacitor.config.json 是 ${appId}，Xcode 工程是 ${ids.join('、')}`);
 
 console.log(`jigsaw-app/www/ 写好了：${chapters.length} 章 + 今日 ${today.count} 天，显示名「${appName}」，${appId}`);
+if (readFileSync(join(www, 'privacy.html'), 'utf8').includes('【待填写')) console.warn('\n⚠️ 「法律信息」里还有【待填写】：填好之前不要送审，也不要合并上线。\n');
