@@ -21,7 +21,7 @@ const www = join(app, 'www');
 
 rmSync(www, { recursive: true, force: true });
 // 开发者模式（?dev=1）App 里进不去——没有地址栏，那一份脚本就不带。main.js 只在 ?dev=1 时才去取它。
-cpSync(src, www, { recursive: true, filter: (p) => p !== join(src, 'js', 'dev.js') });
+cpSync(src, www, { recursive: true, filter: (p) => ![join(src, 'js', 'dev.js'), join(src, 'js', 'paydemo.js')].includes(p) }); // 开发者面板、网页的付费示意，App 里都不带
 
 // 清单里写了的章节文件、「今日」的每一天，一份都不能少（App 里全在本机，离线也能玩）。
 const manifest = JSON.parse(readFileSync(join(www, 'chapters/index.json'), 'utf8'));
