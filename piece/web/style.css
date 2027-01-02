@@ -1,5 +1,5 @@
 /*
- * JigDrop（暂名）网页模拟的样式。尺寸都是设计图上的像素 × --u（屏幕宽 / 402，电脑上封顶 1，由 main.js 设）。
+ * Piece 网页模拟的样式。尺寸都是设计图上的像素 × --u（屏幕宽 / 402，电脑上封顶 1，由 main.js 设）。
  *
  * 颜色：设计图（Sketch 导出的 SVG）里写的是 Display P3 色值，站长给的十六进制是同一组数字。支持 P3 的屏幕（iPhone、Mac）
  * 上用 P3 原值，和设计稿里看到的一样；不支持的退回十六进制。要改成一律按十六进制（sRGB）显示，删掉下面那段 @supports。
@@ -22,9 +22,9 @@
   --c13: #088432; --c14: #AC7CD8; --c15: #329EAF; --c16: #372D50; --ctoday: var(--title); /* 第 13–16 章；今日用标题那种蓝 */
   /* 首页（站长 2027-01-01 的设计）：米色底、名字的深色；没内容 / 付费的浅褐条和上面的字、图标 */
   --cream: #F5EDDA; --ink: #2E2430; --lock: #E6DCC4; --lockn: #8C7F78; --lockm: #9C9084;
-  --home: "JD Home", var(--cjk);
+  --home: "Piece Home", var(--cjk);
   --clash: #FF3B30;  /* 对不上的边：呼吸红光 */
-  --round: "Chalkboard SE", "ChalkboardSE-Bold", "JD Round", "Comic Sans MS", cursive;
+  --round: "Chalkboard SE", "ChalkboardSE-Bold", "Piece Round", "Comic Sans MS", cursive;
   --cjk: "PingFang SC", "PingFang TC", "STHeiti", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif;
 }
 @supports (color: color(display-p3 1 1 1)) {
@@ -45,13 +45,13 @@
 }
 /* Chalkboard SE 是苹果的系统字体（iPhone、Mac 自带），网页上不能随附。别的系统上退到 Comic Neue（开源 OFL，fonts/OFL.txt）。 */
 @font-face {
-  font-family: "JD Round";
+  font-family: "Piece Round";
   src: local("Chalkboard SE Bold"), local("ChalkboardSE-Bold"), url("fonts/ComicNeue-Bold.woff2") format("woff2");
   font-weight: 700;
   font-display: swap;
 }
 /* 首页的名字、章号、「今日」：Fraunces Bold（开源 OFL，fonts/OFL-Fraunces.txt），只留用得到的那几个字。中文没有，退到系统的粗体。 */
-@font-face { font-family: "JD Home"; src: url("fonts/Fraunces-Bold-subset.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Piece Home"; src: url("fonts/Fraunces-Bold-subset.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; background: var(--sand); }

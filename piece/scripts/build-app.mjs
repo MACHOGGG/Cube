@@ -1,12 +1,12 @@
 /**
- * 拼图独立 App 装的那一份网页：public/jigsaw/ 复制成 piece-app/www/，内容一样、体积更小。
+ * 拼图独立 App 装的那一份网页：piece/web/ 复制成 piece/app/www/，内容一样、体积更小。
  *
- *   npm run piece:ios:sync   # = 这个脚本 + 在 piece-app/ 里 cap sync ios
+ *   cd piece && npm run ios:sync   # = 这个脚本 + 在 app/ 里 cap sync ios
  *
- * 网页版和 App 用同一份源（public/jigsaw/），www/ 是产物、不进仓库。
+ * 网页版和 App 用同一份源（piece/web/），www/ 是产物、不进仓库。
  *
  * 名字先用 Piece（站长 2027-01-01，网页首页已改；撞名没查完）。手机桌面上显示的名字只写在一处：
- * piece-app/capacitor.config.json 的 appName；这个脚本把它抄进 Info.plist。
+ * piece/app/capacitor.config.json 的 appName；这个脚本把它抄进 Info.plist。
  * Bundle ID（com.piece.shapepuzzle）和商品 ID（它加 .full，在 UnlockPlugin.swift）在 App Store Connect
  * 建好之后就改不了。2027-01-02 从 com.slides.jigsaw 改过来：站长要 Piece 和 Slides 分开。
  */
@@ -15,8 +15,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const src = join(root, 'public/jigsaw');
-const app = join(root, 'piece-app');
+const src = join(root, 'web');
+const app = join(root, 'app');
 const www = join(app, 'www');
 
 rmSync(www, { recursive: true, force: true });
@@ -34,7 +34,7 @@ if (missing.length) throw new Error(`缺关卡文件：${missing.join('、')}`);
 manifest.paywall.enforce = true;
 writeFileSync(join(www, 'chapters/index.json'), JSON.stringify(manifest));
 cpSync(join(app, 'web/shop.js'), join(www, 'js/shop.js'));
-cpSync(join(root, 'public/piece-privacy.html'), join(www, 'privacy.html')); // App 里离线也看得到
+cpSync(join(root, 'privacy.html'), join(www, 'privacy.html')); // App 里离线也看得到
 
 // 有缩进、换行的关卡文件，App 里去掉它们：数据一个不变，网页那一份不动。
 for (const f of files) {
@@ -55,5 +55,5 @@ const pbx = readFileSync(join(app, 'ios/App/App.xcodeproj/project.pbxproj'), 'ut
 const ids = [...pbx.matchAll(/PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);/g)].map((m) => m[1]);
 if (!ids.length || ids.some((id) => id !== appId)) throw new Error(`Bundle ID 对不上：capacitor.config.json 是 ${appId}，Xcode 工程是 ${ids.join('、')}`);
 
-console.log(`piece-app/www/ 写好了：${chapters.length} 章 + 今日 ${today.count} 天，显示名「${appName}」，${appId}`);
+console.log(`piece/app/www/ 写好了：${chapters.length} 章 + 今日 ${today.count} 天，显示名「${appName}」，${appId}`);
 if (readFileSync(join(www, 'privacy.html'), 'utf8').includes('【待填写')) console.warn('\n⚠️ 「法律信息」里还有【待填写】：填好之前不要送审，也不要合并上线。\n');

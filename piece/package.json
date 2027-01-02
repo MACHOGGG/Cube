@@ -1,0 +1,20 @@
+{
+  "name": "piece",
+  "private": true,
+  "license": "UNLICENSED",
+  "version": "0.1.0",
+  "description": "Piece · 拼图游戏（网页测试版 + iPhone App）",
+  "type": "module",
+  "scripts": {
+    "serve": "node scripts/serve.mjs 8872",
+    "check": "node scripts/check.mjs http://localhost:8872/",
+    "ios:sync": "node scripts/build-app.mjs && cd app && cap sync ios",
+    "ios": "npm run ios:sync && cd app && cap open ios"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.5.0",
+    "@capacitor/core": "^8.5.0",
+    "@capacitor/ios": "^8.5.0",
+    "playwright": "^1.62.1"
+  }
+}

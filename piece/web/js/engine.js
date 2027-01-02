@@ -1,7 +1,7 @@
 /**
- * JigDrop（暂名）引擎：纯计算，不碰 DOM。
+ * Piece 引擎：纯计算，不碰 DOM。
  *
- * 浏览器里 main.js 用它，门（scripts/check-jigdrop.mjs）在 node 里直接 import 它——所以这个文件里不许出现
+ * 浏览器里 main.js 用它，门（piece/scripts/check.mjs）在 node 里直接 import 它——所以这个文件里不许出现
  * document / window / localStorage。以后打包成 App 也原样搬过去。
  *
  * 数据约定照第 2 版关卡数据（站长 12-29 交来的《JigDrop_关卡设计_v2》，chapters/chapterN.json 原样拷进来，一个字没改）：

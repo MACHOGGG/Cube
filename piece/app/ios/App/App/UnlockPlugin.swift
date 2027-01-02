@@ -3,7 +3,7 @@ import StoreKit
 import UIKit
 
 /// 一次付款解锁付费章（非消耗型商品），直接用系统自带的 StoreKit 2，不经第三方、不要服务器。
-/// 网页那一头是 piece-app/web/shop.js，四个方法和一个事件写在那个文件开头。
+/// 网页那一头是 piece/app/web/shop.js，四个方法和一个事件写在那个文件开头。
 ///
 /// 有没有买过不自己记账：每次问 `Transaction.currentEntitlements`——换手机、重装之后它自己就有，退款之后它自己就没了。
 @objc(UnlockPlugin)

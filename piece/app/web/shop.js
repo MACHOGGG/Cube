@@ -1,7 +1,7 @@
 /**
  * App 里的购买窗口：一次付款解锁付费章（从哪一章起看 chapters/index.json 的 paywall）。
  *
- * 只有 App 有这个文件（打包时由 scripts/build-piece-app.mjs 放进 js/），网页版不带、也不锁。真正收钱、查有没有买过的是
+ * 只有 App 有这个文件（打包时由 piece/scripts/build-app.mjs 放进 js/），网页版不带、也不锁。真正收钱、查有没有买过的是
  * 系统商店，经原生插件 Unlock（iPhone：ios/App/App/UnlockPlugin.swift）。以后做安卓，写一个同名、同样四个方法的插件接
  * Google Play 结算就行，这个文件不用改：
  *   status() → { owned }      product() → { price, canBuy }
@@ -95,12 +95,12 @@ export function boot(a) {
   // 切到后台：iPhone 随时会把后台的 App 关掉。正在拼的这一局先存下（等于按了一次「保存」，不离开），再把存档抄一份给系统留底。
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) return;
-    const g = window.__jd.game, { saves } = api.store;
+    const g = window.__piece.game, { saves } = api.store;
     if (g && !g.preview && !g.done && (g.hist.length || saves[g.key])) {
       saves[g.key] = { pos: g.snapshot(), elapsed: g.now() };
       api.persist();
     }
-    phone.keep({ data: localStorage.getItem('jigdrop.v1') });
+    phone.keep({ data: localStorage.getItem('piece.v1') });
   });
   store.status().then((r) => setOwned(r.owned)).catch(() => { /* 问不到就照上一次的结果 */ });
 }
@@ -136,7 +136,7 @@ function setOwned(owned) {
   api.st.purchased = !!owned;
   api.persist();
   // 正在玩的那一局不打断：退款的话，出来之后才锁上。
-  const g = window.__jd.game;
+  const g = window.__piece.game;
   if (!g || g.preview) api.reload();
 }
 

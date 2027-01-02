@@ -1,0 +1,50 @@
+# Piece（piece/）自己的检查，和 Slides 的 ci.yml 分开：只改 Slides 不跑这一条。四份并排跑，每份量什么见 piece/scripts/check.mjs 开头。
+# ⚠️ 两个游戏现在还是一起上线，而 ci.yml 的 promote 只看 Slides 的门：合并 Piece 的改动之前，要自己看这一条绿没绿。
+name: Piece
+
+on:
+  push:
+    branches-ignore: [production]
+    paths: ['piece/**', '.github/workflows/piece.yml']
+  pull_request:
+    paths: ['piece/**', '.github/workflows/piece.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  piece:
+    name: piece (${{ matrix.part }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    defaults:
+      run:
+        working-directory: piece
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: piece/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: 把 chromium 摆到门写死的那个路径上
+        run: |
+          real=$(node -e "console.log(require('playwright').chromium.executablePath())")
+          test -x "$real"
+          sudo mkdir -p /opt/pw-browsers
+          sudo ln -sfn "$real" /opt/pw-browsers/chromium
+      - name: App 那一份网页打得出来
+        if: matrix.part == 1
+        run: node scripts/build-app.mjs
+      - name: 门
+        run: |
+          node scripts/serve.mjs 8872 &
+          curl -sf --retry 20 --retry-connrefused --retry-delay 1 http://localhost:8872/piece-test/ > /dev/null
+          npm run check -- ${{ matrix.part }}

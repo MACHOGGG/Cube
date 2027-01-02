@@ -1,19 +1,18 @@
 /**
- * JigDrop（暂名）网页模拟：play-slides.com/jigsaw/（public/jigsaw/）。2026-12-31 起是第 3 版关卡：十六章、每章十关（A–J），
+ * Piece 网页模拟：play-slides.com/piece-test/（piece/web/）。2026-12-31 起是第 3 版关卡：十六章、每章十关（A–J），
  * 另有「今日」一百六十关（每天一关）——三角 4 片、三角一列（5–9 格）、方块 2×2、方块一列（5–8 格）、大三角 1-3-5、
  * 大三角 + 小球、方块 3×3、方块 3×3 + 小球、方块 4×4、方块 4×4 + 小球、十字形（每行 2-2-6-2-2 格）、十字形 + 小球、正六边形、大三角 + 两球、
  * 3×3 + 两球、十字形 + 两球。
  *
- *   npm run build
- *   node scripts/dev-server.mjs 8872 dist &
- *   node scripts/check-jigdrop.mjs http://localhost:8872/        # 全跑
- *   node scripts/check-jigdrop.mjs http://localhost:8872/ 1      # 只跑第一份：① ② ③ 第一章 ⑦ ⑧ ⑩ 第二、三章
- *   node scripts/check-jigdrop.mjs http://localhost:8872/ 2      # 只跑第二份：第四到七章，第 1–7 章的 ⑭ ⑱
- *   node scripts/check-jigdrop.mjs http://localhost:8872/ 3      # 只跑第三份：第八到十二章，第 8–12 章的 ⑭ ⑱
- *   node scripts/check-jigdrop.mjs http://localhost:8872/ 4      # 只跑第四份：第十三到十六章，今日，这几样的 ⑭ ⑱
- *   （CI 里四份是 ci-browser.mjs 的四道，分在不同的片里。）
+ *   cd piece && npm run serve &              # http://localhost:8872/
+ *   node piece/scripts/check.mjs http://localhost:8872/        # 全跑
+ *   node piece/scripts/check.mjs http://localhost:8872/ 1      # 只跑第一份：① ② ③ 第一章 ⑦ ⑧ ⑩ 第二、三章
+ *   node piece/scripts/check.mjs http://localhost:8872/ 2      # 只跑第二份：第四到七章，第 1–7 章的 ⑭ ⑱
+ *   node piece/scripts/check.mjs http://localhost:8872/ 3      # 只跑第三份：第八到十二章，第 8–12 章的 ⑭ ⑱
+ *   node piece/scripts/check.mjs http://localhost:8872/ 4      # 只跑第四份：第十三到十六章，今日，这几样的 ⑭ ⑱
+ *   （CI 里四份并排跑，见 .github/workflows/piece.yml。）
  *
- * 这一页是另一款游戏（以后打包成 App），和 Slides 无关。原来那张拼图测试页挪到了 /jigsaw-old/（check-jigsaw 守着它）。
+ * 这一页是另一款游戏（以后打包成 App），和 Slides 无关：门、服务器、依赖都在 piece/ 里。
  *
  *   ① 纯 node：引擎对十六章和今日一百六十关的数据——每片的整片轮廓按顺序经过片的顶点、凸凹的方向对；有固定片的关只有 1 种解（同一片转了看起来
  *     一样的不重复算），没固定片的两关（1-B、3-B）= 答案 + 整块板转过的几种；固定片拿掉任何一片答案就不唯一；干扰片用不上；
@@ -46,7 +45,7 @@ import { readFileSync } from 'node:fs';
 const BASE = (process.argv[2] || 'http://localhost:8872/').replace(/\/?$/, '/');
 const PART = process.argv[3] || 'all';
 const ONE = PART === 'all' || PART === '1', TWO = PART === 'all' || PART === '2', THREE = PART === 'all' || PART === '3', FOUR = PART === 'all' || PART === '4';
-const JD = BASE + 'jigsaw/';
+const JD = BASE + 'piece-test/';
 let fail = 0;
 const check = (n, ok, extra = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${n}${extra ? '  ' + extra : ''}`);
@@ -54,8 +53,8 @@ const check = (n, ok, extra = '') => {
 };
 
 // ── ① 引擎 × 十六章和今日的数据（纯 node）──────────────────────────────────────────────
-const E = await import(new URL('../public/jigsaw/js/engine.js', import.meta.url));
-const readJSON = (f) => JSON.parse(readFileSync(new URL('../public/jigsaw/chapters/' + f, import.meta.url), 'utf8'));
+const E = await import(new URL('../web/js/engine.js', import.meta.url));
+const readJSON = (f) => JSON.parse(readFileSync(new URL('../web/chapters/' + f, import.meta.url), 'utf8'));
 const MAN = readJSON('index.json');
 const NCH = 16;
 const RAW = Array.from({ length: NCH }, (_, i) => readJSON(`chapter${i + 1}.json`));
@@ -206,29 +205,29 @@ if (ONE) {
 
 // ── ② 页面文件 ──────────────────────────────────────────────────────────────────
 {
-  const html = readFileSync(new URL('../public/jigsaw/index.html', import.meta.url), 'utf8');
-  const css = readFileSync(new URL('../public/jigsaw/style.css', import.meta.url), 'utf8');
-  const js = ['main.js', 'engine.js', 'dev.js', 'store.js', 'i18n.js'].map((f) => readFileSync(new URL('../public/jigsaw/js/' + f, import.meta.url), 'utf8')).join('\n');
+  const html = readFileSync(new URL('../web/index.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../web/style.css', import.meta.url), 'utf8');
+  const js = ['main.js', 'engine.js', 'dev.js', 'store.js', 'i18n.js'].map((f) => readFileSync(new URL('../web/js/' + f, import.meta.url), 'utf8')).join('\n');
   check('②a 资源一律相对路径（js/main.js、style.css），以后打包成 App 原样搬', /src: 'js\/main\.js'/.test(html) && /href: 'style\.css'/.test(html) && !/(src|href)(="|: ')\//.test(html));
   check('②b 不连外部网址（不拉 Google 字体之类；小图标里那句 SVG 命名空间不算）', !/https?:\/\//.test(html.replace(/xmlns='http:\/\/www\.w3\.org\/2000\/svg'/g, '') + css + js.replace(/\/\/.*$/gm, '')));
   // 章节色和配色（12-30）：每章各有一种、互不重复；每套颜色数一样多（少一种，发到那一种的片在那一套里就没有颜色）。
   const chapHex = Array.from({ length: NCH }, (_, i) => (css.match(new RegExp(`--c${i + 1}: (#[0-9A-F]{6});`)) || [])[1]);
   check('②c2 十六章各有自己的颜色，互不重复', chapHex.every(Boolean) && new Set(chapHex).size === NCH, chapHex.join());
-  const mainJs = readFileSync(new URL('../public/jigsaw/js/main.js', import.meta.url), 'utf8');
+  const mainJs = readFileSync(new URL('../web/js/main.js', import.meta.url), 'utf8');
   const sets = [/const BASE = (\[.*\]);/, /^ {2}2: (\[.*\]),$/m, /const CB_COLORS = (\[.*\]);/].map((re) => (((mainJs.match(re) || [])[1] || '').match(/#[0-9A-F]{6}/g) || []));
   check('②c3 三套配色各 17 种、同一套里不重复', sets.every((s) => s.length === 17 && new Set(s).size === 17), sets.map((s) => s.length).join());
   check('②c 设计图的六个色号都在样式里', ['#F5C68B', '#555555', '#3C4D8B', '#3D7846', '#C2C2C2', '#868A9A'].every((c) => css.includes(c)));
   check('②d 数字 / 字母用 Chalkboard SE（别的系统退到随附的开源字体）', /--round:\s*"Chalkboard SE"/.test(css) && /fonts\/ComicNeue-Bold\.woff2/.test(css));
   check('②f 板上不再有起点边：样式和脚本里都没有 startln（v2 修改说明第二节）', !/startln|start_edges|startPlacement|flatMisplaced/.test(css + js.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '')));
   check('②g 片所在的那几层不裁（不写 overflow: hidden；v2 修改说明第五节第 1 条）', !/\.(game|layer|pc|hand)\b[^{]*\{[^}]*overflow:\s*hidden/.test(css));
-  check('②e engine.js 不碰 DOM（node 里能直接跑，门 ① 就是这么跑的）', !/\b(document|window|localStorage)\./.test(readFileSync(new URL('../public/jigsaw/js/engine.js', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')));
+  check('②e engine.js 不碰 DOM（node 里能直接跑，门 ① 就是这么跑的）', !/\b(document|window|localStorage)\./.test(readFileSync(new URL('../web/js/engine.js', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')));
 }
 
 // ── 浏览器 ──────────────────────────────────────────────────────────────────────
 const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium' });
 const errs = [];
 const PHONE = { viewport: { width: 402, height: 874 }, hasTouch: true, deviceScaleFactor: 1 };
-async function ctxOf(opts = PHONE, ls = { slides_lang: 'zhHans' }) {
+async function ctxOf(opts = PHONE, ls = { 'piece.v1': JSON.stringify({ settings: { lang: 'zhHans' } }) }) {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', ...opts });
   await ctx.addInitScript((kv) => {
     if (sessionStorage.getItem('gate_primed') === '1') return;
@@ -246,8 +245,8 @@ function watch(p, tag) {
 const rect = (p, sel) => p.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 10) / 10); });
 const near = (a, b, tol = 1) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= tol);
 
-/** 这一局的状态（main.js 挂在 window.__jd.game 上，只读）。 */
-const G = (p, fn, arg) => p.evaluate(([f, a]) => { const g = window.__jd.game; return g ? new Function('g', 'a', 'E', `return (${f})(g, a, E)`)(g, a, window.__jd.E) : null; }, [fn.toString(), arg]);
+/** 这一局的状态（main.js 挂在 window.__piece.game 上，只读）。 */
+const G = (p, fn, arg) => p.evaluate(([f, a]) => { const g = window.__piece.game; return g ? new Function('g', 'a', 'E', `return (${f})(g, a, E)`)(g, a, window.__piece.E) : null; }, [fn.toString(), arg]);
 // 游戏里的坐标从 #game 的左上角量起（main.js gpt()）；屏幕比设计图宽时 #game 摆在中间，鼠标要按窗口坐标点，所以加上它的左、上。
 // 原先没加：手机尺寸下差十来个像素还点得中，电脑尺寸下（1280 宽，差四百多）点到空白处——第三章的 ⑦e 才拖到电脑尺寸上，露出来。
 const centerOf = (p, id) => G(p, (g, id) => { const r = g.el.getBoundingClientRect(), c = g.target(id).c; return [c[0] + r.left, c[1] + r.top]; }, id);
@@ -269,9 +268,9 @@ async function dragTo(p, id, to) {
   await waitStill(p);
 }
 /** 等到这一关真的开出来了。route() 先 await 读章节清单才换页，所以网址变了、屏幕上有 .pc 的时候，上一关那一局的 DOM 和
- *  __jd.game 可能还在——CI 机器慢，D 关头一片就拖到了 C 关那一局上，⑤j 存进去一个空盘（2026-12-27 CI 第一跑红在这儿）。 */
+ *  __piece.game 可能还在——CI 机器慢，D 关头一片就拖到了 C 关那一局上，⑤j 存进去一个空盘（2026-12-27 CI 第一跑红在这儿）。 */
 async function inLevel(p, letter, n = 1) {
-  await p.waitForFunction((k) => { const g = window.__jd.game; return !!(g && g.key === k && g.el && g.el.isConnected && !g.done && g.el.querySelector('.pc')); }, `${n}-${letter}`, { timeout: 10000 });
+  await p.waitForFunction((k) => { const g = window.__piece.game; return !!(g && g.key === k && g.el && g.el.isConnected && !g.done && g.el.querySelector('.pc')); }, `${n}-${letter}`, { timeout: 10000 });
   await p.waitForTimeout(100);
 }
 /** 手牌区里点着转，转到「原样放进第 i 格、旋转值正好是 r」的那个角度（放片时不再替玩家转，所以得先转好）。 */
@@ -295,7 +294,7 @@ async function putPiece(p, id, i, r) {
 /** 放不进那一下：片停一下（650 毫秒）就落回去。 */
 /** 一颗骰子是哪一种：白底章节色点（open）还是章节色底白点（done）。 */
 const dieOf = (p, sel) => p.$eval(sel + ' .die', (e) => (e.querySelector('path').getAttribute('fill') === '#fff' ? 'open' : e.querySelector('circle').getAttribute('fill') === '#fff' ? 'done' : '?'));
-const settled = (p) => p.waitForFunction(() => !window.__jd.game.held, null, { timeout: 3000 });
+const settled = (p) => p.waitForFunction(() => !window.__piece.game.held, null, { timeout: 3000 });
 /** 照一种解把手牌区的片一片片放上去（固定片跳过）。order：按哪几格的次序放（默认 0, 1, 2, …）。 */
 async function solveWith(p, sol, order = sol.map((_, i) => i)) {
   let ok = true;
@@ -305,7 +304,7 @@ async function solveWith(p, sol, order = sol.map((_, i) => i)) {
 }
 const won = (p) => p.waitForSelector('.ov.win', { timeout: 3000 }).then(() => true).catch(() => false);
 const decoysLeft = (p) => G(p, (g) => g.lv.pieces.filter((x) => x.is_decoy).map((x) => g.pos[x.id].slot));
-const freshLS = { slides_lang: 'zhHans', 'jigdrop.v1': JSON.stringify({ settings: { tipRotate: true }, done: {}, saves: {} }) };
+const freshLS = { 'piece.v1': JSON.stringify({ settings: { lang: 'zhHans', tipRotate: true }, done: {}, saves: {} }) };
 /**
  * 一章从首页展开的那十格一关一关玩通：每关照标准答案（或 pick 给的那一种解）放，拼完点「下一关」。每关拼完量干扰片留在手牌区。
  * each(Lv, i)：每关开局之后、动手之前，给那一章自己要量的东西（返回之后再拼）。
@@ -352,9 +351,9 @@ if (ONE) {
   await p.goto(JD, { waitUntil: 'load' });
   await p.waitForSelector('.chap');
   await p.evaluate(() => document.fonts.ready); // 字体是另外下载的，机器慢的时候章节条先出来、字体还在路上
-  const ttl = await p.$eval('.title text', (e) => [e.textContent, e.getAttribute('font-size'), getComputedStyle(e).fontFamily, document.fonts.check('700 44px "JD Home"')]);
+  const ttl = await p.$eval('.title text', (e) => [e.textContent, e.getAttribute('font-size'), getComputedStyle(e).fontFamily, document.fonts.check('700 44px "Piece Home"')]);
   check('③a 标志 116 见方、下面是名字 Piece（站长 2027-01-01 的首页设计）：左右居中、离顶 24，44 号 Fraunces、字体载入了',
-    near(await rect(p, '.title'), [143, 24, 116, 157]) && ttl[0] === 'Piece' && ttl[1] === '44' && /^"?JD Home"?/.test(ttl[2]) && ttl[3] && (await p.$$('.title svg path')).length === 4, ttl.join(' | '));
+    near(await rect(p, '.title'), [143, 24, 116, 157]) && ttl[0] === 'Piece' && ttl[1] === '44' && /^"?Piece Home"?/.test(ttl[2]) && ttl[3] && (await p.$$('.title svg path')).length === 4, ttl.join(' | '));
   check('③b 右下角说明键：44 的圆，右边和章节条对齐（378）、离底 16', near(await rect(p, '#infoBtn'), [334, 814, 44, 44]), JSON.stringify(await rect(p, '#infoBtn')));
   // 「今日」条：居中、比章节条短；字和当天的板形不相碰（四种语言在 ③v 量）；点了进今天那一关（㉖ 量细节）
   await p.waitForSelector('#todayBtn g');
@@ -365,7 +364,7 @@ if (ONE) {
   const kinds = await p.$$eval('.chap', (els) => els.map((e) => e.dataset.kind));
   check('③d 还没玩过：十六章都是白条（第 7 章起预设付费，网页模拟里不锁，不画成浅褐）', kinds.length === NCH && kinds.every((k) => k === 'none'), kinds.join());
   const num = await p.$eval('.chap text', (e) => [e.getAttribute('x'), +e.getAttribute('y') - e.closest('svg').viewBox.baseVal.y, e.getAttribute('font-size'), getComputedStyle(e).fontFamily]);
-  check('③e 章节号：44 号 Fraunces（和名字一样大，接近改版前的字高）', num[0] === '40' && Math.abs(num[1] - 40.4) < 0.01 && num[2] === '44' && /^"?JD Home/.test(num[3]), num.join(' | '));
+  check('③e 章节号：44 号 Fraunces（和名字一样大，接近改版前的字高）', num[0] === '40' && Math.abs(num[1] - 40.4) < 0.01 && num[2] === '44' && /^"?Piece Home/.test(num[3]), num.join(' | '));
   const marks = await p.$$eval('.chap', (els) => els.map((e) => { const g = e.querySelector('g'), d = g.querySelector('path').getAttribute('d'); return (d.match(/M/g).length) + '+' + g.querySelectorAll('circle').length; }));
   check('③e2 每章右边的板形小图标：格数 + 球数（十字、六边形是一整块）', marks.join() === '4+0,5+0,4+0,5+0,9+0,9+1,9+0,9+1,16+0,16+1,1+0,1+1,1+0,9+2,9+2,1+2', marks.join());
   // 平滑圆角：形状还是设计图那条曲线（第 1 章条右上角），大小统一成 12（站长 12-30）——设计图那一角长 25.45，按 12 / 0.789 等比例缩
@@ -411,10 +410,10 @@ if (ONE) {
   const words = await p.$$eval('.guide figcaption, .guide p, .panel .lab', (els) => els.map((e) => e.textContent));
   check('③o 信息页（12-30 改版）：三幅图示各一个词、一句话，下面配色、震动、声音、语言四行，都在 667 高的小屏里', rows.length === 5 && rows[0][1] === 196 && rows.slice(1).every((r, i) => r[0] > rows[i][0] && r[1] === 72) && rows[4][0] + rows[4][1] <= 715 && words.join() === '点转,拖入,扣合,填满板面，就过关,配色,震动,声音,语言', JSON.stringify(rows) + words.join());
   // 配色（12-30 去掉了「糖果」，三套并成一行直接点选）：存着糖果（1）的人看到的是默认；色盲那一套记在 settings.cb，不动 palette。
-  const palNow = () => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('jigdrop.v1') || '{}').settings || {}; return [s.palette ?? 0, !!s.cb, [...document.querySelectorAll('.chip[aria-checked="true"]')].map((e) => e.dataset.pal).join('|')].join(); });
+  const palNow = () => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('piece.v1') || '{}').settings || {}; return [s.palette ?? 0, !!s.cb, [...document.querySelectorAll('.chip[aria-checked="true"]')].map((e) => e.dataset.pal).join('|')].join(); });
   const pal = [await palNow()];
   for (const k of ['2', 'cb', '0']) { await p.click(`.chip[data-pal="${k}"]`); pal.push(await palNow()); }
-  await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('jigdrop.v1')); d.settings.palette = 1; localStorage.setItem('jigdrop.v1', JSON.stringify(d)); });
+  await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('piece.v1')); d.settings.palette = 1; localStorage.setItem('piece.v1', JSON.stringify(d)); });
   await p.reload();
   await p.waitForSelector('.info');
   pal.push(await palNow());
@@ -454,7 +453,7 @@ if (ONE) {
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 62, bottom: 34 } });
   const app17 = [];
   for (const lang of ['zhHans', 'zhHant', 'en', 'fr']) {
-    await p.evaluate((l) => { const d = JSON.parse(localStorage.getItem('jigdrop.v1') || '{}'); d.settings = { ...d.settings, lang: l }; localStorage.setItem('jigdrop.v1', JSON.stringify(d)); }, lang);
+    await p.evaluate((l) => { const d = JSON.parse(localStorage.getItem('piece.v1') || '{}'); d.settings = { ...d.settings, lang: l }; localStorage.setItem('piece.v1', JSON.stringify(d)); }, lang);
     await p.goto(JD + '#/', { waitUntil: 'load' });
     await p.reload({ waitUntil: 'load' });
     await p.waitForSelector('#todayBtn g');
@@ -520,7 +519,7 @@ if (ONE) {
   check('④g 回到首页（第 1 章展开着）：A 那一格换成章节色、B 解锁；章节条是白条 + 一段章节色', st[0] === 'done' && st[1] === 'open' && /c1/.test(fillA) && bar1[0] === 'part' && bar1[1] > 0 && bar1[1] < 354, st.join() + ' ' + fillA + ' ' + bar1);
 
   // 再次挑战（站长 12-30）：点已经过了的一关，先弹记录，点了才开始；上方有现在的用时和最优用时
-  await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('jigdrop.v1')); d.done['1-A'] = { best: 42000, last: 65000 }; localStorage.setItem('jigdrop.v1', JSON.stringify(d)); });
+  await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('piece.v1')); d.done['1-A'] = { best: 42000, last: 65000 }; localStorage.setItem('piece.v1', JSON.stringify(d)); });
   await p.reload();
   await p.waitForSelector('.tile[data-n="1"]');
   await p.click('.tile[data-n="1"][data-i="0"]');
@@ -706,7 +705,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   await p.waitForSelector('.pc');
   await p.waitForTimeout(150);
   const m = await p.evaluate(() => {
-    const g = window.__jd.game, hr = document.getElementById('hand').getBoundingClientRect();
+    const g = window.__piece.game, hr = document.getElementById('hand').getBoundingClientRect();
     const ys = g.slotPx.flatMap((s) => s.vs.map((v) => v[1]));
     return { sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, handBottom: hr.bottom, ih: innerHeight, top: Math.min(...ys), boardBottom: Math.max(...ys), ctl: document.getElementById('undoBtn').getBoundingClientRect().top };
   });
@@ -729,7 +728,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   await p.goto(JD + '?dev=1#/p/2/F', { waitUntil: 'load' });
   await inLevel(p, 'F', 2);
   const m2 = await p.evaluate(() => {
-    const g = window.__jd.game, hr = document.getElementById('hand').getBoundingClientRect();
+    const g = window.__piece.game, hr = document.getElementById('hand').getBoundingClientRect();
     const xs = g.slotPx.flatMap((s) => s.vs.map((v) => v[0])), ys = g.slotPx.flatMap((s) => s.vs.map((v) => v[1]));
     return { n: g.N, side: Math.round(g.k), top: Math.min(...ys), bottom: Math.max(...ys), right: Math.max(...xs), left: Math.min(...xs), handL: hr.left, handB: hr.bottom, ctl: document.getElementById('undoBtn').getBoundingClientRect().top, ih: innerHeight, sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth };
   });
@@ -743,7 +742,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   const p = watch(await ctx.newPage(), '横过来');
   await p.goto(JD + '#/p/11/A', { waitUntil: 'load' });
   await inLevel(p, 'A', 11);
-  const turn = () => p.evaluate(() => { const g = window.__jd.game; return { shown: getComputedStyle(document.querySelector('.turn')).display !== 'none', running: !!g.since, pos: JSON.stringify(g.pos) }; });
+  const turn = () => p.evaluate(() => { const g = window.__piece.game; return { shown: getComputedStyle(document.querySelector('.turn')).display !== 'none', running: !!g.since, pos: JSON.stringify(g.pos) }; });
   const up = await turn();
   await p.setViewportSize({ width: 740, height: 340 });
   await p.waitForTimeout(200);
@@ -768,16 +767,20 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
   check(`⑧b 开发者面板：跳关（第 1–${NCH} 章各 A–J，${NLV} 个）、看推理；付费不锁，所以没有「假装已购买」`, (await p.$$eval('.dev-panel [data-go]', (e) => e.length)) === NLV && (await p.$$eval('.dev-reason li', (e) => e.length)) === ch.levels[0].intended_reasoning.length && (await p.$('#dPaid')) === null);
   await p.click('#dSolve');
   check('⑧c 一键摆好：过关', await won(p));
-  const log = await p.evaluate(() => JSON.parse(localStorage.getItem('jigdrop.devlog') || '[]'));
+  const log = await p.evaluate(() => JSON.parse(localStorage.getItem('piece.devlog') || '[]'));
   check('⑧d 操作记录：这一局记下来了（结果、用时、步骤）', log.length === 1 && log[0].result === 'done' && typeof log[0].totalMs === 'number' && log[0].moves.length >= 1, JSON.stringify(log[0] || {}).slice(0, 200));
   await p.goto(JD + '#/c/1', { waitUntil: 'load' });
   await p.waitForSelector('.tile[data-n="1"]');
   check('⑧e 不带 ?dev=1：没有 DEV 键、也不记录', (await p.$('#devBtn')) === null);
-  await p.goto(BASE + 'jigsaw', { waitUntil: 'load' });
+  await p.goto(BASE + 'piece-test', { waitUntil: 'load' });
   await p.waitForSelector('.chap');
-  check('⑧f /jigsaw（不带斜杠）补成 /jigsaw/、页面照常', new URL(p.url()).pathname === '/jigsaw/');
-  const old = await p.goto(BASE + 'jigsaw-old/', { waitUntil: 'load' });
-  check('⑧g 原来那张拼图测试页在 /jigsaw-old/', old.ok() && (await p.$('h1')) !== null);
+  check('⑧f /piece-test（不带斜杠）补成 /piece-test/、页面照常', new URL(p.url()).pathname === '/piece-test/');
+  // 和 Slides 分开时改过名：旧名存的进度要跟过来，没选过语言的照从前看到的那一种；旧的那一份不删。
+  await p.evaluate(() => { localStorage.clear(); localStorage.setItem('slides_lang', 'fr'); localStorage.setItem('jigdrop.v1', JSON.stringify({ v: 3, done: { '1-A': { best: 42000, last: 42000 } }, saves: {}, settings: { tipRotate: true } })); });
+  await p.reload({ waitUntil: 'load' });
+  await p.waitForSelector('.chap');
+  const kept = await p.evaluate(() => [Object.keys(JSON.parse(localStorage.getItem('piece.v1')).done).join(), document.documentElement.lang, !!localStorage.getItem('jigdrop.v1')].join('|'));
+  check('⑧g 改名之前存的进度和语言跟过来、旧的还在', kept === '1-A|fr|true', kept);
   await ctx.close();
 }
 
@@ -796,7 +799,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
     await p.waitForTimeout(waitMs);
     const fixed = A.prefilled.map((f) => A.board.index[f.slot]);
     for (let i = 0; i < ansA.length; i++) if (!fixed.includes(i)) { await putPiece(p, ansA[i].piece, i, ansA[i].r); await p.waitForTimeout(250); }
-    await p.waitForFunction(() => window.__jd.game && window.__jd.game.done, null, { timeout: 3000 });
+    await p.waitForFunction(() => window.__piece.game && window.__piece.game.done, null, { timeout: 3000 });
     await p.waitForTimeout(900);
     return { fw: await G(p, (g) => g.celebrated), ink: await inked(), ms: await G(p, (g) => g.now()) };
   };
@@ -867,7 +870,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
     each: async (Lv, i) => {
       if (i === 0) {
         const lay = await p.evaluate(() => {
-          const g = window.__jd.game, hr = document.getElementById('hand').getBoundingClientRect();
+          const g = window.__piece.game, hr = document.getElementById('hand').getBoundingClientRect();
           const xs = g.slotPx.flatMap((s) => s.vs.map((v) => v[0]));
           return { col: g.col, colmode: g.el.classList.contains('colmode'), right: Math.max(...xs), handL: hr.left, handW: hr.width, k: g.k };
         });
@@ -930,7 +933,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
 
 // ㉔ 结算界面（站长 12-30）：不管板是什么形状都是同一版、同一位置；圆角统一；骰子填色、章节条增长
 {
-  const seed = (done) => ({ slides_lang: 'zhHans', 'jigdrop.v1': JSON.stringify({ done, saves: {}, settings: { lang: 'zhHans', tipRotate: true } }) });
+  const seed = (done) => ({ 'piece.v1': JSON.stringify({ done, saves: {}, settings: { lang: 'zhHans', tipRotate: true } }) });
   const upTo = {}; // 每章前八关都过了：第九关能玩
   for (const n of [1, 2, 4, 6, 9, 11]) for (const l of 'ABCDEFGH') upTo[`${n}-${l}`] = { best: 42000, last: 65000 };
   upTo['1-I'] = { best: 42000, last: 65000 }; // 1-J 也能玩：最后一关没有「下一关」
@@ -951,7 +954,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
       await p.waitForTimeout(120);
       const bd = boxOf((await outlines(p, '.pc.onboard .body')).flatMap((o) => o.pts)); // 片的真实轮廓：转过的片外框会大一圈
       seen.push(await p.evaluate((bd) => {
-        const b = (e) => e.getBoundingClientRect(), g = window.__jd.game;
+        const b = (e) => e.getBoundingClientRect(), g = window.__piece.game;
         const rows = [...document.querySelectorAll('.ov.win > *')].map(b), bar = b(document.querySelector('.lvbar'));
         const mid = rows.map((q) => Math.abs(q.left + q.width / 2 - innerWidth / 2));
         // 片在白底上面：结算时板面缩小，片掉到白底下面过一次
@@ -967,7 +970,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
       check('㉔d 圆角统一 12，只有游戏里的「暂停」还是圆的', rad.slice(0, 5).every((x) => x === '12px') && rad[5] === '50%', rad.join());
       check('㉔e 减弱动态效果：骰子直接是填好的', (await p.evaluate(() => document.querySelector('.ov.win').getAnimations({ subtree: true }).filter((a) => a.playState === 'running').length)) === 0);
       await p.click('#wAgain');
-      await p.waitForFunction(() => window.__jd.game && !window.__jd.game.done);
+      await p.waitForFunction(() => window.__piece.game && !window.__piece.game.done);
       check('㉔f 「重开」：同一关从头来，结算界面收起', (await p.$('.ov')) === null && (await p.evaluate(() => location.hash)) === '#/p/11/I');
     }
     await ctx.close();
@@ -1015,7 +1018,7 @@ for (const [w, h] of [[390, 844], [375, 667], [360, 640], [430, 932], [1280, 800
     pick: (Lv, i) => (Lv.accepts_whole_board_turn ? E.solve(ch3, Lv).find((x) => x.some((c, k) => c.piece !== E.answerPlace(ch3, Lv)[k].piece)) : E.answerPlace(ch3, Lv)),
     each: async (Lv, i) => {
       if (i !== 0) return;
-      const a0 = await p.evaluate(() => { const g = window.__jd.game; return { col: g.col, slots: g.slotPx.length, sides: g.slotPx[0].vs.length }; });
+      const a0 = await p.evaluate(() => { const g = window.__piece.game; return { col: g.col, slots: g.slotPx.length, sides: g.slotPx[0].vs.length }; });
       check('⑫e 3-A：2×2 四个方格、板在上手牌在下（不是第二章那种左右排）', !a0.col && a0.slots === 4 && a0.sides === 4, JSON.stringify(a0));
       const fx = Lv.prefilled[0];
       check(`⑫f 3-A：固定片在 ${fx.slot}、片里画一圈虚线`, (await placeArr(p))[Lv.board.index[fx.slot]]?.piece === fx.piece && (await p.$$(`.pc.fixed[data-id="${fx.piece}"] .inner`)).length === 1);
@@ -1190,7 +1193,7 @@ if (TWO) {
     each: async (Lv, i) => {
       if (i !== 2) return; // 4-C：最长的一列（8 格）
       const lay = await p.evaluate(() => {
-        const g = window.__jd.game, r = g.el.getBoundingClientRect(), xs = [], ys = [];
+        const g = window.__piece.game, r = g.el.getBoundingClientRect(), xs = [], ys = [];
         for (const s of g.slotPx) for (const v of s.vs) { xs.push(v[0] + r.left); ys.push(v[1] + r.top); }
         const box = (q) => document.querySelector(q).getBoundingClientRect();
         const s0 = g.slotPx[0].vs, side = Math.hypot(s0[1][0] - s0[0][0], s0[1][1] - s0[0][1]);
@@ -1211,7 +1214,7 @@ if (TWO) {
   await playChapter(p, ch5, '⑮', {
     each: async (Lv, i) => {
       if (i) return;
-      const a0 = await p.evaluate(() => { const g = window.__jd.game; return { col: g.col, slots: g.slotPx.length, sides: g.slotPx.every((x) => x.vs.length === 3) }; });
+      const a0 = await p.evaluate(() => { const g = window.__piece.game; return { col: g.col, slots: g.slotPx.length, sides: g.slotPx.every((x) => x.vs.length === 3) }; });
       check('⑮e 5-A：九个三角格、板在上手牌在下（不是第二、四章那种左右排）', !a0.col && a0.slots === 9 && a0.sides, JSON.stringify(a0));
     },
   });
@@ -1250,7 +1253,7 @@ if (TWO) {
     await p.goto(JD + `?dev=1#/p/6/${ballDown.L.letter}`, { waitUntil: 'load' });
     await inLevel(p, ballDown.L.letter, 6);
     const wrong = [0, 60].find((a) => E.rAt(ballDown.L.board, ballDown.L.canon, ballDown.i, a) < 0);
-    await p.evaluate((a) => { const g = window.__jd.game; g.pos.BALL.A = a; g.render(false); }, wrong);
+    await p.evaluate((a) => { const g = window.__piece.game; g.pos.BALL.A = a; g.render(false); }, wrong);
     await p.waitForTimeout(60);
     await dragTo(p, 'BALL', await slotC(p, ballDown.i));
     const pl = await placeArr(p);
@@ -1266,7 +1269,7 @@ if (TWO) {
   await playChapter(p, ch7, '⑰', {
     each: async (Lv, i) => {
       if (i) return;
-      const a0 = await p.evaluate(() => { const g = window.__jd.game; return { col: g.col, slots: g.slotPx.length, sides: g.slotPx.every((x) => x.vs.length === 4) }; });
+      const a0 = await p.evaluate(() => { const g = window.__piece.game; return { col: g.col, slots: g.slotPx.length, sides: g.slotPx.every((x) => x.vs.length === 4) }; });
       check('⑰e 7-A：3×3 九个方格、板在上手牌在下', !a0.col && a0.slots === 9 && a0.sides, JSON.stringify(a0));
     },
   });
@@ -1290,7 +1293,7 @@ async function ballChecks(p, C, Lv, i, tag, id = 'BALL') {
 }
 /** 开局：板面几格、几边形、板在上手牌在下，手牌区里是除了固定片以外的每一片（4×4 带干扰片有 17 片）。 */
 async function boardShape(p, C, Lv, tag, n, what) {
-  const a0 = await p.evaluate(() => { const g = window.__jd.game; return { col: g.col, slots: g.slotPx.length, sides: g.slotPx.every((x) => x.vs.length === 4), hand: g.handIds.length }; });
+  const a0 = await p.evaluate(() => { const g = window.__piece.game; return { col: g.col, slots: g.slotPx.length, sides: g.slotPx.every((x) => x.vs.length === 4), hand: g.handIds.length }; });
   check(`${tag}g ${C.number}-${Lv.letter}：${what}、板在上手牌在下，手牌区 ${Lv.pieces.length - Lv.prefilled.length} 片`, !a0.col && a0.slots === n && a0.sides && a0.hand === Lv.pieces.length - Lv.prefilled.length, JSON.stringify(a0));
 }
 // ⑲ 第八章：方块 3×3 加一个小球
@@ -1360,7 +1363,7 @@ for (const [C, n, what] of [[ch13, 6, '正六边形六个三角格'], [ch14, 9, 
     each: async (Lv, i) => {
       judge(Lv, await fillsOf(), '');
       if (i) return;
-      const a0 = await p.evaluate(() => { const g = window.__jd.game; return [g.col, g.slotPx.length, g.handIds.length].join(); });
+      const a0 = await p.evaluate(() => { const g = window.__piece.game; return [g.col, g.slotPx.length, g.handIds.length].join(); });
       check(`㉕ ${C.number}-A：${what}、板在上手牌在下`, a0 === `false,${n},${Lv.pieces.length - Lv.prefilled.length}`, a0);
       if (C === ch13) return;
       await p.click('#pauseBtn'); await p.click('#pCb');
@@ -1388,7 +1391,7 @@ for (const [C, n, what] of [[ch13, 6, '正六边形六个三角格'], [ch14, 9, 
     return [ctx, p];
   };
   const open = async (p) => { await p.goto(JD, { waitUntil: 'load' }); await p.waitForSelector('#todayBtn'); await p.click('#todayBtn'); };
-  const ready = (p, date) => p.waitForFunction((k) => { const g = window.__jd.game; return !!(g && g.key === k && g.el.isConnected && !g.done); }, 'today-' + date, { timeout: 10000 });
+  const ready = (p, date) => p.waitForFunction((k) => { const g = window.__piece.game; return !!(g && g.key === k && g.el.isConnected && !g.done); }, 'today-' + date, { timeout: 10000 });
   const title = (p) => G(p, (g) => g.lv.title + g.lv.pieces.map((q) => q.id + q.edges.map((e) => e.shape + (e.sign || '')).join('')).join());
   const sig = (d) => { const L = DAYS[d - 1].levels[0]; return L.title + L.pieces.map((q) => q.id + q.edges.map((e) => e.shape + (e.sign || '')).join('')).join(); };
   // 同一个时刻，巴黎还是 12-31、上海已经 1-1；一百六十天后回到第 1 天；钟比上线那天还早也有题
@@ -1412,7 +1415,7 @@ for (const [C, n, what] of [[ch13, 6, '正六边形六个三角格'], [ch14, 9, 
   check('㉖c2 结算的骰子上是白字的几号', (await p.$eval('.ov.win .pips text', (e) => e.textContent + getComputedStyle(e).fill + getComputedStyle(e).animationName)) === '31rgb(255, 255, 255)none');
   await p.click('#wMenu');
   await p.waitForSelector('#todayBtn');
-  const home = await p.evaluate(() => [location.hash.replace(/^#?\/?$/, '首页'), document.querySelector('#todayBtn').classList.contains('done'), Object.keys(JSON.parse(localStorage.getItem('jigdrop.v1')).done).join()].join('|'));
+  const home = await p.evaluate(() => [location.hash.replace(/^#?\/?$/, '首页'), document.querySelector('#todayBtn').classList.contains('done'), Object.keys(JSON.parse(localStorage.getItem('piece.v1')).done).join()].join('|'));
   check('㉖d 「菜单」回首页；今日打上勾，记录按日期存', home === '首页|true|today-2026-12-31', home);
   await p.click('#todayBtn');
   check('㉖e 今天过了再点：先弹记录', (await p.$('.ov.ask #aGo')) !== null && (await p.$eval('.acard .die text', (e) => e.textContent)) === '31');
@@ -1432,7 +1435,7 @@ for (const [C, n, what] of [[ch13, 6, '正六边形六个三角格'], [ch14, 9, 
   await p.clock.setSystemTime(new Date('2027-01-02T09:00:00Z'));
   await p.reload({ waitUntil: 'load' }); await ready(p, '2027-01-02');
   await p.click('#pauseBtn'); await p.click('#pSave'); await p.waitForSelector('#todayBtn');
-  const saves = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('jigdrop.v1')).saves).join());
+  const saves = await p.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('piece.v1')).saves).join());
   check('㉖i 隔天刷新昨天的网址：换成今天那一关，昨天的盘面清掉', (await p.$('.home')) !== null && saves === 'today-2027-01-02', saves);
   // 断网：说一句，留在首页
   await p.route('**/today/*.json', (r) => r.fulfill({ status: 503, body: '' })); // 首页会先取当天那一关（画板形），所以要在刷新之前断
@@ -1443,9 +1446,9 @@ for (const [C, n, what] of [[ch13, 6, '正六边形六个三角格'], [ch14, 9, 
   await ctx.close();
 
   // 旧版关卡存下的盘面不认，过关记录还在
-  const [c2, q] = await at('Europe/Paris', '2026-12-31T12:00:00Z', { slides_lang: 'zhHans', 'jigdrop.v1': JSON.stringify({ settings: { tipRotate: true }, done: { '1-A': { best: 42000, last: 42000 } }, saves: { '1-B': { pos: Object.fromEntries(ch.levels[1].pieces.map((x) => [x.id, { slot: 0, A: 0 }])), elapsed: 5000 } } }) });
+  const [c2, q] = await at('Europe/Paris', '2026-12-31T12:00:00Z', { 'piece.v1': JSON.stringify({ settings: { lang: 'zhHans', tipRotate: true }, done: { '1-A': { best: 42000, last: 42000 } }, saves: { '1-B': { pos: Object.fromEntries(ch.levels[1].pieces.map((x) => [x.id, { slot: 0, A: 0 }])), elapsed: 5000 } } }) });
   await q.goto(JD + '#/p/1/B', { waitUntil: 'load' });
-  await q.waitForFunction(() => window.__jd.game && window.__jd.game.key === '1-B');
+  await q.waitForFunction(() => window.__piece.game && window.__piece.game.key === '1-B');
   check('㉖k 换关卡之前存的盘面不认，过关记录留着（1-A 过了、1-B 能玩）', (await placeArr(q)).every((x) => !x) && (await G(q, (g) => g.now())) < 5000);
   await c2.close();
 }
@@ -1500,9 +1503,9 @@ const LTAG = `第 ${LCHS[0].number}–${LCHS.filter((C) => C.number > 0).at(-1).
       }
       if (hand.length !== Lv.pieces.length - Lv.prefilled.length || out.length || hit.length || hr.y1 > hr.ih + 0.5) handBad.push(`${tag}:${hand.length}片${out.length ? ' 出界 ' + out : ''}${hit.length ? ' 相碰 ' + hit : ''}`);
       // 拼好：照答案摆上去（不经过拖，只量布局）
-      await p.evaluate((ans) => { const g = window.__jd.game, E = window.__jd.E; ans.forEach((c, i) => { g.pos[c.piece] = { slot: i, A: E.slotAngle(g.B, g.canon, i, c.r) }; }); g.render(false); }, E.answerPlace(C, Lv));
+      await p.evaluate((ans) => { const g = window.__piece.game, E = window.__piece.E; ans.forEach((c, i) => { g.pos[c.piece] = { slot: i, A: E.slotAngle(g.B, g.canon, i, c.r) }; }); g.render(false); }, E.answerPlace(C, Lv));
       await p.waitForTimeout(40);
-      const lim = await p.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(); return { W: innerWidth, pause: b('#pauseBtn').bottom, keys: Math.min(b('#undoBtn').top, b('#redoBtn').top), hand: b('#hand').left, col: window.__jd.game.col }; });
+      const lim = await p.evaluate(() => { const b = (q) => document.querySelector(q).getBoundingClientRect(); return { W: innerWidth, pause: b('#pauseBtn').bottom, keys: Math.min(b('#undoBtn').top, b('#redoBtn').top), hand: b('#hand').left, col: window.__piece.game.col }; });
       const on = await outlines(p, '.pc.onboard .body');
       const bb = boxOf(on.flatMap((o) => o.pts));
       if (on.length !== Lv.board.slots.length || bb.x0 < -0.5 || bb.x1 > lim.W + 0.5 || bb.y0 < lim.pause - 0.5 || bb.y1 > lim.keys + 0.5 || (lim.col && bb.x1 > lim.hand + 0.5))

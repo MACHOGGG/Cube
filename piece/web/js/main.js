@@ -1,5 +1,5 @@
 /**
- * JigDrop（暂名）网页模拟：界面和流程。
+ * Piece 网页模拟：界面和流程。
  *
  * 三屏，照站长的设计图（iPhone 17 Pro，402 × 874；首页 12-29 换成 UI 2.0；信息页、暂停菜单 12-30 照站长确认的效果图改版；游戏页还是 UI 1.0）：
  *   ① 首页：章节条，点一下就地展开这一章的十关  #/（#/c/1 = 首页、把第 1 章展开）
@@ -30,7 +30,7 @@ const HOLD_MS = 650, CLASH_MS = 3000;
 const PICK_MS = 450;
 
 let manifest = null;
-let shop = null; // App 里的购买窗口（piece-app/web/shop.js）；网页版没有这个文件，一直是 null
+let shop = null; // App 里的购买窗口（piece/app/web/shop.js）；网页版没有这个文件，一直是 null
 const chapters = {}; // 章号 → buildChapter() 的结果
 let store = S.load();
 const st = store.settings;
@@ -42,7 +42,7 @@ if (st.palette == null) st.palette = 0;
 const L = () => t(st.lang);
 const persist = () => S.save(store);
 // 门和开发者模式从这里看当前这一局（只读用）。
-window.__jd = { game: null, E };
+window.__piece = { game: null, E };
 
 /* ── 尺寸 ───────────────────────────────────────────────────────────────── */
 
@@ -110,7 +110,7 @@ const I_BTN2 = '<svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="
 const PAUSE_BTN = '<svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="27" class="f-btn"/><rect x="14" y="17" width="10" height="20" rx="5" fill="#fff"/><rect x="30" y="17" width="10" height="20" rx="5" fill="#fff"/></svg>';
 const roundBtn = (k) => `<svg viewBox="0 0 54 54" aria-hidden="true"><rect width="54" height="54" rx="${R}" class="f-btn"/><g transform="translate(14 14) scale(1.0833)" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${ICON[k]}</g></svg>`;
 
-/* ── UI 2.0 首页的形状（照 JigDrop UI 2.0 那三张 SVG） ─────────────────────── */
+/* ── UI 2.0 首页的形状（照 Piece UI 2.0 那三张 SVG） ─────────────────────── */
 
 // 设计图的圆角不是圆弧，是 Sketch 的「平滑圆角」：每个角三段贝塞尔，从边上离角 E 的地方弯进去。下面这一组是从章节条那条路径
 // （371 × 61.86，E = 25.45）量出来、除以 E 的；关卡格（E 16.67）、用时牌（E 15.38）照同一组缩放——和设计图里各自那条路径差不到
@@ -235,7 +235,7 @@ function levelState(ch, i) {
 /**
  * 付费从哪一关开始：清单里 paywall = {"chapter": 7, "level": "A", "enforce": false}——站长 12-29 定的：第 1–6 章免费，第 7 章起预设
  * 是付费章节（交来的《设计要求总览》写「第 9 章起」，以站长这句为准），但**网页模拟里照样点开就能玩**，所以 enforce 是 false、这里
- * 一律回 false。做成 App 的时候：点付费章跳出购买界面；没买也能进去看每章第一关的内容，但不能玩（那时候再实现，见《JigDrop上手指南》）。
+ * 一律回 false。做成 App 的时候：点付费章跳出购买界面；没买也能进去看每章第一关的内容，但不能玩（那时候再实现，见《上手指南.md》）。
  * enforce 改成 true，网页模拟里就按旧的占位锁起来（深灰条、点了说「付费」，开发者面板能「假装已购买」）。
  */
 function isPaid(n, i) {
@@ -702,7 +702,7 @@ class Game {
     const sv = store.saves[this.key];
     // 暂停菜单里「保存」过：恢复盘面和用时（片数对不上——关卡数据改过——就不认这份存档）。
     if (sv && sv.pos && lv.pieces.every((p) => sv.pos[p.id])) { this.pos = sv.pos; this.elapsed = sv.elapsed || 0; }
-    window.__jd.game = this;
+    window.__piece.game = this;
     this.startLog();
     this.build();
     this.layout();
@@ -1542,7 +1542,7 @@ class Game {
     window.removeEventListener('resize', this.onResize);
     document.removeEventListener('visibilitychange', this.onVis);
     window.removeEventListener('keydown', this.onKey);
-    if (window.__jd && window.__jd.game === this) window.__jd.game = null;
+    if (window.__piece && window.__piece.game === this) window.__piece.game = null;
   }
 }
 

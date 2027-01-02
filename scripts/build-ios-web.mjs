@@ -20,8 +20,8 @@ import { cpSync, existsSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-/** 只属于网站、不进 App 的几样（相对 dist/ 的路径）。 */
-export const IOS_EXCLUDE = ['mint.html', 'xhs'];
+/** 只属于网站、不进 App 的几样（相对 dist/ 的路径）。后四样是另一款游戏 Piece 的（2027-01-02 起分开，见 piece/）。 */
+export const IOS_EXCLUDE = ['mint.html', 'xhs', 'piece-test', 'piece-privacy.html', 'jigsaw', 'jigsaw-old'];
 
 /** 把 src（默认 dist/）复制成 out（默认 dist-ios/），去掉 IOS_EXCLUDE。回去掉了哪几样。 */
 export function buildIosWeb(src, out) {

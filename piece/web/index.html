@@ -1,12 +1,12 @@
 <!doctype html>
 <!--
-  JigDrop（暂名）网页模拟 · 第一阶段：第一章。play-slides.com/jigsaw/
+  Piece 网页测试版。play-slides.com/piece-test/
   一款关卡制的边缘契合拼图，以后打包成手机 App；这一页是和成品效果一样的模拟，用来测关卡设计、改界面和流程。
   和 Slides 游戏无关：不走 src/、不存 Slides 的档、不上榜、不发统计。原来那张拼图测试页挪到了 /jigsaw-old/。
 
   文件：js/engine.js（几何、契合判定、求解、提示，纯计算）· js/main.js（界面、流程）· js/dev.js（?dev=1 才载入）
         chapters/index.json（章节清单）+ chapters/chapterN.json（每章一份数据）· style.css
-  怎么加一章、怎么开开发者模式：仓库根目录的《JigDrop上手指南.md》。
+  怎么加一章、怎么开开发者模式：仓库根目录的《上手指南.md》。
 -->
 <html lang="zh-Hans">
 <head>
@@ -18,10 +18,10 @@
 <title>Piece</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23F5C68B'/%3E%3Cpath d='M32 10 56 52H8z' fill='%233C4D8B'/%3E%3C/svg%3E">
 <script>
-  // /jigsaw（不带斜杠）在 Vercel 上也发这一页，但那样 js/、chapters/ 这些相对路径会解析到网站根目录去：补上斜杠再来。
+  // /piece-test（不带斜杠）在 Vercel 上也发这一页，但那样 js/、chapters/ 这些相对路径会解析到网站根目录去：补上斜杠再来。
   // 样式和脚本等确认路径对了才加（直接写成 <link>/<script> 的话，浏览器在跳转之前就按错的路径先去取了，白白两个 404）。
-  window.JD_OK = /\/$|\.html$/.test(location.pathname);
-  if (!JD_OK) location.replace(location.pathname + '/' + location.search + location.hash);
+  window.PIECE_OK = /\/$|\.html$/.test(location.pathname);
+  if (!PIECE_OK) location.replace(location.pathname + '/' + location.search + location.hash);
   else document.head.appendChild(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'style.css' }));
 </script>
 <style>#app, .splash { visibility: hidden; }</style><!-- style.css 到了才显示，免得先闪一下没样式的页面 -->
@@ -30,7 +30,7 @@
 <div id="sa-probe"></div>
 <div id="app"></div>
 <script>
-  if (JD_OK) document.body.appendChild(Object.assign(document.createElement('script'), { type: 'module', src: 'js/main.js' }));
+  if (PIECE_OK) document.body.appendChild(Object.assign(document.createElement('script'), { type: 'module', src: 'js/main.js' }));
 </script>
 </body>
 </html>
