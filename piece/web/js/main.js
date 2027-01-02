@@ -651,7 +651,7 @@ function renderInfo() {
     document.documentElement.lang = HTML_LANG[st.lang];
     renderInfo();
   };
-  if (shop) shop.info(app.firstElementChild); // App：最底下多一行「隐私政策」
+  if (shop && shop.info) shop.info(app.firstElementChild); // App：最底下多一行「隐私政策」
 }
 
 /* ── ③ 游戏页 ───────────────────────────────────────────────────────────── */
