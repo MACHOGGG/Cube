@@ -20,7 +20,7 @@
  *
  * 原先写的是提交号（VERCEL_GIT_COMMIT_SHA）。可提交号每一推都变，哪怕那一推只改了 CLAUDE.md、一个字
  * 节都没进 dist——a2252da、da9c2b0、68c1f9a 三推都是这样，玩家照样被叫去「刷新」，刷出来的是同一份。
- * 现在对 dist 里**除 version.json 以外的每一个文件**（相对路径 + 内容）算一个 sha256：只改文档、只改
+ * 现在对 dist 里**除 version.json 和 Piece 那几样以外的每一个文件**（相对路径 + 内容）算一个 sha256：只改文档、只改
  * 门的那一推，dist 一个字节不变，这个数也不变，就不提示。
  *
  * 字段名照旧叫 `sha`：还开着的旧页面（10-11 之前那几版）只认这一个字段、只比「变没变」，名字一换它们就
@@ -46,7 +46,10 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = process.argv[2] ? resolve(process.argv[2]) : join(root, 'dist');
 const OUT_NAME = 'version.json';
 
-/** dist 下每一个文件（不含 version.json 自己），相对路径用 `/` 分隔、按字典序排好——换台机器顺序也一样。 */
+/** 另一款游戏 Piece 放进网站的那几样（piece/scripts/publish.mjs），不算 Slides 的版本：原先它改一个字，正在玩 Slides 的人也被叫去刷新。 */
+const PIECE = /^(piece-test\/|jigsaw\/|piece-privacy\.html$)/;
+
+/** dist 下每一个文件（不含 version.json 自己和 Piece 的），相对路径用 `/` 分隔、按字典序排好——换台机器顺序也一样。 */
 function listFiles(dir) {
   const out = [];
   const walk = (d) => {
@@ -57,7 +60,7 @@ function listFiles(dir) {
     }
   };
   walk(dir);
-  return out.filter((f) => f !== OUT_NAME).sort();
+  return out.filter((f) => f !== OUT_NAME && !PIECE.test(f)).sort();
 }
 
 /** 构建哈希：每个文件「路径 \0 长度 \0 内容」依次喂进去。长度隔开，两个文件的边界就不会被内容蒙混。 */
