@@ -843,7 +843,8 @@ addEventListener('keydown',e=>{
     e.preventDefault();settle();const i=+f.dataset.i;toTray([i]);$('board').querySelector(`.hit[data-i="${i}"]`)?.focus();
   }
 });
-let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(S&&S.screen==='game'){(isTri()?layoutTri:layout)();drawBoard();drawTray()}},80)});
+// 图还没上完色就先不画（上完 show() 自己会画）：原先慢的机器上这时改窗口会画出一批空图，去取 /jigsaw-old/undefined。
+let rt;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(S&&S.screen==='game'&&Object.keys(S.col).every(src)){(isTri()?layoutTri:layout)();drawBoard();drawTray()}},80)});
 
 function snap(){}
 window.claude?.hot?.snapshot?.(()=>({S,sel}));

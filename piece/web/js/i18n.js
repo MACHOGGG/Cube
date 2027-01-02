@@ -1,5 +1,5 @@
 /**
- * 界面文字。四种语言，和 Slides 网站同一套（简体 / 繁體 / English / Français）。
+ * 界面文字。四种语言（简体 / 繁體 / English / Français）。
  * 设计原则「少文字」：这一页上的字只有暂停菜单、信息页、几句提示。
  * 信息页的说明是三幅图示各一个词（steps）加一句话（goal），站长 12-30 定的。
  */
@@ -71,10 +71,6 @@ const T = {
 };
 
 export function guessLang() {
-  // 先看 Slides 网站存过的语言（同一个域名下），再看浏览器语言。
-  let s = null;
-  try { s = localStorage.getItem('slides_lang'); } catch (e) { /* 隐私模式 */ }
-  if (LANGS.includes(s)) return s;
   const n = (navigator.language || 'en').toLowerCase();
   if (n.startsWith('zh')) return /hant|tw|hk|mo/.test(n) ? 'zhHant' : 'zhHans';
   if (n.startsWith('fr')) return 'fr';

@@ -1,5 +1,5 @@
 /**
- * 开发者模式：网址后面加 ?dev=1 才载入（例：play-slides.com/jigsaw/?dev=1）。给测关卡设计用，正式版本里没有这颗键。
+ * 开发者模式：网址后面加 ?dev=1 才载入（例：play-slides.com/piece-test/?dev=1）。给测关卡设计用，正式版本里没有这颗键。
  *
  *   · 跳到任意关（开发者模式下所有关卡都解锁）
  *   · 显示答案（在板上画出数据里的标准答案）/ 一键摆好（直接按答案放好，用来测过关流程）/ 看推理（intended_reasoning）
@@ -29,7 +29,7 @@ function close() { if (panel) { panel.remove(); panel = null; } }
 async function open() {
   close();
   const { store, persist, loadManifest, loadChapter, E, S, fmtTime, go, toast, st } = api;
-  const game = window.__jd && window.__jd.game;
+  const game = window.__piece && window.__piece.game;
   const m = await loadManifest();
   const chs = [];
   for (const c of m.chapters) if (c.file) chs.push(await loadChapter(c.number));
@@ -70,7 +70,7 @@ async function open() {
     const blob = new Blob([JSON.stringify(S.readLog(), null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `jigdrop-log-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
+    a.download = `piece-log-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };

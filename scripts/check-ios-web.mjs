@@ -33,7 +33,10 @@ const FILES = [
   'index.html', 'favicon.svg', 'version.json', 'privacy.html', 'mint.html',
   'assets/index-abc.js', 'assets/index-abc.css', 'icons/app/tower-rgb-192.png', 'icons/app/tower-rgb.webmanifest',
   'xhs/app.js', 'xhs/index.html',
+  'piece-test/index.html', 'piece-privacy.html', 'jigsaw/index.html', 'jigsaw-old/index.html',
 ];
+/** 只属于网站的：方案说的两样，和另一款游戏 Piece 的（2027-01-02）。 */
+const SITE = /^(mint\.html|piece-privacy\.html|(xhs|piece-test|jigsaw|jigsaw-old)\/)/;
 for (const f of FILES) {
   mkdirSync(join(dist, f, '..'), { recursive: true });
   writeFileSync(join(dist, f), f);
@@ -47,13 +50,13 @@ const list = (dir) => {
 const removed = buildIosWeb(dist, out);
 const got = list(out);
 check('（尺子）出来了一份 dist-ios', got.length > 0, `${got.length} 个文件`);
-check('① 没有 mint.html、没有 xhs/', !got.includes('mint.html') && !got.some((f) => f.startsWith('xhs/')),
-  got.filter((f) => f === 'mint.html' || f.startsWith('xhs/')).join(' ') || `去掉了 ${removed.join('、')}`);
-const need = FILES.filter((f) => f !== 'mint.html' && !f.startsWith('xhs/'));
+check('① 没有 mint.html、没有 xhs/、没有 Piece 的几样', !got.some((f) => SITE.test(f)),
+  got.filter((f) => SITE.test(f)).join(' ') || `去掉了 ${removed.join('、')}`);
+const need = FILES.filter((f) => !SITE.test(f));
 const missing = need.filter((f) => !got.includes(f));
 check('② 该在的都在（index.html、assets、icons、version.json、法务页）', missing.length === 0, missing.join(' ') || `${need.length} 个`);
 check('③ 网站那一份一个文件都没少', list(dist).join() === [...FILES].sort().join(), `${list(dist).length}/${FILES.length}`);
-check('（尺子）要去掉的就是方案说的那两样', IOS_EXCLUDE.slice().sort().join() === 'mint.html,xhs', IOS_EXCLUDE.join(' '));
+check('（尺子）要去掉的就是方案说的那两样和 Piece 的四样', IOS_EXCLUDE.slice().sort().join() === 'jigsaw,jigsaw-old,mint.html,piece-privacy.html,piece-test,xhs', IOS_EXCLUDE.join(' '));
 rmSync(tmp, { recursive: true, force: true });
 
 // ── 接线 ───────────────────────────────────────────────────────────────────

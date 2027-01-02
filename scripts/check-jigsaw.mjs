@@ -1,6 +1,6 @@
 /**
- * 拼图（原来在 play-slides.com/jigsaw/，2026-12-27 起挪到 public/jigsaw-old/index.html 存着；/jigsaw/ 现在是 JigDrop 模拟，
- * 见 check-jigdrop.mjs）。站长同一天撤了主菜单上那一栏《更多游戏》入口：第 ③ 节守着「主菜单上没有、主程序里不链到
+ * 拼图（原来在 play-slides.com/jigsaw/，2026-12-27 起挪到 public/jigsaw-old/index.html 存着；/jigsaw/ 现在跳到
+ * 另一款游戏 Piece，见 piece/）。站长同一天撤了主菜单上那一栏《更多游戏》入口：第 ③ 节守着「主菜单上没有、主程序里不链到
  * /jigsaw」，第 ④ 节守着「直接输入 /jigsaw-old/ 照样进得来、回得去」。
  *
  *   npm run build
@@ -58,7 +58,7 @@ const ORIG = {
 /** 交来那一份的 edgeAt()：一种格数只有一套，按格数查表。现在按 S.k（这一局是哪一套）查，别的一个字不许动。 */
 const ORIG_EDGEAT = ['a6d797faef61e2721716c33dcd6aa5508740c041ef2babc0ac36686598947fa3', 'EDGES[SETS[S.n].key]', 'EDGES[S.k]'];
 
-// 2026-12-27 起这张页挪到了 /jigsaw-old/（/jigsaw/ 换成了 JigDrop 模拟，check-jigdrop 守着）。主菜单上已经没有入口（第 ③ 节）。
+// 2026-12-27 起这张页挪到了 /jigsaw-old/（/jigsaw/ 现在跳到另一款游戏 Piece，门在 piece/ 里）。主菜单上已经没有入口（第 ③ 节）。
 const PAGE = readFileSync(new URL('../public/jigsaw-old/index.html', import.meta.url), 'utf8');
 const SCRIPT = PAGE.slice(PAGE.lastIndexOf('<script>') + 8, PAGE.lastIndexOf('</script>'));
 function segments(s) {
@@ -313,8 +313,8 @@ const DESK = { viewport: { width: 1280, height: 800 } };
   // 「/jigsaw」找，不按单词找：更新说明第 16–18 号的英文写着 Jigsaw，那是历史记录，留着。
   const dist = new URL('../dist/', import.meta.url);
   const files = existsSync(new URL('assets/', dist)) ? readdirSync(new URL('assets/', dist)).filter((f) => f.endsWith('.js')).map((f) => 'assets/' + f).concat('index.html') : [];
-  const hits = files.filter((f) => readFileSync(new URL(f, dist), 'utf8').includes('/jigsaw'));
-  check('③a 主程序（dist/index.html 和打出来的每个 js）里没有一处链到 /jigsaw', files.length > 1 && hits.length === 0, files.length ? hits.join(' ') : '没有 dist：先 npm run build');
+  const hits = files.filter((f) => /\/jigsaw|\/piece-test/.test(readFileSync(new URL(f, dist), 'utf8')));
+  check('③a 主程序（dist/index.html 和打出来的每个 js）里没有一处链到 /jigsaw、/piece-test', files.length > 1 && hits.length === 0, files.length ? hits.join(' ') : '没有 dist：先 npm run build');
   // 浏览器：第 5 步（全部解锁）手机、电脑各看一遍，主菜单上一张《更多游戏》都没有，整页 DOM 里也没有指向它的东西。
   for (const [tag, opts] of [['手机', PHONE], ['电脑', { viewport: { width: 1440, height: 900 } }]]) {
     const ctx = await context(opts, { ...MENU, ...UNLOCK_ALL });
@@ -395,6 +395,18 @@ const JIG = BASE + 'jigsaw-old/';
   await p.waitForSelector('.mode-axis .home-icon-btn', { timeout: 20000 }).catch(() => {});
   // 直接输入网址进来的人回得去 Slides（返回键留着）；回去之后主菜单上照旧没有《更多游戏》。
   check('④f 点返回键回到 Slides 主菜单（上面没有《更多游戏》）', new URL(p.url()).pathname === '/' && (await p.$$('.mode-axis .home-icon-btn')).length > 0 && (await p.$$('[data-card="jigsaw"]')).length === 0, p.url());
+  await ctx.close();
+}
+
+// ── ④g 另一款游戏 Piece（piece/）：两边只在出包时接一次头（piece/scripts/publish.mjs）。这儿只量接头，玩法的门在 piece/ 里 ──
+{
+  const ctx = await context(PHONE, {});
+  const p = watch(await ctx.newPage(), 'Piece 接头');
+  await p.goto(BASE + 'jigsaw/?dev=1#/c/2', { waitUntil: 'load' });
+  await p.waitForSelector('.chap', { timeout: 10000 }).catch(() => {});
+  const u = new URL(p.url());
+  check('④g 旧网址 /jigsaw/ 跳到 /piece-test/，问号、井号后面的照旧，页面开得出来', u.pathname + u.search + u.hash === '/piece-test/?dev=1#/c/2' && (await p.$$('.chap')).length > 0, p.url());
+  check('④g 隐私页在 /piece-privacy.html', (await p.request.get(BASE + 'piece-privacy.html')).ok());
   await ctx.close();
 }
 

@@ -101,8 +101,8 @@ createServer(async (req, res) => {
     return;
   }
 
-  // 目录一律发它底下的 index.html：拼图那一页是 dist/jigsaw/index.html，主菜单跳的是 /jigsaw/（Vercel 上 /jigsaw 和
-  // /jigsaw/ 都发它）。不照做的话 /jigsaw/ 在本地读到的是个目录、再试 /jigsaw/.html 也没有，门里是 404 而线上是好的。
+  // 目录一律发它底下的 index.html：例如 dist/jigsaw-old/index.html（Vercel 上 /jigsaw-old 和
+  // /jigsaw-old/ 都发它）。不照做的话 /jigsaw/ 在本地读到的是个目录、再试 /jigsaw/.html 也没有，门里是 404 而线上是好的。
   // 不带斜杠的 /jigsaw：下面先试 /jigsaw.html，没有再当目录试它底下的 index.html。
   const wanted = url.pathname.endsWith('/') ? url.pathname + 'index.html' : url.pathname;
   const path = join(root, normalize(wanted).replace(/^(\.\.[/\\])+/, ''));
